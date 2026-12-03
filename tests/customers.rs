@@ -1,5 +1,5 @@
 use app::models::{Customer, CustomerKind, OWNER, Permission, Tenant};
-use app::testing::{in_tenant, member_of_new_tenant, member_with};
+use app::testing::{final_invoice, in_tenant, member_of_new_tenant, member_with, proforma};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -218,6 +218,78 @@ async fn another_companys_customers_are_not_found(app: Application) -> laravel::
         .acting_as(&owner)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_customer_hub_totals_final_invoices_and_filters_by_status(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let billed = final_invoice(&tenant, &owner, 30_000).await?;
+    let customer = in_tenant(&tenant, || Customer::find_or_fail(billed.customer_id)).await?;
+    app.post(format!("/invoices/{}/payments", billed.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": "12.5", "paid_at": laravel::time::today(), "method": "cash" }))
+        .await
+        .assert_redirect();
+    app.post("/invoices")
+        .acting_as(&owner)
+        .json(json!({
+            "customer_id": customer.id,
+            "issue_date": laravel::time::today(),
+            "items": [{ "description": "Quote", "scale": "piece", "quantity": "1", "unit_price": "99" }],
+        }))
+        .await
+        .assert_redirect();
+    proforma(&tenant, &owner, 50_000).await?;
+
+    app.get(format!("/customers/{}", customer.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("customers/Show")
+        .equals("customer.id", customer.id)
+        .has_count("invoices.data", 2)
+        .equals("filters", json!({ "status": "all" }))
+        .equals(
+            "totals",
+            json!({ "invoiced": 30_000, "paid": 12_500, "balance": 17_500 }),
+        )
+        .equals("can_manage", true)
+        .equals("can_create_invoice", true);
+
+    app.get(format!("/customers/{}?status=final", customer.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("invoices.data", 1)
+        .equals("invoices.data.0.id", billed.id)
+        .equals("filters.status", "final");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_customer_hub_hides_invoices_from_members_who_may_not_view_them(app: Application) -> laravel::Result<()> {
+    let (tenant, _) = member_of_new_tenant(OWNER).await?;
+    let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
+    let viewer = member_with(&tenant, &[Permission::CustomersView]).await?;
+    let outsider = member_with(&tenant, &[Permission::InvoicesView]).await?;
+
+    app.get(format!("/customers/{}", customer.id))
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("invoices", serde_json::Value::Null)
+        .equals("totals", serde_json::Value::Null)
+        .equals("can_manage", false)
+        .equals("can_create_invoice", false);
+
+    app.get(format!("/customers/{}", customer.id))
+        .acting_as(&outsider)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }

@@ -43,7 +43,7 @@ pub struct ProductForm {
 
 impl ProductForm {
     fn price(&self) -> laravel::Result<i64> {
-        let Some(dirhams) = money::to_dirhams(&self.default_price) else {
+        let Some(dirhams) = money::to_milli(&self.default_price) else {
             invalid!(default_price => "money");
         };
 

@@ -3,8 +3,9 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    company, current_tenant, customer_archives, customers, dashboard, invitation_acceptances, invitations, locale,
-    members, products, roles, sessions,
+    company, current_tenant, customer_archives, customers, dashboard, invitation_acceptances, invitations,
+    invoice_cancellations, invoice_finalizations, invoices, locale, members, payment_reversals, payments, products,
+    roles, sessions,
 };
 use crate::http::middleware::resolve_tenant;
 
@@ -35,6 +36,7 @@ pub fn routes(route: &mut Router) {
             route.get("/customers", customers::index);
             route.get("/customers/create", customers::create);
             route.post("/customers", customers::store);
+            route.get("/customers/{customer}", customers::show);
             route.get("/customers/{customer}/edit", customers::edit);
             route.put("/customers/{customer}", customers::update);
             route.post("/customers/{customer}/archive", customer_archives::store);
@@ -45,6 +47,17 @@ pub fn routes(route: &mut Router) {
             route.post("/products", products::store);
             route.get("/products/{product}/edit", products::edit);
             route.put("/products/{product}", products::update);
+
+            route.get("/invoices", invoices::index);
+            route.get("/invoices/create", invoices::create);
+            route.post("/invoices", invoices::store);
+            route.get("/invoices/{invoice}", invoices::show);
+            route.get("/invoices/{invoice}/edit", invoices::edit);
+            route.put("/invoices/{invoice}", invoices::update);
+            route.post("/invoices/{invoice}/finalization", invoice_finalizations::store);
+            route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);
+            route.post("/invoices/{invoice}/payments", payments::store);
+            route.post("/payments/{payment}/reversal", payment_reversals::store);
 
             route.prefix("/settings").group(|route| {
                 route.get("/company", company::edit);

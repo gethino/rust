@@ -1,0 +1,215 @@
+use laravel::db;
+use laravel::model::{create, update};
+use laravel::time::civil::Date;
+use laravel::validation::invalid;
+
+use crate::models::{
+    Customer, CustomerSnapshot, Invoice, InvoiceStatus, Payment, PaymentMethod, Scale, Tenant, TenantUser,
+};
+use crate::support::money;
+
+/// A validated invoice in whole dirhams and thousandths, ready to save.
+pub struct Draft {
+    pub customer_id: u64,
+    pub issue_date: Date,
+    pub due_date: Option<Date>,
+    pub discount: i64,
+    pub notes: Option<String>,
+    pub lines: Vec<Line>,
+}
+
+pub struct Line {
+    pub product_id: Option<u64>,
+    pub description: String,
+    pub scale: Scale,
+    pub quantity: i64,
+    pub unit_price: i64,
+}
+
+impl Line {
+    pub fn total(&self) -> Option<i64> {
+        money::line_total(self.quantity, self.unit_price)
+    }
+}
+
+impl Draft {
+    pub fn subtotal(&self) -> Option<i64> {
+        self.lines
+            .iter()
+            .try_fold(0_i64, |sum, line| sum.checked_add(line.total()?))
+    }
+
+    pub fn total(&self) -> Option<i64> {
+        self.subtotal()?.checked_sub(self.discount)
+    }
+}
+
+pub struct NewPayment {
+    pub amount: i64,
+    pub paid_at: Date,
+    pub method: PaymentMethod,
+    pub reference: Option<String>,
+}
+
+/// Start a proforma under the tenant's next proforma number.
+pub async fn create(member: &TenantUser, draft: Draft) -> laravel::Result<Invoice> {
+    let (snapshot, total) = prepare(&draft).await?;
+
+    db::transaction(async |_| {
+        let seq = Invoice::query().max::<i64>(Invoice::proforma_seq).await?.unwrap_or(0) + 1;
+        let invoice = create!(Invoice {
+            proforma_seq: seq,
+            proforma_number: number(&member.tenant.proforma_prefix, seq),
+            customer_id: draft.customer_id,
+            customer_snapshot: snapshot,
+            issue_date: draft.issue_date,
+            due_date: draft.due_date,
+            discount_amount: draft.discount,
+            total_amount: total,
+            notes: draft.notes.as_deref(),
+            created_by_user_id: member.user_id,
+        })
+        .await?;
+        write_items(&invoice, &draft).await?;
+
+        Ok(invoice)
+    })
+    .await
+}
+
+/// Replace an editable invoice's customer, dates, and lines. A final invoice can't drop below what's paid.
+pub async fn update(mut invoice: Invoice, draft: Draft) -> laravel::Result<Invoice> {
+    let (snapshot, total) = prepare(&draft).await?;
+    if total < invoice.amount_paid {
+        invalid!(discount_amount => "below_paid");
+    }
+
+    db::transaction(async |_| {
+        let status = invoice.status.settled(total, invoice.amount_paid);
+
+        update!(invoice {
+            customer_id: draft.customer_id,
+            customer_snapshot: snapshot,
+            issue_date: draft.issue_date,
+            due_date: draft.due_date,
+            discount_amount: draft.discount,
+            total_amount: total,
+            notes: draft.notes.clone(),
+            status,
+        })
+        .await?;
+        invoice.items().delete().await?;
+        write_items(&invoice, &draft).await?;
+
+        Ok(())
+    })
+    .await?;
+
+    Ok(invoice)
+}
+
+/// Turn a proforma into a final invoice under the tenant's next invoice number.
+pub async fn finalize(mut invoice: Invoice, tenant: &Tenant) -> laravel::Result<Invoice> {
+    let customer = Customer::find_or_fail(invoice.customer_id).await?;
+
+    db::transaction(async |_| {
+        let seq = Invoice::query().max::<i64>(Invoice::invoice_seq).await?.unwrap_or(0) + 1;
+
+        update!(invoice {
+            status: InvoiceStatus::Final,
+            invoice_seq: Some(seq),
+            invoice_number: Some(number(&tenant.invoice_prefix, seq)),
+            customer_snapshot: CustomerSnapshot::from(&customer),
+            finalized_at: Some(laravel::now()),
+        })
+        .await
+    })
+    .await?;
+
+    Ok(invoice)
+}
+
+pub async fn cancel(mut invoice: Invoice) -> laravel::Result<Invoice> {
+    update!(invoice {
+        status: InvoiceStatus::Cancelled,
+        cancelled_at: Some(laravel::now()),
+    })
+    .await?;
+
+    Ok(invoice)
+}
+
+pub async fn record_payment(member: &TenantUser, invoice: Invoice, payment: NewPayment) -> laravel::Result<Invoice> {
+    db::transaction(async |_| {
+        create!(Payment {
+            invoice_id: invoice.id,
+            amount: payment.amount,
+            paid_at: payment.paid_at,
+            method: payment.method,
+            reference: payment.reference.as_deref(),
+            created_by_user_id: member.user_id,
+        })
+        .await?;
+
+        settle(invoice).await
+    })
+    .await
+}
+
+/// Keep a reversed payment in the history, but stop counting it towards the invoice.
+pub async fn reverse_payment(member: &TenantUser, mut payment: Payment) -> laravel::Result<Invoice> {
+    db::transaction(async |_| {
+        update!(payment {
+            reversed_at: Some(laravel::now()),
+            reversed_by_user_id: Some(member.user_id),
+        })
+        .await?;
+
+        settle(Invoice::find_or_fail(payment.invoice_id).await?).await
+    })
+    .await
+}
+
+async fn prepare(draft: &Draft) -> laravel::Result<(CustomerSnapshot, i64)> {
+    let customer = Customer::find_or_fail(draft.customer_id).await?;
+    let Some(total) = draft.total() else {
+        invalid!(items => "too_large");
+    };
+
+    Ok((CustomerSnapshot::from(&customer), total))
+}
+
+async fn write_items(invoice: &Invoice, draft: &Draft) -> laravel::Result<()> {
+    for (position, line) in (0_i32..).zip(&draft.lines) {
+        create!(invoice.items() {
+            product_id: line.product_id,
+            description: &line.description,
+            scale: line.scale,
+            quantity: line.quantity,
+            unit_price: line.unit_price,
+            line_total: line.total().unwrap_or_default(),
+            position,
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Recount what's paid from the payments that still stand, and mark the invoice paid or unpaid.
+async fn settle(mut invoice: Invoice) -> laravel::Result<Invoice> {
+    let amount_paid = Payment::query()
+        .filter(Payment::invoice_id.eq(invoice.id) & Payment::reversed_at.is_null())
+        .sum::<i64>(Payment::amount)
+        .await?
+        .unwrap_or(0);
+    let status = invoice.status.settled(invoice.total_amount, amount_paid);
+
+    update!(invoice { amount_paid, status }).await?;
+
+    Ok(invoice)
+}
+
+fn number(prefix: &str, seq: i64) -> String {
+    format!("{prefix}-{seq:04}")
+}

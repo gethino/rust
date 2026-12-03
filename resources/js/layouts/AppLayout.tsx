@@ -35,6 +35,7 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
     {
         label: 'app.sales',
         items: [
+            { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
         ],

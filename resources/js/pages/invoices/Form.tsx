@@ -1,0 +1,487 @@
+import { useForm } from '@inertiajs/react';
+import { Check, PackagePlus, Plus, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { type ReactNode, useRef } from 'react';
+
+import { Combobox, searchable } from '@/components/Combobox';
+import { Button, Card, Field, IconButton, Input, LinkButton, Ltr, Select, Textarea } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { type TranslationKey, useLocale } from '@/lib/i18n';
+import { formatMoney, formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
+import type { InvoiceDetail, Scale } from '@/types';
+
+interface CustomerOption {
+    id: number;
+    name: string;
+    company_name: string | null;
+    phone: string;
+}
+
+interface ProductOption {
+    id: number;
+    name: string;
+    category: string | null;
+    scale: Scale;
+    default_price: number;
+}
+
+interface Props {
+    invoice: InvoiceDetail | null;
+    customers: CustomerOption[];
+    products: ProductOption[];
+    scales: Scale[];
+    today: string;
+    customer_id: number | null;
+}
+
+/** A line as typed; `key` is client-only and never sent. */
+interface Line {
+    key: number;
+    product_id: number | null;
+    description: string;
+    scale: Scale;
+    quantity: string;
+    unit_price: string;
+}
+
+const lineFields = ['product_id', 'description', 'scale', 'quantity', 'unit_price'] as const;
+const formFields = ['customer_id', 'issue_date', 'due_date', 'discount_amount', 'notes', 'items'];
+
+export default function InvoiceForm({ invoice, customers, products, scales, today, customer_id }: Props) {
+    const { t, tMessage } = useLocale();
+    const nextKey = useRef(invoice?.items.length ?? 0);
+    const form = useForm({
+        customer_id: invoice?.customer_id ?? customer_id,
+        issue_date: invoice?.issue_date ?? today,
+        due_date: invoice?.due_date ?? '',
+        discount_amount: invoice?.discount_amount ? moneyInput(invoice.discount_amount) : '',
+        notes: invoice?.notes ?? '',
+        items: (invoice?.items ?? []).map((item, index): Line => ({
+            key: index,
+            product_id: item.product_id,
+            description: item.description,
+            scale: item.scale,
+            quantity: formatQuantity(item.quantity),
+            unit_price: moneyInput(item.unit_price),
+        })),
+    });
+    const { data, setData, processing } = form;
+    const errors = form.errors as Record<string, string | undefined>;
+
+    const customer = customers.find((option) => option.id === data.customer_id);
+    const totals = data.items.map((line) =>
+        lineTotal(parseMilli(line.quantity) ?? 0, parseMilli(line.unit_price) ?? 0),
+    );
+    const subtotal = totals.reduce((sum, amount) => sum + amount, 0);
+    const discount = parseMilli(data.discount_amount) ?? 0;
+    const total = subtotal - discount;
+
+    const addLine = (line: Omit<Line, 'key'>) => {
+        setData('items', [...data.items, { key: nextKey.current++, ...line }]);
+    };
+    const updateLine = (index: number, changes: Partial<Line>) => {
+        setData(
+            'items',
+            data.items.map((line, at) => (at === index ? { ...line, ...changes } : line)),
+        );
+    };
+    const removeLine = (index: number) => {
+        setData(
+            'items',
+            data.items.filter((_, at) => at !== index),
+        );
+    };
+
+    const submit = () => {
+        form.transform((values) => ({
+            ...values,
+            due_date: values.due_date || null,
+            discount_amount: values.discount_amount.trim() || null,
+            notes: values.notes.trim() || null,
+            items: values.items.map(({ key: _key, ...line }) => line),
+        }));
+        if (invoice) {
+            form.put(`/invoices/${invoice.id}`, { preserveScroll: true });
+        } else {
+            form.post('/invoices', { preserveScroll: true });
+        }
+    };
+
+    const unplaced = Object.entries(errors).filter(
+        ([key, message]) => message && !formFields.includes(key) && !/^items\.\d+\.\w+$/.test(key),
+    );
+    const saveButton = (
+        <Button icon={Check} disabled={processing}>
+            {t('app.save')}
+        </Button>
+    );
+
+    return (
+        <AppLayout
+            title={invoice ? t('invoices.edit') : t('invoices.new')}
+            subtitle={invoice ? (invoice.invoice_number ?? invoice.proforma_number) : undefined}
+            parent={{ label: t('invoices.title'), href: '/invoices' }}
+        >
+            <form
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submit();
+                }}
+                className="grid gap-4 pb-20 sm:gap-6 md:pb-0"
+            >
+                {form.hasErrors && (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-3 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3 text-sm font-medium text-danger-text"
+                    >
+                        <TriangleAlert aria-hidden className="size-5 shrink-0" />
+                        <div className="grid gap-1">
+                            <p>{t('invoices.fix_errors')}</p>
+                            {unplaced.map(([key, message]) => (
+                                <p key={key}>{tMessage(message ?? '')}</p>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                <Card>
+                    <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                        <div className="grid gap-1.5">
+                            <span className="text-[13px] font-medium">{t('invoices.customer')}</span>
+                            <Combobox
+                                items={customers}
+                                matches={(option, term) =>
+                                    searchable(`${option.name} ${option.company_name ?? ''}`).includes(term) ||
+                                    option.phone.includes(term.replace(/^0/, ''))
+                                }
+                                itemKey={(option) => option.id}
+                                renderItem={(option) => (
+                                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                        <span className="min-w-0">
+                                            <span className="block truncate font-medium">{option.name}</span>
+                                            {option.company_name && (
+                                                <span className="block truncate text-xs text-muted">
+                                                    {option.company_name}
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span className="text-xs text-muted">
+                                            <Ltr>{option.phone}</Ltr>
+                                        </span>
+                                    </span>
+                                )}
+                                onSelect={(option) => setData('customer_id', option.id)}
+                                selectedText={customer?.name}
+                                icon={UserRound}
+                                label={t('invoices.customer')}
+                                placeholder={t('invoices.choose_customer')}
+                                empty={t('app.no_results')}
+                                invalid={Boolean(errors.customer_id)}
+                                autoFocus={!invoice && !customer}
+                            />
+                            {customer && (
+                                <span className="text-xs text-muted">
+                                    {customer.company_name && `${customer.company_name} · `}
+                                    <Ltr>{customer.phone}</Ltr>
+                                </span>
+                            )}
+                            <FieldError message={errors.customer_id} />
+                        </div>
+                        <Field label={t('invoices.issue_date')} error={errors.issue_date}>
+                            <Input
+                                type="date"
+                                dir="ltr"
+                                value={data.issue_date}
+                                onChange={(event) => setData('issue_date', event.target.value)}
+                                required
+                            />
+                        </Field>
+                        <Field label={t('invoices.due_date')} error={errors.due_date}>
+                            <Input
+                                type="date"
+                                dir="ltr"
+                                min={data.issue_date}
+                                value={data.due_date}
+                                onChange={(event) => setData('due_date', event.target.value)}
+                            />
+                        </Field>
+                    </div>
+                </Card>
+
+                <Card title={t('invoices.items')} icon={PackagePlus}>
+                    <div className="grid gap-4">
+                        <Combobox
+                            items={products}
+                            matches={(product, term) =>
+                                searchable(`${product.name} ${product.category ?? ''}`).includes(term)
+                            }
+                            itemKey={(product) => product.id}
+                            renderItem={(product) => (
+                                <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                    <span className="min-w-0">
+                                        <span className="block truncate font-medium">{product.name}</span>
+                                        {product.category && (
+                                            <span className="block truncate text-xs text-muted">
+                                                {product.category}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <span className="text-xs whitespace-nowrap text-muted">
+                                        <Ltr>{formatMoney(product.default_price)}</Ltr> / {t(`scale.${product.scale}`)}
+                                    </span>
+                                </span>
+                            )}
+                            onSelect={(product) =>
+                                addLine({
+                                    product_id: product.id,
+                                    description: product.name,
+                                    scale: product.scale,
+                                    quantity: '1',
+                                    unit_price: moneyInput(product.default_price),
+                                })
+                            }
+                            extra={(query) => ({
+                                label: (
+                                    <span className="flex items-center gap-2 font-medium">
+                                        <Plus aria-hidden className="size-4 shrink-0" />
+                                        {t('invoices.add_custom', { text: query })}
+                                    </span>
+                                ),
+                                select: () =>
+                                    addLine({
+                                        product_id: null,
+                                        description: query,
+                                        scale: 'piece',
+                                        quantity: '1',
+                                        unit_price: '',
+                                    }),
+                            })}
+                            icon={PackagePlus}
+                            label={t('invoices.add_product')}
+                            placeholder={t('invoices.add_product')}
+                            empty={t('invoices.no_products')}
+                            invalid={Boolean(errors.items)}
+                            autoFocus={Boolean(!invoice && customer)}
+                        />
+                        <FieldError message={errors.items} />
+
+                        {data.items.length === 0 ? (
+                            <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+                                {t('invoices.no_lines')}
+                            </p>
+                        ) : (
+                            <div className="grid gap-3 md:gap-0">
+                                <div className="hidden gap-3 px-1 pb-2 text-[11px] font-semibold tracking-wide text-muted uppercase md:grid md:grid-cols-[minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem]">
+                                    <span>{t('invoices.description')}</span>
+                                    <span>{t('invoices.quantity')}</span>
+                                    <span>{t('invoices.unit')}</span>
+                                    <span>{t('invoices.unit_price')}</span>
+                                    <span className="text-end">{t('invoices.line_total')}</span>
+                                    <span />
+                                </div>
+                                {data.items.map((line, index) => {
+                                    const error = (field: (typeof lineFields)[number]) =>
+                                        errors[`items.${index}.${field}`];
+
+                                    return (
+                                        <div
+                                            key={line.key}
+                                            className="grid grid-cols-2 gap-3 rounded-xl border border-line p-3 md:grid-cols-[minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem] md:items-start md:rounded-none md:border-x-0 md:border-b-0 md:px-1 md:py-2"
+                                        >
+                                            <LineField
+                                                label="invoices.description"
+                                                error={error('description') ?? error('product_id')}
+                                                className="col-span-2 md:col-span-1"
+                                            >
+                                                <Input
+                                                    value={line.description}
+                                                    onChange={(event) =>
+                                                        updateLine(index, { description: event.target.value })
+                                                    }
+                                                    maxLength={255}
+                                                    aria-invalid={Boolean(error('description')) || undefined}
+                                                />
+                                            </LineField>
+                                            <LineField label="invoices.quantity" error={error('quantity')}>
+                                                <Input
+                                                    dir="ltr"
+                                                    inputMode="decimal"
+                                                    value={line.quantity}
+                                                    onChange={(event) =>
+                                                        updateLine(index, { quantity: event.target.value })
+                                                    }
+                                                    onFocus={(event) => event.target.select()}
+                                                    aria-invalid={Boolean(error('quantity')) || undefined}
+                                                    className="min-h-12 text-lg font-semibold tabular-nums"
+                                                />
+                                            </LineField>
+                                            <LineField label="invoices.unit" error={error('scale')}>
+                                                <Select
+                                                    value={line.scale}
+                                                    onChange={(event) =>
+                                                        updateLine(index, { scale: event.target.value as Scale })
+                                                    }
+                                                    className="min-h-12"
+                                                >
+                                                    {scales.map((scale) => (
+                                                        <option key={scale} value={scale}>
+                                                            {t(`scale.${scale}`)}
+                                                        </option>
+                                                    ))}
+                                                </Select>
+                                            </LineField>
+                                            <LineField label="invoices.unit_price" error={error('unit_price')}>
+                                                <Input
+                                                    dir="ltr"
+                                                    inputMode="decimal"
+                                                    placeholder="0.000"
+                                                    value={line.unit_price}
+                                                    onChange={(event) =>
+                                                        updateLine(index, { unit_price: event.target.value })
+                                                    }
+                                                    onFocus={(event) => event.target.select()}
+                                                    aria-invalid={Boolean(error('unit_price')) || undefined}
+                                                    className="min-h-12 tabular-nums"
+                                                />
+                                            </LineField>
+                                            <div className="flex min-h-12 flex-col justify-center md:items-end">
+                                                <span className="text-[13px] font-medium text-muted md:sr-only">
+                                                    {t('invoices.line_total')}
+                                                </span>
+                                                <span className="font-semibold">
+                                                    <Ltr>{formatMoney(totals[index])}</Ltr>
+                                                </span>
+                                            </div>
+                                            <div className="col-span-2 flex justify-end md:col-span-1">
+                                                <IconButton
+                                                    icon={Trash2}
+                                                    label={t('invoices.remove_line')}
+                                                    onClick={() => removeLine(index)}
+                                                    className="hover:bg-danger-soft hover:text-danger-text"
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon={Plus}
+                            className="justify-self-start"
+                            onClick={() =>
+                                addLine({
+                                    product_id: null,
+                                    description: '',
+                                    scale: 'piece',
+                                    quantity: '1',
+                                    unit_price: '',
+                                })
+                            }
+                        >
+                            {t('invoices.add_line')}
+                        </Button>
+                    </div>
+                </Card>
+
+                <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                    <Card>
+                        <Field label={t('invoices.notes')} error={errors.notes}>
+                            <Textarea
+                                value={data.notes}
+                                maxLength={2000}
+                                onChange={(event) => setData('notes', event.target.value)}
+                            />
+                        </Field>
+                    </Card>
+
+                    <Card>
+                        <dl className="grid gap-3 text-sm">
+                            <Row label={t('invoices.subtotal')}>
+                                <Ltr>{formatMoney(subtotal)}</Ltr>
+                            </Row>
+                            <Field
+                                label={`${t('invoices.discount')} (${t('app.currency')})`}
+                                error={errors.discount_amount}
+                            >
+                                <Input
+                                    dir="ltr"
+                                    inputMode="decimal"
+                                    placeholder="0.000"
+                                    value={data.discount_amount}
+                                    onChange={(event) => setData('discount_amount', event.target.value)}
+                                    className="tabular-nums"
+                                />
+                            </Field>
+                            <Row label={t('invoices.total')} strong>
+                                <Ltr>{formatMoney(total)}</Ltr> {t('app.currency')}
+                            </Row>
+                            {invoice && invoice.amount_paid > 0 && (
+                                <Row label={t('invoices.paid')}>
+                                    <Ltr>{formatMoney(invoice.amount_paid)}</Ltr>
+                                </Row>
+                            )}
+                        </dl>
+                        <div className="mt-4 hidden items-center gap-3 md:flex">
+                            {saveButton}
+                            <LinkButton variant="ghost" href={invoice ? `/invoices/${invoice.id}` : '/invoices'}>
+                                {t('app.cancel')}
+                            </LinkButton>
+                        </div>
+                    </Card>
+                </div>
+
+                <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur md:hidden">
+                    <div className="min-w-0 leading-tight">
+                        <p className="text-xs text-muted">{t('invoices.total')}</p>
+                        <p className="truncate text-lg font-bold">
+                            <Ltr>{formatMoney(total)}</Ltr> <span className="text-sm">{t('app.currency')}</span>
+                        </p>
+                    </div>
+                    {saveButton}
+                </div>
+            </form>
+        </AppLayout>
+    );
+}
+
+function LineField({
+    label,
+    error,
+    className = '',
+    children,
+}: {
+    label: TranslationKey;
+    error?: string;
+    className?: string;
+    children: ReactNode;
+}) {
+    const { t } = useLocale();
+
+    return (
+        <label className={`grid content-start gap-1.5 ${className}`}>
+            <span className="text-[13px] font-medium md:sr-only">{t(label)}</span>
+            {children}
+            <FieldError message={error} />
+        </label>
+    );
+}
+
+function FieldError({ message }: { message?: string }) {
+    const { tMessage } = useLocale();
+
+    return message ? <span className="text-sm text-danger-text">{tMessage(message)}</span> : null;
+}
+
+function Row({ label, strong = false, children }: { label: string; strong?: boolean; children: ReactNode }) {
+    return (
+        <div
+            className={`flex items-center justify-between gap-3 ${strong ? 'border-t border-line pt-3 text-base' : ''}`}
+        >
+            <dt className={strong ? 'font-semibold' : 'text-muted'}>{label}</dt>
+            <dd className={strong ? 'text-lg font-bold' : 'font-medium'}>{children}</dd>
+        </div>
+    );
+}

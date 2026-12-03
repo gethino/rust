@@ -3,7 +3,8 @@ use laravel::model::{create, update as save};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::{Customer, CustomerKind, CustomerPolicy, Permission, TenantUser};
+use crate::http::handlers::invoices::{InvoiceRow, StatusFilter};
+use crate::models::{Customer, CustomerKind, CustomerPolicy, Invoice, InvoiceStatus, Permission, TenantUser};
 use crate::support::phone::{self, Phone};
 
 #[laravel::query]
@@ -14,6 +15,21 @@ pub struct CustomerFilters {
     q: String,
     #[default]
     archived: bool,
+}
+
+#[laravel::query]
+#[derive(Serialize)]
+pub struct CustomerInvoiceFilters {
+    #[default]
+    status: StatusFilter,
+}
+
+/// What the customer was billed on final invoices, what they paid, and what they still owe.
+#[derive(Serialize)]
+struct Totals {
+    invoiced: i64,
+    paid: i64,
+    balance: i64,
 }
 
 #[laravel::input]
@@ -112,6 +128,39 @@ pub async fn store(Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect
     Ok(redirect!(index))
 }
 
+pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilters>) -> laravel::Result<Page> {
+    let member = TenantUser::current().await?;
+    member.authorize(CustomerPolicy::view, &customer).await?;
+
+    let (invoices, totals) = if member.can_do(Permission::InvoicesView) {
+        let invoices = Invoice::query()
+            .filter(Invoice::customer_id.eq(customer.id))
+            .filter(filters.status.condition())
+            .order_by(Invoice::issue_date.desc())
+            .order_by(Invoice::id.desc())
+            .paginate(20)
+            .await?
+            .appends(&filters)
+            .map(InvoiceRow::from);
+
+        (Some(invoices), Some(totals(&customer).await?))
+    } else {
+        (None, None)
+    };
+
+    Ok(inertia::render(
+        "customers/Show",
+        props! {
+            customer,
+            invoices,
+            filters,
+            totals,
+            can_manage => member.can_do(Permission::CustomersManage),
+            can_create_invoice => member.can_do(Permission::InvoicesCreateEdit),
+        },
+    ))
+}
+
 pub async fn edit(customer: Customer) -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
     member.authorize(CustomerPolicy::update, &customer).await?;
@@ -136,4 +185,18 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(index))
+}
+
+async fn totals(customer: &Customer) -> laravel::Result<Totals> {
+    let billed = Invoice::query().filter(
+        Invoice::customer_id.eq(customer.id) & Invoice::status.is_in([InvoiceStatus::Final, InvoiceStatus::Paid]),
+    );
+    let invoiced = billed.sum::<i64>(Invoice::total_amount).await?.unwrap_or(0);
+    let paid = billed.sum::<i64>(Invoice::amount_paid).await?.unwrap_or(0);
+
+    Ok(Totals {
+        invoiced,
+        paid,
+        balance: invoiced - paid,
+    })
 }

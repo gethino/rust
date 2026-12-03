@@ -45,7 +45,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("invoices", |table| {
             table.id();
+            table.big_integer("proforma_seq").unique();
             table.string("proforma_number").unique();
+            table.big_integer("invoice_seq").nullable().unique();
             table.string("invoice_number").nullable().unique();
             table.foreign_id("customer_id").constrained().restrict_on_delete();
             table.json("customer_snapshot");
@@ -59,9 +61,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("amount_paid").default(0);
             table.text("notes").nullable();
             table.big_integer("created_by_user_id");
+            table.timestamp("finalized_at").nullable();
+            table.timestamp("cancelled_at").nullable();
             table.timestamps();
 
             table.index(["customer_id", "status"]);
+            table.index("status");
             table.index("issue_date");
         })
         .await?;
@@ -80,7 +85,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("quantity");
             table.big_integer("unit_price");
             table.big_integer("line_total");
+            table.integer("position");
             table.timestamps();
+
+            table.index(["invoice_id", "position"]);
         })
         .await?;
 
@@ -90,9 +98,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.foreign_id("invoice_id").constrained().restrict_on_delete();
             table.big_integer("amount");
             table.date("paid_at");
-            table.string("method");
+            table.enumeration("method", ["cash", "bank_transfer", "cheque", "card"]);
             table.string("reference").nullable();
             table.big_integer("created_by_user_id");
+            table.timestamp("reversed_at").nullable();
+            table.big_integer("reversed_by_user_id").nullable();
             table.timestamps();
 
             table.index(["invoice_id", "paid_at"]);

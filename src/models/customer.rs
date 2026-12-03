@@ -38,6 +38,10 @@ impl CustomerPolicy {
         member.can_do(Permission::CustomersView)
     }
 
+    pub fn view(member: &TenantUser, _customer: &Customer) -> bool {
+        member.can_do(Permission::CustomersView)
+    }
+
     pub fn create(member: &TenantUser) -> bool {
         member.can_do(Permission::CustomersManage)
     }

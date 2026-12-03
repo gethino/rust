@@ -48,3 +48,68 @@ export interface Product {
     default_price: number;
     is_active: boolean;
 }
+
+export type InvoiceStatus = 'proforma' | 'final' | 'paid' | 'cancelled';
+
+export type PaymentMethod = 'cash' | 'bank_transfer' | 'cheque' | 'card';
+
+/** The customer's details as they were when the invoice was saved or finalized. */
+export interface CustomerSnapshot {
+    name: string;
+    company_name: string | null;
+    phone: string;
+    address: string | null;
+}
+
+/** An invoice in a list. Money is in dirhams; dates are `YYYY-MM-DD`. */
+export interface InvoiceRow {
+    id: number;
+    /** The invoice number once finalized, otherwise the proforma number. */
+    number: string;
+    proforma_number: string;
+    invoice_number: string | null;
+    status: InvoiceStatus;
+    issue_date: string;
+    due_date: string | null;
+    customer_name: string;
+    total_amount: number;
+    amount_paid: number;
+}
+
+export interface InvoiceItem {
+    id: number;
+    product_id: number | null;
+    description: string;
+    scale: Scale;
+    /** Thousandths: 1.5 kg = 1500. */
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+}
+
+export interface InvoiceDetail {
+    id: number;
+    proforma_number: string;
+    invoice_number: string | null;
+    status: InvoiceStatus;
+    customer_id: number;
+    customer: CustomerSnapshot;
+    issue_date: string;
+    due_date: string | null;
+    discount_amount: number;
+    subtotal: number;
+    total_amount: number;
+    amount_paid: number;
+    balance: number;
+    notes: string | null;
+    items: InvoiceItem[];
+}
+
+export interface PaymentRow {
+    id: number;
+    amount: number;
+    paid_at: string;
+    method: PaymentMethod;
+    reference: string | null;
+    reversed_at: string | null;
+}

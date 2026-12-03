@@ -1,0 +1,177 @@
+use laravel::auth::{Access, policy};
+use laravel::db;
+use laravel::model::{BelongsTo, HasMany, model};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Customer, Payment, Permission, Scale, TenantUser};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum InvoiceStatus {
+    #[default]
+    Proforma,
+    Final,
+    Paid,
+    Cancelled,
+}
+
+impl InvoiceStatus {
+    /// A final invoice is paid once its payments cover the total, and final again when they don't.
+    pub fn settled(self, total: i64, amount_paid: i64) -> Self {
+        match self {
+            Self::Final | Self::Paid if amount_paid >= total => Self::Paid,
+            Self::Final | Self::Paid => Self::Final,
+            status => status,
+        }
+    }
+}
+
+/// The customer as they were billed, so later edits to the customer don't rewrite old invoices.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
+pub struct CustomerSnapshot {
+    pub name: String,
+    pub company_name: Option<String>,
+    pub phone: String,
+    pub address: Option<String>,
+}
+
+impl From<&Customer> for CustomerSnapshot {
+    fn from(customer: &Customer) -> Self {
+        Self {
+            name: customer.name.clone(),
+            company_name: customer.company_name.clone(),
+            phone: customer.phone.clone(),
+            address: customer.address.clone(),
+        }
+    }
+}
+
+/// Lives in the tenant database. Amounts are dirhams; `total_amount` is after the discount.
+#[model]
+pub struct Invoice {
+    pub id: u64,
+    pub proforma_seq: i64,
+    pub proforma_number: String,
+    pub invoice_seq: Option<i64>,
+    pub invoice_number: Option<String>,
+    pub customer_id: u64,
+    pub customer_snapshot: CustomerSnapshot,
+    #[default]
+    pub status: InvoiceStatus,
+    pub issue_date: Date,
+    pub due_date: Option<Date>,
+    #[default]
+    pub discount_amount: i64,
+    #[default]
+    pub total_amount: i64,
+    #[default]
+    pub amount_paid: i64,
+    pub notes: Option<String>,
+    pub created_by_user_id: u64,
+    pub finalized_at: Option<Timestamp>,
+    pub cancelled_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub customer: BelongsTo<Customer>,
+    #[has_many]
+    pub items: HasMany<InvoiceItem>,
+    #[has_many]
+    pub payments: HasMany<Payment>,
+}
+
+impl Invoice {
+    /// The number a reader knows the invoice by: its invoice number once final.
+    pub fn number(&self) -> &str {
+        self.invoice_number.as_deref().unwrap_or(&self.proforma_number)
+    }
+
+    pub fn subtotal(&self) -> i64 {
+        self.total_amount + self.discount_amount
+    }
+
+    pub fn balance(&self) -> i64 {
+        self.total_amount - self.amount_paid
+    }
+
+    pub fn is_editable(&self) -> bool {
+        matches!(self.status, InvoiceStatus::Proforma | InvoiceStatus::Final)
+    }
+}
+
+#[model]
+pub struct InvoiceItem {
+    pub id: u64,
+    pub invoice_id: u64,
+    pub product_id: Option<u64>,
+    pub description: String,
+    pub scale: Scale,
+    /// Thousandths of the scale: 1.5 kg is 1500.
+    pub quantity: i64,
+    pub unit_price: i64,
+    pub line_total: i64,
+    pub position: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+pub struct InvoicePolicy;
+
+#[policy]
+impl InvoicePolicy {
+    pub fn view_any(member: &TenantUser) -> bool {
+        member.can_do(Permission::InvoicesView)
+    }
+
+    pub fn view(member: &TenantUser, _invoice: &Invoice) -> bool {
+        member.can_do(Permission::InvoicesView)
+    }
+
+    pub fn create(member: &TenantUser) -> bool {
+        member.can_do(Permission::InvoicesCreateEdit)
+    }
+
+    pub fn update(member: &TenantUser, invoice: &Invoice) -> Access {
+        if !member.can_do(Permission::InvoicesCreateEdit) {
+            return Access::from(false);
+        }
+
+        if !invoice.is_editable() {
+            return Access::deny("locked");
+        }
+
+        Access::allow()
+    }
+
+    pub fn finalize(member: &TenantUser, invoice: &Invoice) -> Access {
+        if !member.can_do(Permission::InvoicesFinalize) {
+            return Access::from(false);
+        }
+
+        if invoice.status != InvoiceStatus::Proforma {
+            return Access::deny("not_proforma");
+        }
+
+        Access::allow()
+    }
+
+    pub fn cancel(member: &TenantUser, invoice: &Invoice) -> Access {
+        if !member.can_do(Permission::InvoicesVoid) {
+            return Access::from(false);
+        }
+
+        if invoice.amount_paid > 0 {
+            return Access::deny("has_payments");
+        }
+
+        if !invoice.is_editable() {
+            return Access::deny("locked");
+        }
+
+        Access::allow()
+    }
+}

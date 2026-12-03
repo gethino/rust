@@ -1,0 +1,381 @@
+import { Form, Link, router, usePage } from '@inertiajs/react';
+import { Ban, BadgeCheck, Banknote, Check, History, Pencil, ReceiptText, Undo2, UserRound } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import { StatusBadge } from '@/components/InvoiceList';
+import { ItemCard, ListView, td, th } from '@/components/ListView';
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Ltr } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { useLocale } from '@/lib/i18n';
+import { formatMoney, formatQuantity, moneyInput } from '@/lib/money';
+import type { InvoiceDetail, PaymentMethod, PaymentRow } from '@/types';
+
+interface Props {
+    invoice: InvoiceDetail;
+    /** Null when the member may not view payments. */
+    payments: PaymentRow[] | null;
+    can: { update: boolean; finalize: boolean; cancel: boolean; record_payment: boolean; reverse_payment: boolean };
+    payment_methods: PaymentMethod[];
+    today: string;
+}
+
+export default function InvoiceShow({ invoice, payments, can, payment_methods, today }: Props) {
+    const { t } = useLocale();
+    const number = invoice.invoice_number ?? invoice.proforma_number;
+    const post = (url: string) => router.post(url, {}, { preserveScroll: true });
+
+    return (
+        <AppLayout
+            title={number}
+            subtitle={invoice.customer.name}
+            parent={{ label: t('invoices.title'), href: '/invoices' }}
+            actions={
+                <>
+                    {can.update && (
+                        <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
+                            {t('app.edit')}
+                        </LinkButton>
+                    )}
+                    {can.finalize && (
+                        <Button
+                            type="button"
+                            icon={BadgeCheck}
+                            onClick={() =>
+                                confirm(t('invoices.finalize_confirm', { number })) &&
+                                post(`/invoices/${invoice.id}/finalization`)
+                            }
+                        >
+                            {t('invoices.finalize')}
+                        </Button>
+                    )}
+                    {can.cancel && (
+                        <Button
+                            type="button"
+                            variant="danger"
+                            icon={Ban}
+                            onClick={() =>
+                                confirm(t('invoices.cancel_confirm', { number })) &&
+                                post(`/invoices/${invoice.id}/cancellation`)
+                            }
+                        >
+                            {t('invoices.cancel')}
+                        </Button>
+                    )}
+                </>
+            }
+        >
+            <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+                <div className="grid content-start gap-4 sm:gap-6 lg:col-span-2">
+                    <Details invoice={invoice} />
+                    <Items invoice={invoice} />
+                </div>
+
+                <div className="grid content-start gap-4 sm:gap-6">
+                    <Totals invoice={invoice} />
+                    {can.record_payment && invoice.balance > 0 && (
+                        <RecordPayment invoice={invoice} methods={payment_methods} today={today} />
+                    )}
+                    {payments !== null && invoice.status !== 'proforma' && (
+                        <Payments payments={payments} canReverse={can.reverse_payment} />
+                    )}
+                </div>
+            </div>
+        </AppLayout>
+    );
+}
+
+function Details({ invoice }: { invoice: InvoiceDetail }) {
+    const { permissions } = usePage().props;
+    const { t } = useLocale();
+    const { customer } = invoice;
+
+    return (
+        <Card title={t('invoices.details')} icon={ReceiptText} actions={<StatusBadge status={invoice.status} />}>
+            <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid content-start gap-1 text-sm">
+                    <p className="text-xs text-muted">{t('invoices.customer')}</p>
+                    {permissions.includes('customers.view') ? (
+                        <Link
+                            href={`/customers/${invoice.customer_id}`}
+                            className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-text hover:underline"
+                        >
+                            <UserRound aria-hidden className="size-4" />
+                            {customer.name}
+                        </Link>
+                    ) : (
+                        <p className="font-semibold">{customer.name}</p>
+                    )}
+                    {customer.company_name && <p>{customer.company_name}</p>}
+                    <p>
+                        <Ltr>{customer.phone}</Ltr>
+                    </p>
+                    {customer.address && <p className="whitespace-pre-line text-muted">{customer.address}</p>}
+                </div>
+
+                <dl className="grid content-start gap-3 text-sm sm:grid-cols-2">
+                    <Fact label={t('invoices.proforma_number')}>
+                        <Ltr>{invoice.proforma_number}</Ltr>
+                    </Fact>
+                    <Fact label={t('invoices.invoice_number')}>
+                        {invoice.invoice_number ? <Ltr>{invoice.invoice_number}</Ltr> : '—'}
+                    </Fact>
+                    <Fact label={t('invoices.issue_date')}>
+                        <Ltr>{invoice.issue_date}</Ltr>
+                    </Fact>
+                    <Fact label={t('invoices.due_date')}>{invoice.due_date ? <Ltr>{invoice.due_date}</Ltr> : '—'}</Fact>
+                </dl>
+            </div>
+
+            {invoice.notes && (
+                <div className="mt-5 rounded-xl bg-canvas p-4 text-sm dark:bg-white/5">
+                    <p className="mb-1 text-xs text-muted">{t('invoices.notes')}</p>
+                    <p className="whitespace-pre-line">{invoice.notes}</p>
+                </div>
+            )}
+        </Card>
+    );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div>
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="font-semibold">{children}</dd>
+        </div>
+    );
+}
+
+function Items({ invoice }: { invoice: InvoiceDetail }) {
+    const { t } = useLocale();
+    const quantity = (item: InvoiceDetail['items'][number]) => (
+        <>
+            <Ltr>{formatQuantity(item.quantity)}</Ltr> {t(`scale.${item.scale}`)}
+        </>
+    );
+
+    return (
+        <Card title={t('invoices.items')} flush>
+            <ListView
+                layout="table"
+                table={
+                    <table className="w-full text-sm">
+                        <thead>
+                            <tr>
+                                <th className={th}>{t('invoices.description')}</th>
+                                <th className={th}>{t('invoices.quantity')}</th>
+                                <th className={`${th} text-end`}>{t('invoices.unit_price')}</th>
+                                <th className={`${th} text-end`}>{t('invoices.line_total')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {invoice.items.map((item) => (
+                                <tr key={item.id}>
+                                    <td className={`${td} font-medium`}>{item.description}</td>
+                                    <td className={`${td} whitespace-nowrap`}>{quantity(item)}</td>
+                                    <td className={`${td} text-end`}>
+                                        <Ltr>{formatMoney(item.unit_price)}</Ltr>
+                                    </td>
+                                    <td className={`${td} text-end font-semibold`}>
+                                        <Ltr>{formatMoney(item.line_total)}</Ltr>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                }
+                cards={invoice.items.map((item) => (
+                    <ItemCard key={item.id}>
+                        <p className="font-semibold">{item.description}</p>
+                        <div className="flex items-end justify-between gap-3 text-sm">
+                            <span className="text-muted">
+                                {quantity(item)} × <Ltr>{formatMoney(item.unit_price)}</Ltr>
+                            </span>
+                            <span className="font-semibold">
+                                <Ltr>{formatMoney(item.line_total)}</Ltr>
+                            </span>
+                        </div>
+                    </ItemCard>
+                ))}
+            />
+        </Card>
+    );
+}
+
+function Totals({ invoice }: { invoice: InvoiceDetail }) {
+    const { t } = useLocale();
+    const issued = invoice.status === 'final' || invoice.status === 'paid';
+
+    return (
+        <Card>
+            <dl className="grid gap-3 text-sm">
+                <Line label={t('invoices.subtotal')} amount={invoice.subtotal} />
+                {invoice.discount_amount > 0 && (
+                    <Line label={t('invoices.discount')} amount={-invoice.discount_amount} />
+                )}
+                <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                    <dt className="font-semibold">{t('invoices.total')}</dt>
+                    <dd className="text-xl font-bold">
+                        <Ltr>{formatMoney(invoice.total_amount)}</Ltr>{' '}
+                        <span className="text-sm font-semibold">{t('app.currency')}</span>
+                    </dd>
+                </div>
+                {issued && (
+                    <>
+                        <Line label={t('invoices.paid')} amount={invoice.amount_paid} />
+                        <div
+                            className={`flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 ${invoice.balance > 0 ? 'bg-warning-soft text-warning-text' : 'bg-brand-soft text-brand-text'}`}
+                        >
+                            <dt className="font-semibold">{t('invoices.balance')}</dt>
+                            <dd className="text-lg font-bold">
+                                <Ltr>{formatMoney(invoice.balance)}</Ltr>
+                            </dd>
+                        </div>
+                    </>
+                )}
+            </dl>
+        </Card>
+    );
+}
+
+function Line({ label, amount }: { label: string; amount: number }) {
+    return (
+        <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted">{label}</dt>
+            <dd className="font-medium">
+                <Ltr>{formatMoney(amount)}</Ltr>
+            </dd>
+        </div>
+    );
+}
+
+function RecordPayment({
+    invoice,
+    methods,
+    today,
+}: {
+    invoice: InvoiceDetail;
+    methods: PaymentMethod[];
+    today: string;
+}) {
+    const { t } = useLocale();
+
+    return (
+        <Card title={t('payments.record')} icon={Banknote}>
+            {/* Remount after each payment so the amount starts from the new balance. */}
+            <Form
+                key={invoice.balance}
+                action={`/invoices/${invoice.id}/payments`}
+                method="post"
+                options={{ preserveScroll: true }}
+                noValidate
+                className="grid gap-4"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <Field label={`${t('payments.amount')} (${t('app.currency')})`} error={errors.amount}>
+                            <Input
+                                name="amount"
+                                dir="ltr"
+                                inputMode="decimal"
+                                defaultValue={moneyInput(invoice.balance)}
+                                onFocus={(event) => event.target.select()}
+                                className="min-h-12 text-lg font-semibold tabular-nums"
+                                required
+                            />
+                        </Field>
+                        <Field label={t('payments.date')} error={errors.paid_at}>
+                            <Input name="paid_at" type="date" dir="ltr" max={today} defaultValue={today} required />
+                        </Field>
+                        <fieldset className="grid gap-1.5">
+                            <legend className="mb-1.5 text-[13px] font-medium">{t('payments.method')}</legend>
+                            <div className="grid grid-cols-2 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5">
+                                {methods.map((method, index) => (
+                                    <label
+                                        key={method}
+                                        className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-medium text-muted has-checked:bg-surface has-checked:text-brand-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand"
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="method"
+                                            value={method}
+                                            defaultChecked={index === 0}
+                                            className="sr-only"
+                                        />
+                                        {t(`payments.method.${method}`)}
+                                    </label>
+                                ))}
+                            </div>
+                            {errors.method && <FieldMessage message={errors.method} />}
+                        </fieldset>
+                        <Field label={t('payments.reference')} error={errors.reference}>
+                            <Input name="reference" maxLength={100} />
+                        </Field>
+                        <Button icon={Check} disabled={processing}>
+                            {t('payments.record')}
+                        </Button>
+                    </>
+                )}
+            </Form>
+        </Card>
+    );
+}
+
+function FieldMessage({ message }: { message: string }) {
+    const { tMessage } = useLocale();
+
+    return <span className="text-sm text-danger-text">{tMessage(message)}</span>;
+}
+
+function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse: boolean }) {
+    const { t } = useLocale();
+
+    return (
+        <Card title={t('payments.title')} icon={History}>
+            {payments.length === 0 ? (
+                <EmptyState icon={Banknote}>{t('payments.empty')}</EmptyState>
+            ) : (
+                <ul className="-my-1 grid">
+                    {payments.map((payment) => (
+                        <li
+                            key={payment.id}
+                            className="flex items-center gap-3 border-b border-line py-2 last:border-b-0"
+                        >
+                            <div className="min-w-0 flex-1">
+                                <p className="flex flex-wrap items-center gap-2">
+                                    <span
+                                        className={`font-semibold ${payment.reversed_at ? 'text-muted line-through' : ''}`}
+                                    >
+                                        <Ltr>{formatMoney(payment.amount)}</Ltr>
+                                    </span>
+                                    {payment.reversed_at && <Badge tone="danger">{t('payments.reversed')}</Badge>}
+                                </p>
+                                <p className="truncate text-xs text-muted">
+                                    <Ltr>{payment.paid_at}</Ltr> · {t(`payments.method.${payment.method}`)}
+                                    {payment.reference && (
+                                        <>
+                                            {' · '}
+                                            <Ltr>{payment.reference}</Ltr>
+                                        </>
+                                    )}
+                                </p>
+                            </div>
+                            {canReverse && !payment.reversed_at && (
+                                <IconButton
+                                    icon={Undo2}
+                                    label={t('payments.reverse')}
+                                    className="hover:bg-danger-soft hover:text-danger-text"
+                                    onClick={() =>
+                                        confirm(
+                                            t('payments.reverse_confirm', { amount: formatMoney(payment.amount) }),
+                                        ) &&
+                                        router.post(`/payments/${payment.id}/reversal`, {}, { preserveScroll: true })
+                                    }
+                                />
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+}

@@ -120,6 +120,7 @@ impl Role {
                     InvoicesView,
                     InvoicesCreateEdit,
                     InvoicesFinalize,
+                    InvoicesVoid,
                     InvoicesBulkExport,
                     PaymentsView,
                     PaymentsRecord,

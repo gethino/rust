@@ -1,10 +1,10 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Archive, ArchiveRestore, Mail, Pencil, Plus, Users } from 'lucide-react';
 
 import { ItemCard, LayoutSwitch, ListView, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
-import { Card, EmptyState, IconButton, IconLink, LinkButton, Ltr } from '@/components/ui';
+import { Card, EmptyState, IconButton, IconLink, LinkButton, Ltr, WhatsApp } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Customer, Paginator } from '@/types';
@@ -132,7 +132,7 @@ function Identity({ customer }: { customer: Customer }) {
     const initials = customer.name.trim().slice(0, 1);
 
     return (
-        <div className="flex min-w-0 items-center gap-3">
+        <Link href={`/customers/${customer.id}`} className="group flex min-h-11 min-w-0 items-center gap-3">
             <span
                 aria-hidden
                 className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-info-soft font-semibold text-info-text"
@@ -140,30 +140,16 @@ function Identity({ customer }: { customer: Customer }) {
                 {initials}
             </span>
             <div className="min-w-0">
-                <p className="truncate font-semibold">{customer.name}</p>
+                <p className="truncate font-semibold group-hover:text-brand-text group-hover:underline">
+                    {customer.name}
+                </p>
                 <p className="truncate text-xs text-muted">
                     {customer.kind === 'person_in_company'
                         ? customer.company_name
                         : t(`customers.kind.${customer.kind}`)}
                 </p>
             </div>
-        </div>
-    );
-}
-
-function WhatsApp({ phone }: { phone: string }) {
-    const { t } = useLocale();
-
-    return (
-        <a
-            href={`https://wa.me/${phone.replace('+', '')}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center font-medium text-brand-text hover:underline"
-            aria-label={`${t('customers.whatsapp')} ${phone}`}
-        >
-            <Ltr>{phone}</Ltr>
-        </a>
+        </Link>
     );
 }
 

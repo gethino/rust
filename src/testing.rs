@@ -5,7 +5,8 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::model::create;
 
 use crate::actions;
-use crate::models::{Locale, Permission, Role, Tenant, TenantUser, User};
+use crate::actions::invoices::{Draft, Line};
+use crate::models::{Customer, Invoice, Locale, Permission, Role, Scale, Tenant, TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -98,4 +99,45 @@ pub async fn member_with(tenant: &Tenant, permissions: &[Permission]) -> laravel
     join(tenant, &user, &role.name).await?;
 
     Ok(user)
+}
+
+/// A proforma billing a new customer `total` dirhams, created by `user` through the real action.
+pub async fn proforma(tenant: &Tenant, user: &User, total: i64) -> laravel::Result<Invoice> {
+    let member = member(tenant, user).await?;
+
+    in_tenant(tenant, || async {
+        let customer = Customer::factory().create().await?;
+        let draft = Draft {
+            customer_id: customer.id,
+            issue_date: laravel::time::today(),
+            due_date: None,
+            discount: 0,
+            notes: None,
+            lines: vec![Line {
+                product_id: None,
+                description: "Goods".to_owned(),
+                scale: Scale::Piece,
+                quantity: 1000,
+                unit_price: total,
+            }],
+        };
+
+        actions::invoices::create(&member, draft).await
+    })
+    .await
+}
+
+/// A final, unpaid invoice of `total` dirhams.
+pub async fn final_invoice(tenant: &Tenant, user: &User, total: i64) -> laravel::Result<Invoice> {
+    let invoice = proforma(tenant, user, total).await?;
+
+    in_tenant(tenant, || actions::invoices::finalize(invoice, tenant)).await
+}
+
+async fn member(tenant: &Tenant, user: &User) -> laravel::Result<TenantUser> {
+    TenantUser::query()
+        .with(TenantUser::tenant)
+        .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.eq(user.id))
+        .first_or_fail()
+        .await
 }

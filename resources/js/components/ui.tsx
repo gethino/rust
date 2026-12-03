@@ -175,3 +175,20 @@ export function Ltr({ children }: { children: ReactNode }) {
         </bdi>
     );
 }
+
+/** A phone number that opens a WhatsApp chat. */
+export function WhatsApp({ phone }: { phone: string }) {
+    const { t } = useLocale();
+
+    return (
+        <a
+            href={`https://wa.me/${phone.replace('+', '')}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center font-medium text-brand-text hover:underline"
+            aria-label={`${t('customers.whatsapp')} ${phone}`}
+        >
+            <Ltr>{phone}</Ltr>
+        </a>
+    );
+}
