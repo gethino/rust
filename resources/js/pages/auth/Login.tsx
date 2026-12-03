@@ -1,0 +1,31 @@
+import { Form } from '@inertiajs/react';
+
+import { Button, Field, Input } from '@/components/ui';
+import GuestLayout from '@/layouts/GuestLayout';
+import { useLocale } from '@/lib/i18n';
+
+export default function Login() {
+    const { t } = useLocale();
+
+    return (
+        <GuestLayout title={t('auth.login')}>
+            <Form action="/login" method="post" resetOnError={['password']} className="grid gap-4">
+                {({ errors, processing }) => (
+                    <>
+                        <Field label={t('auth.email')} error={errors.email}>
+                            <Input type="email" name="email" dir="ltr" autoComplete="username" required autoFocus />
+                        </Field>
+                        <Field label={t('auth.password')} error={errors.password}>
+                            <Input type="password" name="password" dir="ltr" autoComplete="current-password" required />
+                        </Field>
+                        <label className="flex min-h-11 items-center gap-3 text-sm">
+                            <input type="checkbox" name="remember" value="1" className="size-5 accent-brand" />
+                            {t('auth.remember')}
+                        </label>
+                        <Button disabled={processing}>{t('auth.login')}</Button>
+                    </>
+                )}
+            </Form>
+        </GuestLayout>
+    );
+}

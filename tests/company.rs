@@ -1,0 +1,65 @@
+use app::models::{Locale, OWNER, Tenant, User};
+use app::testing::{join, member_of_new_tenant};
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn owners_update_company_settings(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get("/settings/company")
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("settings/Company")
+        .equals("company.name", "Acme")
+        .missing("company.db_path");
+
+    app.put("/settings/company")
+        .acting_as(&owner)
+        .form([
+            ("name", "Acme Trading"),
+            ("phone", "091 234 5678"),
+            ("locale", "en"),
+            ("proforma_prefix", "pf"),
+            ("invoice_prefix", "INV"),
+        ])
+        .await
+        .assert_redirect();
+
+    let tenant = Tenant::find_or_fail(tenant.id).await?;
+    assert_eq!(tenant.name, "Acme Trading");
+    assert_eq!(tenant.phone.as_deref(), Some("+218912345678"));
+    assert_eq!(tenant.locale, Locale::En);
+    assert_eq!(tenant.proforma_prefix, "PF");
+
+    app.get("/")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("locale", "en");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn company_settings_require_permission_and_valid_input(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let staff = User::factory().create().await?;
+    join(&tenant, &staff, "Staff").await?;
+
+    app.get("/settings/company").acting_as(&staff).await.assert_forbidden();
+
+    app.put("/settings/company")
+        .acting_as(&owner)
+        .form([
+            ("name", ""),
+            ("locale", "fr"),
+            ("proforma_prefix", "P F"),
+            ("invoice_prefix", "INV"),
+        ])
+        .await
+        .assert_invalid(&["name", "locale", "proforma_prefix"]);
+
+    Ok(())
+}

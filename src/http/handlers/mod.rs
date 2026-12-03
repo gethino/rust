@@ -1,1 +1,9 @@
-pub mod welcome;
+pub mod company;
+pub mod current_tenant;
+pub mod dashboard;
+pub mod invitation_acceptances;
+pub mod invitations;
+pub mod locale;
+pub mod members;
+pub mod roles;
+pub mod sessions;

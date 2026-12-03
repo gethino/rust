@@ -1,3 +1,11 @@
+mod role;
+mod tenant;
+mod tenant_invitation;
+mod tenant_user;
 mod user;
 
+pub use role::{OWNER, Permission, Role, RoleFactory, RolePolicy};
+pub use tenant::{Locale, Tenant, TenantFactory, TenantPolicy};
+pub use tenant_invitation::{InvitationPolicy, TenantInvitation, TenantInvitationFactory};
+pub use tenant_user::{MemberPolicy, TenantUser, TenantUserFactory};
 pub use user::{User, UserFactory};

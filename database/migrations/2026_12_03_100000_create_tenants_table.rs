@@ -1,0 +1,21 @@
+use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("tenants", |table| {
+            table.id();
+            table.string("name");
+            table.string("slug").unique();
+            table.string("phone").nullable();
+            table.text("address").nullable();
+            table.string("logo_path").nullable();
+            table.text("bank_details").nullable();
+            table.string("default_template").default("minimal");
+            table.string("proforma_prefix").default("PRO");
+            table.string("invoice_prefix").default("INV");
+            table.enumeration("locale", ["ar", "en"]).default("ar");
+            table.string("db_path").default("");
+            table.timestamps();
+        })
+        .await
+}

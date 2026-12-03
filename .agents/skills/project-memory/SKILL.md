@@ -9,6 +9,9 @@ This app is **Laravel for Rust** (`laravel-rust` crate). Laravel PHP knowledge i
 
 ## 1. Before Any Work (≈30 seconds)
 
+A SessionStart hook (`.claude/settings.json` → `scripts/session-start.sh`) prints `DECISIONS.md` and `LESSONS.md` into every new session, and `.claude/skills` links to `.agents/skills` so these skills are discoverable.
+
+
 1. Read `LESSONS.md` and `DECISIONS.md` in this folder. Do not re-ask a decided question or repeat a recorded mistake.
 2. Load the matching skill(s) — never work from memory:
 
@@ -34,6 +37,8 @@ This app is **Laravel for Rust** (`laravel-rust` crate). Laravel PHP knowledge i
 - If an API is not in the docs or the crate source, it does not exist. Read the crate source (`<docs>/../src`, sibling `laravel-rust-*` crates) rather than inventing it.
 - Match sibling files first; the skeleton's patterns beat any outside example.
 - Keep it no-bloat: no speculative abstractions, no unrequested files, no narrating comments.
+- Pre-launch: when something is wrong or inefficient, rewrite it from the ground up. No compatibility shims, no stacked fix-up migrations; edit the original migration and `migrate:fresh`.
+- No workarounds: if the docs don't offer an API, build on documented public APIs; never reach into the framework's internal crates.
 
 ## 3. Before Calling It Done
 

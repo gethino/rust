@@ -15,3 +15,4 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 - [decision] [git] Work branch is `staging`. — user, 2026-12-03
 - [decision] [fonts] IBM Plex Sans Arabic for both UI and Typst PDFs (bundled, OFL). — user, 2026-12-03
 - [decision] [phones] Accept any phone number, but store it WhatsApp-ready in E.164 (+ and digits only): strip spaces/dashes/brackets, 00 → +, a local leading 0 defaults to Libya +218. Show with <bdi dir="ltr">; link via wa.me/<digits without +>. — user, 2026-12-03
+- [decision] [engineering] Pre-launch app: no backward compatibility or data to preserve. Rewrite incorrect or inefficient parts from the ground up instead of patching; edit existing migrations in place (then migrate:fresh) rather than stacking fixes. — user, 2026-12-03
