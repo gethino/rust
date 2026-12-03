@@ -7,11 +7,11 @@ import { type TranslationKey, useLocale } from '@/lib/i18n';
 import type { Permission, Role } from '@/types';
 
 export default function RoleForm({ role, permissions }: { role: Role | null; permissions: Permission[] }) {
-    const { t } = useLocale();
+    const { t, tRole } = useLocale();
     const groups = Map.groupBy(permissions, (permission) => permission.split('.')[0]);
 
     return (
-        <AppLayout title={role ? role.name : t('roles.new')}>
+        <AppLayout title={role ? tRole(role.name) : t('roles.new')}>
             <Form
                 action={role ? `/settings/roles/${role.id}` : '/settings/roles'}
                 method={role ? 'put' : 'post'}
@@ -23,7 +23,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                             <Field label={t('roles.name')} error={errors.name}>
                                 <Input
                                     name="name"
-                                    defaultValue={role?.name}
+                                    defaultValue={role ? tRole(role.name) : undefined}
                                     readOnly={role?.is_system}
                                     required
                                     maxLength={50}

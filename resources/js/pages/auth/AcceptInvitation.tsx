@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function AcceptInvitation({ invitation, hasAccount, acceptUrl }: Props) {
-    const { t } = useLocale();
+    const { t, tRole } = useLocale();
 
     return (
         <GuestLayout title={t('auth.invited_title', { company: invitation.tenant })}>
@@ -21,7 +21,9 @@ export default function AcceptInvitation({ invitation, hasAccount, acceptUrl }: 
                 <Form action={acceptUrl} method="post" resetOnError className="grid gap-4">
                     {({ errors, processing }) => (
                         <>
-                            <p className="text-sm text-muted">{t('auth.invited_body', { role: invitation.role })}</p>
+                            <p className="text-sm text-muted">
+                                {t('auth.invited_body', { role: tRole(invitation.role) })}
+                            </p>
 
                             {hasAccount ? (
                                 <>

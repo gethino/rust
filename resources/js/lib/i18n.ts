@@ -56,6 +56,9 @@ const en = {
     'members.copied': 'Copied',
     'members.revoke': 'Revoke',
 
+    'role.Owner': 'Owner',
+    'role.Accountant': 'Accountant',
+    'role.Staff': 'Staff',
     'roles.title': 'Roles',
     'roles.new': 'New role',
     'roles.name': 'Role name',
@@ -143,7 +146,7 @@ const ar: Record<keyof typeof en, string> = {
     'auth.remember': 'تذكرني',
     'auth.name': 'الاسم الكامل',
     'auth.invited_title': 'الانضمام إلى :company',
-    'auth.invited_body': 'تمت دعوتك بصلاحية :role.',
+    'auth.invited_body': 'تمت دعوتك بدور «:role».',
     'auth.existing_account': 'لديك حساب بالفعل. أدخل كلمة المرور لقبول الدعوة.',
     'auth.new_account': 'أنشئ حسابك لقبول الدعوة.',
     'auth.accept': 'قبول الدعوة',
@@ -171,6 +174,9 @@ const ar: Record<keyof typeof en, string> = {
     'members.copied': 'تم النسخ',
     'members.revoke': 'إلغاء الدعوة',
 
+    'role.Owner': 'مالك',
+    'role.Accountant': 'محاسب',
+    'role.Staff': 'موظف',
     'roles.title': 'الأدوار',
     'roles.new': 'دور جديد',
     'roles.name': 'اسم الدور',
@@ -262,6 +268,13 @@ export function translateMessage(locale: Locale, message: string): string {
     return translationKey in en ? translate(locale, translationKey, { value }) : message;
 }
 
+/** System roles are stored under fixed English names; show them in the reader's language. */
+export function translateRole(locale: Locale, name: string): string {
+    const key = `role.${name}`;
+
+    return key in en ? translate(locale, key) : name;
+}
+
 export function useLocale() {
     const { locale } = usePage().props;
 
@@ -270,5 +283,6 @@ export function useLocale() {
         dir: locale === 'en' ? 'ltr' : 'rtl',
         t: (key: TranslationKey, params?: Record<string, string | number>) => translate(locale, key, params),
         tMessage: (message: string) => translateMessage(locale, message),
+        tRole: (name: string) => translateRole(locale, name),
     } as const;
 }

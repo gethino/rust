@@ -14,3 +14,4 @@ Format: `- [kind] [area] lesson — source`. Newest last. Curate per SKILL.md §
 - [practice] [testing] Array fields validate per element: a bad entry fails as "permissions.0", not "permissions"; assert_invalid(&["permissions.0"]). — tests/roles.rs
 - [practice] [testing] Tenant tests: app::testing::member_of_new_tenant(role) runs the real tenants::create action; TENANT_DATABASE_PATH points at a unique temp dir per test app. — src/testing.rs
 - [practice] [testing] Signed links in tests: use laravel::url; (not in the test prelude) then url::temporary_signed_route(handler, expires_at, &model). — tests/invitations.rs
+- [practice] [i18n] System roles keep fixed English names in the DB (Owner/Accountant/Staff) as identifiers; display through tRole(name) on the frontend (role.<Name> keys) and Role::label(locale) server-side (emails). Never show role.name raw. — src/models/role.rs

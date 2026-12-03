@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Tenant, TenantUser};
+use crate::models::{Locale, Tenant, TenantUser};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum)]
 pub enum Permission {
@@ -90,6 +90,16 @@ pub struct Role {
 impl Role {
     pub fn is_owner(&self) -> bool {
         self.is_system && self.name == OWNER
+    }
+
+    /// System roles are stored under fixed English names; this is the name a reader sees.
+    pub fn label(&self, locale: Locale) -> &str {
+        match (self.is_system, locale, self.name.as_str()) {
+            (true, Locale::Ar, OWNER) => "مالك",
+            (true, Locale::Ar, "Accountant") => "محاسب",
+            (true, Locale::Ar, "Staff") => "موظف",
+            _ => &self.name,
+        }
     }
 
     pub fn allows(&self, permission: Permission) -> bool {

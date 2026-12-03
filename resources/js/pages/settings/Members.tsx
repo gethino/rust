@@ -33,7 +33,7 @@ interface Props {
 }
 
 export default function Members({ members, invitations, roles, canManageOwners }: Props) {
-    const { t, tMessage } = useLocale();
+    const { t, tMessage, tRole } = useLocale();
     const assignable = roles.filter((role) => canManageOwners || !(role.is_system && role.name === 'Owner'));
 
     return (
@@ -79,7 +79,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                                     >
                                         {(locked ? roles : assignable).map((role) => (
                                             <option key={role.id} value={role.id}>
-                                                {role.name}
+                                                {tRole(role.name)}
                                             </option>
                                         ))}
                                     </Select>
@@ -121,7 +121,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                                 <Select name="role_id" defaultValue={assignable.at(-1)?.id}>
                                     {assignable.map((role) => (
                                         <option key={role.id} value={role.id}>
-                                            {role.name}
+                                            {tRole(role.name)}
                                         </option>
                                     ))}
                                 </Select>
@@ -146,7 +146,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
 }
 
 function InvitationRow({ invitation }: { invitation: Invitation }) {
-    const { locale, t } = useLocale();
+    const { locale, t, tRole } = useLocale();
     const [copied, setCopied] = useState(false);
     const expires = new Date(invitation.expiresAt).toLocaleDateString(locale === 'ar' ? 'ar-LY' : 'en-GB');
 
@@ -157,7 +157,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                     <Ltr>{invitation.email}</Ltr>
                 </p>
                 <p className="text-sm text-muted">
-                    {invitation.roleName} ·{' '}
+                    {tRole(invitation.roleName)} ·{' '}
                     {invitation.pending ? t('members.expires', { date: expires }) : t('members.expired')}
                 </p>
             </div>

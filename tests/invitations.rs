@@ -45,7 +45,9 @@ async fn owners_can_invite_members(app: Application) -> laravel::Result<()> {
         json!({ "tenant_id": tenant.id, "email": "new@example.com" }),
     )
     .await;
-    mail.assert_queued_where::<Invitation>(|queued| queued.has_to("new@example.com"));
+    mail.assert_queued_where::<Invitation>(|queued| {
+        queued.has_to("new@example.com") && queued.mailable().role_ar == "موظف" && queued.mailable().role_en == "Staff"
+    });
 
     Ok(())
 }

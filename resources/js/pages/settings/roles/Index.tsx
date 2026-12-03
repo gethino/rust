@@ -6,7 +6,7 @@ import { useLocale } from '@/lib/i18n';
 import type { Role } from '@/types';
 
 export default function RolesIndex({ roles }: { roles: Role[] }) {
-    const { t } = useLocale();
+    const { t, tRole } = useLocale();
     const isOwner = (role: Role) => role.is_system && role.name === 'Owner';
 
     return (
@@ -26,7 +26,7 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
                         <li key={role.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                             <div className="min-w-0 flex-1">
                                 <p className="font-medium">
-                                    {role.name}
+                                    {tRole(role.name)}
                                     {role.is_system && (
                                         <span className="ms-2 rounded bg-surface px-2 py-0.5 text-xs text-muted">
                                             {t('roles.system')}
@@ -52,7 +52,7 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
                                     type="button"
                                     variant="danger"
                                     onClick={() =>
-                                        confirm(t('roles.delete_confirm', { name: role.name })) &&
+                                        confirm(t('roles.delete_confirm', { name: tRole(role.name) })) &&
                                         router.delete(`/settings/roles/${role.id}`)
                                     }
                                 >

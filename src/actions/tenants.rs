@@ -54,7 +54,8 @@ pub async fn invite(
     mail::to(email)
         .queue(Invitation {
             tenant: tenant.name.clone(),
-            role: role.name.clone(),
+            role_ar: role.label(Locale::Ar).to_owned(),
+            role_en: role.label(Locale::En).to_owned(),
             url: invitation.url()?,
         })
         .await?;

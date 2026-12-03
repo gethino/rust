@@ -4,12 +4,12 @@
 {% block content %}
     <div dir="rtl" lang="ar">
         <h1>دعوة للانضمام إلى {{ tenant }}</h1>
-        <p>تمت دعوتك للانضمام إلى {{ tenant }} بصلاحية «{{ role }}». تنتهي صلاحية الرابط خلال 7 أيام.</p>
+        <p>تمت دعوتك للانضمام إلى {{ tenant }} بدور «{{ role_ar }}». تنتهي صلاحية الرابط خلال 7 أيام.</p>
     </div>
 
     <div dir="ltr" lang="en">
         <h1>Join {{ tenant }}</h1>
-        <p>You've been invited to join {{ tenant }} as {{ role }}. The link expires in 7 days.</p>
+        <p>You've been invited to join {{ tenant }} as {{ role_en }}. The link expires in 7 days.</p>
     </div>
 
     {{ mail.button("قبول الدعوة — Accept invitation", url, align="center") }}
