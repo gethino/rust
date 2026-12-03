@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { LogIn } from 'lucide-react';
 
 import { Button, Field, Input } from '@/components/ui';
 import GuestLayout from '@/layouts/GuestLayout';
@@ -8,7 +9,7 @@ export default function Login() {
     const { t } = useLocale();
 
     return (
-        <GuestLayout title={t('auth.login')}>
+        <GuestLayout title={t('auth.login')} subtitle={t('auth.login_subtitle')}>
             <Form action="/login" method="post" resetOnError={['password']} className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
@@ -22,7 +23,9 @@ export default function Login() {
                             <input type="checkbox" name="remember" value="1" className="size-5 accent-brand" />
                             {t('auth.remember')}
                         </label>
-                        <Button disabled={processing}>{t('auth.login')}</Button>
+                        <Button icon={LogIn} disabled={processing}>
+                            {t('auth.login')}
+                        </Button>
                     </>
                 )}
             </Form>

@@ -1,7 +1,8 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
-import { Button, Card, Field, Input, Select } from '@/components/ui';
+import { Button, Card, Field, Input, LinkButton, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { moneyInput } from '@/lib/money';
@@ -19,7 +20,10 @@ export default function ProductForm({ product, categories, scales }: Props) {
     const { t } = useLocale();
 
     return (
-        <AppLayout title={product ? t('products.edit') : t('products.new')}>
+        <AppLayout
+            title={product ? t('products.edit') : t('products.new')}
+            parent={{ label: t('products.title'), href: '/products' }}
+        >
             <Form action={product ? `/products/${product.id}` : '/products'} method={product ? 'put' : 'post'}>
                 {({ errors, processing }) => (
                     <Card>
@@ -82,10 +86,12 @@ export default function ProductForm({ product, categories, scales }: Props) {
                             />
 
                             <div className="flex items-center gap-3">
-                                <Button disabled={processing}>{t('app.save')}</Button>
-                                <Link href="/products" className="min-h-11 px-3 py-2.5 text-sm text-muted">
+                                <Button icon={Check} disabled={processing}>
+                                    {t('app.save')}
+                                </Button>
+                                <LinkButton variant="ghost" href="/products">
                                     {t('app.cancel')}
-                                </Link>
+                                </LinkButton>
                             </div>
                         </div>
                     </Card>

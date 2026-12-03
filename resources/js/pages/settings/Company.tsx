@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 
 import { Button, Card, Field, Input, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -21,7 +22,7 @@ export default function Company({ company }: Props) {
     const { t } = useLocale();
 
     return (
-        <AppLayout title={t('company.title')}>
+        <AppLayout title={t('company.title')} subtitle={t('company.subtitle')}>
             <Card>
                 <Form action="/settings/company" method="put" options={{ preserveScroll: true }} className="grid gap-4">
                     {({ errors, processing }) => (
@@ -69,7 +70,9 @@ export default function Company({ company }: Props) {
                                 </Field>
                             </div>
                             <div>
-                                <Button disabled={processing}>{t('app.save')}</Button>
+                                <Button icon={Check} disabled={processing}>
+                                    {t('app.save')}
+                                </Button>
                             </div>
                         </>
                     )}

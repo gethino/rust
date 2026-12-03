@@ -1,7 +1,8 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
+import { Check, ShieldCheck } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
-import { Button, Card, Field, Input } from '@/components/ui';
+import { Button, Card, Field, Input, LinkButton } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import type { Permission, Role } from '@/types';
@@ -11,7 +12,10 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
     const groups = Map.groupBy(permissions, (permission) => permission.split('.')[0]);
 
     return (
-        <AppLayout title={role ? tRole(role.name) : t('roles.new')}>
+        <AppLayout
+            title={role ? tRole(role.name) : t('roles.new')}
+            parent={{ label: t('roles.title'), href: '/settings/roles' }}
+        >
             <Form
                 action={role ? `/settings/roles/${role.id}` : '/settings/roles'}
                 method={role ? 'put' : 'post'}
@@ -31,7 +35,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                             </Field>
                         </Card>
 
-                        <Card title={t('roles.permissions')}>
+                        <Card title={t('roles.permissions')} icon={ShieldCheck}>
                             <div className="grid gap-6 sm:grid-cols-2">
                                 {[...groups].map(([group, keys]) => (
                                     <fieldset key={group}>
@@ -52,14 +56,13 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                             </div>
                         </Card>
 
-                        <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-                            <Button disabled={processing}>{t('app.save')}</Button>
-                            <Link
-                                href="/settings/roles"
-                                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted"
-                            >
+                        <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+                            <Button icon={Check} disabled={processing}>
+                                {t('app.save')}
+                            </Button>
+                            <LinkButton variant="ghost" href="/settings/roles">
                                 {t('app.cancel')}
-                            </Link>
+                            </LinkButton>
                         </div>
                     </>
                 )}

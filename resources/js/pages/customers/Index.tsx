@@ -1,8 +1,10 @@
 import { router } from '@inertiajs/react';
+import { Archive, ArchiveRestore, Mail, Pencil, Plus, Users } from 'lucide-react';
 
+import { ItemCard, LayoutSwitch, ListView, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
-import { Button, Card, LinkButton, Ltr } from '@/components/ui';
+import { Card, EmptyState, IconButton, IconLink, LinkButton, Ltr } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Customer, Paginator } from '@/types';
@@ -15,97 +17,180 @@ interface Props {
 
 export default function CustomersIndex({ customers, filters, can_manage }: Props) {
     const { t } = useLocale();
+    const [layout, setLayout] = useListLayout();
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
 
     return (
-        <AppLayout title={t('customers.title')}>
-            <ListToolbar
-                action="/customers"
-                query={filters.q}
-                placeholder={t('customers.search')}
-                keep={filters.archived ? { archived: 'true' } : {}}
-                tabs={[
-                    {
-                        label: t('customers.active'),
-                        href: `/customers?archived=false${search}`,
-                        active: !filters.archived,
-                    },
-                    {
-                        label: t('customers.archived'),
-                        href: `/customers?archived=true${search}`,
-                        active: filters.archived,
-                    },
-                ]}
-                create={can_manage && <LinkButton href="/customers/create">{t('customers.new')}</LinkButton>}
-            />
+        <AppLayout
+            title={t('customers.title')}
+            subtitle={t('customers.subtitle')}
+            actions={
+                can_manage && (
+                    <LinkButton href="/customers/create" icon={Plus}>
+                        {t('customers.new')}
+                    </LinkButton>
+                )
+            }
+        >
+            <Card flush>
+                <ListToolbar
+                    action="/customers"
+                    query={filters.q}
+                    placeholder={t('customers.search')}
+                    keep={filters.archived ? { archived: 'true' } : {}}
+                    tabs={[
+                        {
+                            label: t('customers.active'),
+                            href: `/customers?archived=false${search}`,
+                            active: !filters.archived,
+                        },
+                        {
+                            label: t('customers.archived'),
+                            href: `/customers?archived=true${search}`,
+                            active: filters.archived,
+                        },
+                    ]}
+                >
+                    <LayoutSwitch layout={layout} onChange={setLayout} />
+                </ListToolbar>
 
-            <Card>
                 {customers.data.length === 0 ? (
-                    <p className="py-6 text-center text-muted">{filters.q ? t('app.no_results') : t('app.empty')}</p>
+                    <EmptyState icon={Users}>{filters.q ? t('app.no_results') : t('app.empty')}</EmptyState>
                 ) : (
-                    <ul className="divide-y divide-line">
-                        {customers.data.map((customer) => (
-                            <CustomerRow key={customer.id} customer={customer} canManage={can_manage} />
+                    <ListView
+                        layout={layout}
+                        table={
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr>
+                                        <th className={th}>{t('customers.name')}</th>
+                                        <th className={th}>{t('customers.phone')}</th>
+                                        <th className={th}>{t('customers.email')}</th>
+                                        {can_manage && (
+                                            <th className={`${th} text-end`}>
+                                                <span className="sr-only">{t('app.actions')}</span>
+                                            </th>
+                                        )}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {customers.data.map((customer) => (
+                                        <tr key={customer.id} className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]">
+                                            <td className={td}>
+                                                <Identity customer={customer} />
+                                            </td>
+                                            <td className={td}>
+                                                <WhatsApp phone={customer.phone} />
+                                            </td>
+                                            <td className={`${td} text-muted`}>
+                                                {customer.email ? <Ltr>{customer.email}</Ltr> : '—'}
+                                            </td>
+                                            {can_manage && (
+                                                <td className={td}>
+                                                    <div className="flex justify-end gap-1">
+                                                        <Actions customer={customer} />
+                                                    </div>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        }
+                        cards={customers.data.map((customer) => (
+                            <ItemCard key={customer.id}>
+                                <div className="flex items-start justify-between gap-2">
+                                    <Identity customer={customer} />
+                                    {can_manage && (
+                                        <div className="-my-1.5 -me-2 flex">
+                                            <Actions customer={customer} />
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="grid text-sm">
+                                    <WhatsApp phone={customer.phone} />
+                                    {customer.email && (
+                                        <span className="flex min-h-8 items-center gap-2 text-muted">
+                                            <Mail aria-hidden className="size-4" />
+                                            <Ltr>{customer.email}</Ltr>
+                                        </span>
+                                    )}
+                                </div>
+                            </ItemCard>
                         ))}
-                    </ul>
+                    />
                 )}
-            </Card>
 
-            <Pagination page={customers} />
+                <Pagination page={customers} />
+            </Card>
         </AppLayout>
     );
 }
 
-function CustomerRow({ customer, canManage }: { customer: Customer; canManage: boolean }) {
+function Identity({ customer }: { customer: Customer }) {
     const { t } = useLocale();
-    const archive = `/customers/${customer.id}/archive`;
+    const initials = customer.name.trim().slice(0, 1);
 
     return (
-        <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <div className="min-w-0 flex-1">
-                <p className="font-medium">{customer.name}</p>
-                <p className="text-sm text-muted">
+        <div className="flex min-w-0 items-center gap-3">
+            <span
+                aria-hidden
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-info-soft font-semibold text-info-text"
+            >
+                {initials}
+            </span>
+            <div className="min-w-0">
+                <p className="truncate font-semibold">{customer.name}</p>
+                <p className="truncate text-xs text-muted">
                     {customer.kind === 'person_in_company'
                         ? customer.company_name
                         : t(`customers.kind.${customer.kind}`)}
                 </p>
-                <a
-                    href={`https://wa.me/${customer.phone.replace('+', '')}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-11 items-center text-sm text-brand"
-                    aria-label={`${t('customers.whatsapp')} ${customer.phone}`}
-                >
-                    <Ltr>{customer.phone}</Ltr>
-                </a>
             </div>
-            {canManage && (
-                <div className="flex gap-2">
-                    <LinkButton variant="secondary" href={`/customers/${customer.id}/edit`}>
-                        {t('app.edit')}
-                    </LinkButton>
-                    {customer.archived_at ? (
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => router.delete(archive, { preserveScroll: true })}
-                        >
-                            {t('customers.restore')}
-                        </Button>
-                    ) : (
-                        <Button
-                            type="button"
-                            variant="danger"
-                            onClick={() =>
-                                confirm(t('customers.archive_confirm', { name: customer.name })) &&
-                                router.post(archive, {}, { preserveScroll: true })
-                            }
-                        >
-                            {t('customers.archive')}
-                        </Button>
-                    )}
-                </div>
+        </div>
+    );
+}
+
+function WhatsApp({ phone }: { phone: string }) {
+    const { t } = useLocale();
+
+    return (
+        <a
+            href={`https://wa.me/${phone.replace('+', '')}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center font-medium text-brand-text hover:underline"
+            aria-label={`${t('customers.whatsapp')} ${phone}`}
+        >
+            <Ltr>{phone}</Ltr>
+        </a>
+    );
+}
+
+function Actions({ customer }: { customer: Customer }) {
+    const { t } = useLocale();
+    const archive = `/customers/${customer.id}/archive`;
+
+    return (
+        <>
+            <IconLink icon={Pencil} label={t('app.edit')} href={`/customers/${customer.id}/edit`} />
+            {customer.archived_at ? (
+                <IconButton
+                    icon={ArchiveRestore}
+                    label={t('customers.restore')}
+                    onClick={() => router.delete(archive, { preserveScroll: true })}
+                />
+            ) : (
+                <IconButton
+                    icon={Archive}
+                    label={t('customers.archive')}
+                    className="hover:bg-danger-soft hover:text-danger-text"
+                    onClick={() =>
+                        confirm(t('customers.archive_confirm', { name: customer.name })) &&
+                        router.post(archive, {}, { preserveScroll: true })
+                    }
+                />
             )}
-        </li>
+        </>
     );
 }

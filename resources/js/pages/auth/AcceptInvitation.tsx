@@ -14,17 +14,18 @@ export default function AcceptInvitation({ invitation, hasAccount, acceptUrl }: 
     const { t, tRole } = useLocale();
 
     return (
-        <GuestLayout title={t('auth.invited_title', { company: invitation.tenant })}>
+        <GuestLayout
+            title={t('auth.invited_title', { company: invitation.tenant })}
+            subtitle={invitation.pending ? t('auth.invited_body', { role: tRole(invitation.role) }) : undefined}
+        >
             {!invitation.pending ? (
-                <p className="text-sm text-danger">{t('auth.invitation_invalid')}</p>
+                <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-text">
+                    {t('auth.invitation_invalid')}
+                </p>
             ) : (
                 <Form action={acceptUrl} method="post" resetOnError className="grid gap-4">
                     {({ errors, processing }) => (
                         <>
-                            <p className="text-sm text-muted">
-                                {t('auth.invited_body', { role: tRole(invitation.role) })}
-                            </p>
-
                             {hasAccount ? (
                                 <>
                                     <p className="text-sm">{t('auth.existing_account')}</p>

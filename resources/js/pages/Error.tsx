@@ -1,5 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
+import { House, TriangleAlert } from 'lucide-react';
 
+import { LinkButton } from '@/components/ui';
 import { useDocumentDirection } from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 
@@ -13,12 +15,17 @@ export default function Error({ error }: { error: { status: number; message: str
     return (
         <>
             <Head title={String(error.status)} />
-            <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-                <p className="text-4xl font-semibold tabular-nums text-muted">{error.status}</p>
-                <p className="max-w-sm">{message}</p>
-                <Link href="/" className="min-h-11 px-4 py-2.5 text-sm text-brand underline">
-                    {t('app.dashboard')}
-                </Link>
+            <main className="flex min-h-dvh items-center justify-center px-4">
+                <div className="grid w-full max-w-md justify-items-center gap-4 rounded-3xl border border-line bg-surface p-8 text-center">
+                    <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-warning-soft text-warning-text">
+                        <TriangleAlert aria-hidden className="size-7" />
+                    </span>
+                    <p className="text-5xl font-bold tabular-nums">{error.status}</p>
+                    <p className="text-muted">{message}</p>
+                    <LinkButton href="/" icon={House}>
+                        {t('app.dashboard')}
+                    </LinkButton>
+                </div>
             </main>
         </>
     );

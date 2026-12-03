@@ -1,4 +1,5 @@
 import { Form, router } from '@inertiajs/react';
+import { Copy, MailPlus, Send, Trash2, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button, Card, Field, Input, Ltr, Select } from '@/components/ui';
@@ -37,7 +38,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
     const assignable = roles.filter((role) => canManageOwners || !(role.is_system && role.name === 'Owner'));
 
     return (
-        <AppLayout title={t('members.title')}>
+        <AppLayout title={t('members.title')} subtitle={t('members.subtitle')}>
             <Card>
                 <ul className="divide-y divide-line">
                     {members.map((member) => {
@@ -87,6 +88,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                                         <Button
                                             type="button"
                                             variant="danger"
+                                            icon={UserMinus}
                                             onClick={() =>
                                                 confirm(t('members.remove_confirm', { name: member.name })) &&
                                                 router.delete(`/settings/members/${member.id}`, {
@@ -104,7 +106,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                 </ul>
             </Card>
 
-            <Card title={t('members.invite')}>
+            <Card title={t('members.invite')} icon={MailPlus}>
                 <Form
                     action="/settings/invitations"
                     method="post"
@@ -126,7 +128,9 @@ export default function Members({ members, invitations, roles, canManageOwners }
                                     ))}
                                 </Select>
                             </Field>
-                            <Button disabled={processing}>{t('members.send_invite')}</Button>
+                            <Button icon={Send} disabled={processing}>
+                                {t('members.send_invite')}
+                            </Button>
                         </>
                     )}
                 </Form>
@@ -166,6 +170,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                     <Button
                         type="button"
                         variant="secondary"
+                        icon={Copy}
                         onClick={() => void navigator.clipboard.writeText(invitation.url).then(() => setCopied(true))}
                     >
                         {copied ? t('members.copied') : t('members.copy_link')}
@@ -174,6 +179,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                 <Button
                     type="button"
                     variant="danger"
+                    icon={Trash2}
                     onClick={() => router.delete(`/settings/invitations/${invitation.id}`, { preserveScroll: true })}
                 >
                     {t('members.revoke')}

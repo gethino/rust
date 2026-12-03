@@ -1,7 +1,8 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button, Card, Field, Input, Textarea } from '@/components/ui';
+import { Button, Card, Field, Input, LinkButton, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Customer, CustomerKind } from '@/types';
@@ -37,7 +38,10 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
     const [optionalShown, toggleOptional] = useOptionalFields();
 
     return (
-        <AppLayout title={customer ? t('customers.edit') : t('customers.new')}>
+        <AppLayout
+            title={customer ? t('customers.edit') : t('customers.new')}
+            parent={{ label: t('customers.title'), href: '/customers' }}
+        >
             <Form
                 action={customer ? `/customers/${customer.id}` : '/customers'}
                 method={customer ? 'put' : 'post'}
@@ -52,11 +56,11 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
                             <div className="grid gap-4">
                                 <fieldset className="grid gap-1.5">
                                     <legend className="mb-1.5 text-sm font-medium">{t('customers.kind')}</legend>
-                                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-line p-1">
+                                    <div className="grid grid-cols-3 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5">
                                         {kinds.map((option) => (
                                             <label
                                                 key={option}
-                                                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand ${kind === option ? 'bg-brand text-brand-ink' : 'text-muted'}`}
+                                                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand ${kind === option ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
                                             >
                                                 <input
                                                     type="radio"
@@ -111,7 +115,7 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
                                     type="button"
                                     onClick={toggleOptional}
                                     aria-expanded={showOptional}
-                                    className="min-h-11 justify-self-start text-sm font-medium text-brand"
+                                    className="min-h-11 justify-self-start text-sm font-medium text-brand-text"
                                 >
                                     {showOptional ? t('customers.hide_optional') : t('customers.show_optional')}
                                 </button>
@@ -133,10 +137,12 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
                                 </div>
 
                                 <div className="flex items-center gap-3">
-                                    <Button disabled={processing}>{t('app.save')}</Button>
-                                    <Link href="/customers" className="min-h-11 px-3 py-2.5 text-sm text-muted">
+                                    <Button icon={Check} disabled={processing}>
+                                        {t('app.save')}
+                                    </Button>
+                                    <LinkButton variant="ghost" href="/customers">
                                         {t('app.cancel')}
-                                    </Link>
+                                    </LinkButton>
                                 </div>
                             </div>
                         </Card>

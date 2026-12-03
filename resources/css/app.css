@@ -2,6 +2,7 @@
 @import '@fontsource/ibm-plex-sans-arabic/400.css';
 @import '@fontsource/ibm-plex-sans-arabic/500.css';
 @import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/ibm-plex-sans-arabic/700.css';
 
 @source '../js';
 
@@ -9,15 +10,67 @@
 @source not '../../storage';
 @source not '../../target';
 
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Invenza palette; `.dark` on <html> swaps the variables, so components rarely need dark: classes. */
+:root {
+    color-scheme: light;
+    --canvas: #f6f8fa;
+    --surface: #ffffff;
+    --raised: #f6f8fa;
+    --ink: #17212b;
+    --muted: #6b7280;
+    --line: #e8edf1;
+    --brand: #22b573;
+    --brand-strong: #15945a;
+    --brand-soft: #eaf8f1;
+    --brand-text: #15803d;
+    --danger: #ef4444;
+    --danger-soft: #fee2e2;
+    --danger-text: #b91c1c;
+    --warning-soft: #fef3c7;
+    --warning-text: #b45309;
+    --info-soft: #dbeafe;
+    --info-text: #1d4ed8;
+}
+
+.dark {
+    color-scheme: dark;
+    --canvas: #0f172a;
+    --surface: #1e293b;
+    --raised: #273449;
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #334155;
+    --brand-soft: #0d2b1d;
+    --brand-text: #4ade80;
+    --danger-soft: #450a0a;
+    --danger-text: #f87171;
+    --warning-soft: #451a03;
+    --warning-text: #fcd34d;
+    --info-soft: #1e3a5f;
+    --info-text: #60a5fa;
+}
+
+@theme inline {
     --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
-    --color-surface: #f6f7f9;
-    --color-ink: #111827;
-    --color-muted: #6b7280;
-    --color-line: #e5e7eb;
-    --color-brand: #0f766e;
-    --color-brand-ink: #ffffff;
-    --color-danger: #b91c1c;
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-raised: var(--raised);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-brand: var(--brand);
+    --color-brand-strong: var(--brand-strong);
+    --color-brand-soft: var(--brand-soft);
+    --color-brand-text: var(--brand-text);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-danger-text: var(--danger-text);
+    --color-warning-soft: var(--warning-soft);
+    --color-warning-text: var(--warning-text);
+    --color-info-soft: var(--info-soft);
+    --color-info-text: var(--info-text);
 }
 
 @layer base {
