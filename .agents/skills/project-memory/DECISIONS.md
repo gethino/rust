@@ -4,8 +4,7 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 
 ## Open questions
 
-- Arabic font for UI + PDFs (Noto Naskh Arabic vs Cairo).
-- Phone validation: Libyan `+218` normalization vs free-form.
+- None.
 
 ## Decisions
 
@@ -14,3 +13,5 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 - [decision] [onboarding] Invite/admin-only. No public registration; tenants created via CLI, members join by invitation. — user, 2026-12-03
 - [decision] [i18n] Arabic and English from day one via an ar/en dictionary; `tenants.locale` drives language and `dir`. — user, 2026-12-03
 - [decision] [git] Work branch is `staging`. — user, 2026-12-03
+- [decision] [fonts] IBM Plex Sans Arabic for both UI and Typst PDFs (bundled, OFL). — user, 2026-12-03
+- [decision] [phones] Accept any phone number, but store it WhatsApp-ready in E.164 (+ and digits only): strip spaces/dashes/brackets, 00 → +, a local leading 0 defaults to Libya +218. Show with <bdi dir="ltr">; link via wa.me/<digits without +>. — user, 2026-12-03
