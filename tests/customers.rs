@@ -116,6 +116,34 @@ async fn phones_must_be_reachable_numbers(app: Application) -> laravel::Result<(
             .assert_invalid(&["phone"]);
     }
 
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([("kind", "person"), ("name", ""), ("phone", "12")])
+        .await
+        .assert_invalid(&["name", "phone"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn phones_typed_on_an_arabic_keyboard_are_understood(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([("kind", "person"), ("name", "علي"), ("phone", "٠٩١٢٣٤٥٦٧٨")])
+        .await
+        .assert_redirect_to("/customers");
+
+    let [customer] = customers_of(&tenant).await?.try_into().unwrap();
+    assert_eq!(customer.phone, "+218912345678");
+
+    app.get("/customers?q=٠٩١٢")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("customers.data", 1);
+
     Ok(())
 }
 

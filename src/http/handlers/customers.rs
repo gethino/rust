@@ -1,11 +1,10 @@
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update as save};
 use laravel::prelude::*;
-use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{Customer, CustomerKind, CustomerPolicy, Permission, TenantUser};
-use crate::support::phone;
+use crate::support::phone::{self, Phone};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -28,7 +27,7 @@ pub struct CustomerForm {
     company_name: Option<String>,
     #[validate(required.message("required"), max_length(255).message("too_long::max"))]
     name: String,
-    #[validate(required.message("required"), max_length(30).message("too_long::max"))]
+    #[validate(required.message("required"), max_length(30).message("too_long::max"), Phone)]
     phone: String,
     #[transform(lowercase)]
     #[validate(email.message("email"), max_length(255).message("too_long::max"))]
@@ -38,15 +37,6 @@ pub struct CustomerForm {
 }
 
 impl CustomerForm {
-    fn normalized_phone(&self) -> laravel::Result<String> {
-        let phone = phone::normalize(&self.phone);
-        if !phone::is_valid(&phone) {
-            invalid!(phone => "phone");
-        }
-
-        Ok(phone)
-    }
-
     /// Only a contact person belongs to a separate company; a company's own name is `name`.
     fn company_name(&self) -> Option<&str> {
         match self.kind {
@@ -111,7 +101,7 @@ pub async fn store(Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect
         kind: form.kind,
         company_name: form.company_name(),
         name: &form.name,
-        phone: form.normalized_phone()?,
+        phone: phone::normalize(&form.phone),
         email: form.email.as_deref(),
         address: form.address.as_deref(),
     })
@@ -137,7 +127,7 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
         kind: form.kind,
         company_name: form.company_name().map(str::to_owned),
         name: form.name.clone(),
-        phone: form.normalized_phone()?,
+        phone: phone::normalize(&form.phone),
         email: form.email.clone(),
         address: form.address.clone(),
     })

@@ -54,12 +54,13 @@ async fn company_settings_require_permission_and_valid_input(app: Application) -
         .acting_as(&owner)
         .form([
             ("name", ""),
+            ("phone", "123"),
             ("locale", "fr"),
             ("proforma_prefix", "P F"),
             ("invoice_prefix", "INV"),
         ])
         .await
-        .assert_invalid(&["name", "locale", "proforma_prefix"]);
+        .assert_invalid(&["name", "phone", "locale", "proforma_prefix"]);
 
     Ok(())
 }

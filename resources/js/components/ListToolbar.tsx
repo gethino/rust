@@ -32,7 +32,7 @@ export function ListToolbar({
                             key={tab.href}
                             href={tab.href}
                             aria-current={tab.active ? 'page' : undefined}
-                            className={`inline-flex min-h-10 items-center rounded-md px-4 text-sm font-medium ${tab.active ? 'bg-brand text-brand-ink' : 'text-muted'}`}
+                            className={`inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium ${tab.active ? 'bg-brand text-brand-ink' : 'text-muted'}`}
                         >
                             {tab.label}
                         </Link>

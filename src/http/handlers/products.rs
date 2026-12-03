@@ -33,7 +33,8 @@ pub struct ProductForm {
         required.message("required"),
         decimal(0, 3).message("money"),
         min_value(0).message("not_negative"),
-        max_value(1_000_000_000).message("too_large")
+        max_value(1_000_000_000).message("too_large"),
+        invalid = "money"
     )]
     default_price: Decimal,
     #[serde(default)]

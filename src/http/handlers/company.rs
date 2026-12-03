@@ -3,14 +3,14 @@ use laravel::model::update as save;
 use laravel::prelude::*;
 
 use crate::models::{Locale, TenantPolicy, TenantUser};
-use crate::support::phone;
+use crate::support::phone::{self, Phone};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct CompanyForm {
     #[validate(required.message("required"), max_length(255).message("too_long::max"))]
     name: String,
-    #[validate(max_length(30).message("too_long::max"))]
+    #[validate(max_length(30).message("too_long::max"), Phone)]
     phone: Option<String>,
     #[validate(max_length(1000).message("too_long::max"))]
     address: Option<String>,

@@ -41,98 +41,107 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
             <Form
                 action={customer ? `/customers/${customer.id}` : '/customers'}
                 method={customer ? 'put' : 'post'}
+                noValidate
                 className="grid gap-4"
             >
-                {({ errors, processing }) => (
-                    <Card>
-                        <div className="grid gap-4">
-                            <fieldset className="grid gap-1.5">
-                                <legend className="mb-1.5 text-sm font-medium">{t('customers.kind')}</legend>
-                                <div className="grid grid-cols-3 gap-1 rounded-lg border border-line p-1">
-                                    {kinds.map((option) => (
-                                        <label
-                                            key={option}
-                                            className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand ${kind === option ? 'bg-brand text-brand-ink' : 'text-muted'}`}
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="kind"
-                                                value={option}
-                                                checked={kind === option}
-                                                onChange={() => setKind(option)}
-                                                className="sr-only"
-                                            />
-                                            {t(`customers.kind.${option}`)}
-                                        </label>
-                                    ))}
-                                </div>
-                            </fieldset>
+                {({ errors, processing }) => {
+                    const showOptional = optionalShown || Boolean(errors.email || errors.address);
 
-                            {kind === 'person_in_company' && (
-                                <Field label={t('customers.company_name')} error={errors.company_name}>
-                                    <Input name="company_name" defaultValue={customer?.company_name ?? ''} required />
+                    return (
+                        <Card>
+                            <div className="grid gap-4">
+                                <fieldset className="grid gap-1.5">
+                                    <legend className="mb-1.5 text-sm font-medium">{t('customers.kind')}</legend>
+                                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-line p-1">
+                                        {kinds.map((option) => (
+                                            <label
+                                                key={option}
+                                                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand ${kind === option ? 'bg-brand text-brand-ink' : 'text-muted'}`}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="kind"
+                                                    value={option}
+                                                    checked={kind === option}
+                                                    onChange={() => setKind(option)}
+                                                    className="sr-only"
+                                                />
+                                                {t(`customers.kind.${option}`)}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </fieldset>
+
+                                {kind === 'person_in_company' && (
+                                    <Field label={t('customers.company_name')} error={errors.company_name}>
+                                        <Input
+                                            name="company_name"
+                                            defaultValue={customer?.company_name ?? ''}
+                                            required
+                                        />
+                                    </Field>
+                                )}
+
+                                <Field
+                                    label={
+                                        kind === 'company'
+                                            ? t('customers.company_name')
+                                            : kind === 'person_in_company'
+                                              ? t('customers.contact_name')
+                                              : t('customers.name')
+                                    }
+                                    error={errors.name}
+                                >
+                                    <Input name="name" defaultValue={customer?.name} required autoFocus={!customer} />
                                 </Field>
-                            )}
 
-                            <Field
-                                label={
-                                    kind === 'company'
-                                        ? t('customers.company_name')
-                                        : kind === 'person_in_company'
-                                          ? t('customers.contact_name')
-                                          : t('customers.name')
-                                }
-                                error={errors.name}
-                            >
-                                <Input name="name" defaultValue={customer?.name} required autoFocus={!customer} />
-                            </Field>
-
-                            <Field label={t('customers.phone')} error={errors.phone}>
-                                <Input
-                                    name="phone"
-                                    type="tel"
-                                    dir="ltr"
-                                    inputMode="tel"
-                                    autoComplete="tel"
-                                    defaultValue={customer?.phone}
-                                    required
-                                />
-                            </Field>
-
-                            <button
-                                type="button"
-                                onClick={toggleOptional}
-                                aria-expanded={optionalShown}
-                                className="min-h-11 justify-self-start text-sm font-medium text-brand"
-                            >
-                                {optionalShown ? t('customers.hide_optional') : t('customers.show_optional')}
-                            </button>
-
-                            {/* Hidden, not removed, so a save never clears values the user can't see. */}
-                            <div className={optionalShown ? 'grid gap-4' : 'hidden'}>
-                                <Field label={t('customers.email')} error={errors.email}>
+                                <Field label={t('customers.phone')} error={errors.phone}>
                                     <Input
-                                        name="email"
-                                        type="email"
+                                        name="phone"
+                                        type="tel"
                                         dir="ltr"
-                                        autoComplete="email"
-                                        defaultValue={customer?.email ?? ''}
+                                        inputMode="tel"
+                                        autoComplete="tel"
+                                        defaultValue={customer?.phone}
+                                        required
                                     />
                                 </Field>
-                                <Field label={t('customers.address')} error={errors.address}>
-                                    <Textarea name="address" defaultValue={customer?.address ?? ''} />
-                                </Field>
-                            </div>
 
-                            <div className="flex items-center gap-3">
-                                <Button disabled={processing}>{t('app.save')}</Button>
-                                <Link href="/customers" className="min-h-11 px-3 py-2.5 text-sm text-muted">
-                                    {t('app.cancel')}
-                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={toggleOptional}
+                                    aria-expanded={showOptional}
+                                    className="min-h-11 justify-self-start text-sm font-medium text-brand"
+                                >
+                                    {showOptional ? t('customers.hide_optional') : t('customers.show_optional')}
+                                </button>
+
+                                {/* Hidden, not removed, so a save never clears values the user can't see. */}
+                                <div className={showOptional ? 'grid gap-4' : 'hidden'}>
+                                    <Field label={t('customers.email')} error={errors.email}>
+                                        <Input
+                                            name="email"
+                                            type="email"
+                                            dir="ltr"
+                                            autoComplete="email"
+                                            defaultValue={customer?.email ?? ''}
+                                        />
+                                    </Field>
+                                    <Field label={t('customers.address')} error={errors.address}>
+                                        <Textarea name="address" defaultValue={customer?.address ?? ''} />
+                                    </Field>
+                                </div>
+
+                                <div className="flex items-center gap-3">
+                                    <Button disabled={processing}>{t('app.save')}</Button>
+                                    <Link href="/customers" className="min-h-11 px-3 py-2.5 text-sm text-muted">
+                                        {t('app.cancel')}
+                                    </Link>
+                                </div>
                             </div>
-                        </div>
-                    </Card>
-                )}
+                        </Card>
+                    );
+                }}
             </Form>
         </AppLayout>
     );
