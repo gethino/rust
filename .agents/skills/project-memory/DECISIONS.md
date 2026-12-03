@@ -18,3 +18,7 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 - [decision] [engineering] Pre-launch app: no backward compatibility or data to preserve. Rewrite incorrect or inefficient parts from the ground up instead of patching; edit existing migrations in place (then migrate:fresh) rather than stacking fixes. — user, 2026-12-03
 - [decision] [design] UI follows the Invenza admin template look (green #22B573 primary, white rounded-2xl cards, grouped icon sidebar, page header card), ported into our React components; not its HTML/JS. — user
 - [decision] [design] Keep IBM Plex Sans Arabic (not the template's Inter). Dark mode: yes, header toggle remembered per browser. Dashboard: full template layout with placeholder figures until invoices/reports exist. — user
+- [decision] [invoicing] Payments only on final invoices (INV-…); a proforma must be finalized first. — user, 2026-12-03
+- [decision] [invoicing] Proformas and unpaid final invoices are editable; paid and cancelled are locked. A final invoice's new total can't drop below what's already paid. — user, 2026-12-03
+- [decision] [invoicing] Reversing a payment marks it reversed (reversed_at, reversed_by_user_id) and keeps it in history; amount_paid and status are recalculated. — user, 2026-12-03
+- [decision] [invoicing] Payment method is a fixed list: cash, bank_transfer, cheque, card, plus an optional reference. — user, 2026-12-03
