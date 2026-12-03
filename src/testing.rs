@@ -5,7 +5,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::model::create;
 
 use crate::actions;
-use crate::models::{Locale, Role, Tenant, TenantUser, User};
+use crate::models::{Locale, Permission, Role, Tenant, TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -78,4 +78,24 @@ pub async fn join(tenant: &Tenant, user: &User, role: &str) -> laravel::Result<T
         role_id: role.id
     })
     .await
+}
+
+/// Run `work` against the tenant's own database, as a request inside that tenant would.
+/// It's a closure because a query builder picks its connection when it is built.
+pub async fn in_tenant<F: IntoFuture>(tenant: &Tenant, work: impl FnOnce() -> F) -> F::Output {
+    laravel::db::using_connection(tenant.connection_name(), async { work().await }).await
+}
+
+/// Join a new user to the tenant under a fresh custom role holding exactly `permissions`.
+pub async fn member_with(tenant: &Tenant, permissions: &[Permission]) -> laravel::Result<User> {
+    let role = create!(Role {
+        tenant_id: tenant.id,
+        name: format!("Custom {}", laravel::str::random(8)),
+        permissions: laravel::db::Json(permissions.to_vec()),
+    })
+    .await?;
+    let user = User::factory().create().await?;
+    join(tenant, &user, &role.name).await?;
+
+    Ok(user)
 }

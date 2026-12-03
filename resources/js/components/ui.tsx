@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { ComponentProps, ReactNode } from 'react';
 
 import { useLocale } from '@/lib/i18n';
@@ -35,18 +36,23 @@ const buttons = {
     danger: 'border border-danger/30 bg-white text-danger hover:bg-danger/5',
 };
 
+const button =
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:opacity-50';
+
 export function Button({
     variant = 'primary',
     className = '',
     ...props
 }: ComponentProps<'button'> & { variant?: keyof typeof buttons }) {
-    return (
-        <button
-            type="submit"
-            {...props}
-            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:opacity-50 ${buttons[variant]} ${className}`}
-        />
-    );
+    return <button type="submit" {...props} className={`${button} ${buttons[variant]} ${className}`} />;
+}
+
+export function LinkButton({
+    variant = 'primary',
+    className = '',
+    ...props
+}: ComponentProps<typeof Link> & { variant?: keyof typeof buttons }) {
+    return <Link {...props} className={`${button} ${buttons[variant]} ${className}`} />;
 }
 
 export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {

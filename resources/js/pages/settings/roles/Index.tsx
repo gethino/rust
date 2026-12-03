@@ -1,6 +1,6 @@
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 
-import { Button, Card } from '@/components/ui';
+import { Button, Card, LinkButton } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Role } from '@/types';
@@ -11,16 +11,7 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
 
     return (
         <AppLayout title={t('roles.title')}>
-            <Card
-                actions={
-                    <Link
-                        href="/settings/roles/create"
-                        className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-medium text-brand-ink"
-                    >
-                        {t('roles.new')}
-                    </Link>
-                }
-            >
+            <Card actions={<LinkButton href="/settings/roles/create">{t('roles.new')}</LinkButton>}>
                 <ul className="divide-y divide-line">
                     {roles.map((role) => (
                         <li key={role.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
@@ -40,12 +31,9 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
                                 </p>
                             </div>
                             {!isOwner(role) && (
-                                <Link
-                                    href={`/settings/roles/${role.id}/edit`}
-                                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm"
-                                >
+                                <LinkButton variant="secondary" href={`/settings/roles/${role.id}/edit`}>
                                     {t('app.edit')}
-                                </Link>
+                                </LinkButton>
                             )}
                             {!role.is_system && (
                                 <Button

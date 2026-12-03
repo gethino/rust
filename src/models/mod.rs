@@ -1,9 +1,13 @@
+mod customer;
+mod product;
 mod role;
 mod tenant;
 mod tenant_invitation;
 mod tenant_user;
 mod user;
 
+pub use customer::{Customer, CustomerFactory, CustomerKind, CustomerPolicy};
+pub use product::{Product, ProductFactory, ProductPolicy, ProductType, Scale};
 pub use role::{OWNER, Permission, Role, RoleFactory, RolePolicy};
 pub use tenant::{Locale, Tenant, TenantFactory, TenantPolicy};
 pub use tenant_invitation::{InvitationPolicy, TenantInvitation, TenantInvitationFactory};

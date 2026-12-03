@@ -6,6 +6,8 @@ import type { Permission } from '@/types';
 
 const navigation: { href: string; label: TranslationKey; permission?: Permission }[] = [
     { href: '/', label: 'app.dashboard' },
+    { href: '/customers', label: 'app.customers', permission: 'customers.view' },
+    { href: '/products', label: 'app.products', permission: 'products.view' },
     { href: '/settings/company', label: 'app.company', permission: 'tenant.manage_settings' },
     { href: '/settings/members', label: 'app.members', permission: 'tenant.manage_members_roles' },
     { href: '/settings/roles', label: 'app.roles', permission: 'tenant.manage_members_roles' },

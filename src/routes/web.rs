@@ -3,7 +3,8 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    company, current_tenant, dashboard, invitation_acceptances, invitations, locale, members, roles, sessions,
+    company, current_tenant, customer_archives, customers, dashboard, invitation_acceptances, invitations, locale,
+    members, products, roles, sessions,
 };
 use crate::http::middleware::resolve_tenant;
 
@@ -30,6 +31,20 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(resolve_tenant).group(|route| {
             route.get("/", dashboard::show);
+
+            route.get("/customers", customers::index);
+            route.get("/customers/create", customers::create);
+            route.post("/customers", customers::store);
+            route.get("/customers/{customer}/edit", customers::edit);
+            route.put("/customers/{customer}", customers::update);
+            route.post("/customers/{customer}/archive", customer_archives::store);
+            route.delete("/customers/{customer}/archive", customer_archives::destroy);
+
+            route.get("/products", products::index);
+            route.get("/products/create", products::create);
+            route.post("/products", products::store);
+            route.get("/products/{product}/edit", products::edit);
+            route.put("/products/{product}", products::update);
 
             route.prefix("/settings").group(|route| {
                 route.get("/company", company::edit);

@@ -1,0 +1,195 @@
+use app::models::{Customer, CustomerKind, OWNER, Permission, Tenant};
+use app::testing::{in_tenant, member_of_new_tenant, member_with};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+async fn customers_of(tenant: &Tenant) -> laravel::Result<Vec<Customer>> {
+    in_tenant(tenant, || Customer::query().order_by(Customer::id).get()).await
+}
+
+#[laravel::test]
+async fn the_list_shows_active_customers_and_searches_by_name_or_local_phone(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    in_tenant(&tenant, || async {
+        create!(Customer::factory() { name: "Ali Salem", phone: "+218912345678" }).await?;
+        create!(Customer::factory() { name: "Huda Omar", phone: "+218925550000" }).await?;
+        Customer::factory().archived().create().await?;
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+
+    app.get("/customers")
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("customers/Index")
+        .has_count("customers.data", 2)
+        .equals("can_manage", true);
+
+    app.get("/customers?q=0912")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("customers.data", 1)
+        .equals("customers.data.0.name", "Ali Salem");
+
+    app.get("/customers?q=huda")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("customers.data", 1)
+        .equals("customers.data.0.name", "Huda Omar");
+
+    app.get("/customers?archived=true")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("customers.data", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn customers_are_stored_whatsapp_ready(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([
+            ("kind", "person_in_company"),
+            ("company_name", "Sahara Supplies"),
+            ("name", "Omar"),
+            ("phone", "091 234 5678"),
+            ("email", "Omar@Example.com"),
+            ("address", ""),
+        ])
+        .await
+        .assert_redirect_to("/customers");
+
+    let [customer] = customers_of(&tenant).await?.try_into().unwrap();
+    assert_eq!(customer.kind, CustomerKind::PersonInCompany);
+    assert_eq!(customer.company_name.as_deref(), Some("Sahara Supplies"));
+    assert_eq!(customer.phone, "+218912345678");
+    assert_eq!(customer.email.as_deref(), Some("omar@example.com"));
+    assert_eq!(customer.address, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_contact_person_keeps_a_company_name(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([("kind", "person_in_company"), ("name", "Omar"), ("phone", "0912345678")])
+        .await
+        .assert_invalid(&["company_name"]);
+
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([
+            ("kind", "company"),
+            ("company_name", "Ignored"),
+            ("name", "Sahara Supplies"),
+            ("phone", "0912345678"),
+        ])
+        .await
+        .assert_redirect();
+
+    let [customer] = customers_of(&tenant).await?.try_into().unwrap();
+    assert_eq!(customer.company_name, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn phones_must_be_reachable_numbers(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    for phone in ["12", "+1 234 567 890 123 456", ""] {
+        app.post("/customers")
+            .acting_as(&owner)
+            .form([("kind", "person"), ("name", "Omar"), ("phone", phone)])
+            .await
+            .assert_invalid(&["phone"]);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn customers_are_edited_archived_and_restored(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
+
+    app.get(format!("/customers/{}/edit", customer.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .component("customers/Form")
+        .equals("customer.name", customer.name.as_str());
+
+    app.put(format!("/customers/{}", customer.id))
+        .acting_as(&owner)
+        .form([("kind", "person"), ("name", "Renamed"), ("phone", "+44 20 7946 0958")])
+        .await
+        .assert_redirect_to("/customers");
+
+    app.post(format!("/customers/{}/archive", customer.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    let [archived] = customers_of(&tenant).await?.try_into().unwrap();
+    assert_eq!(archived.name, "Renamed");
+    assert_eq!(archived.phone, "+442079460958");
+    assert!(archived.archived_at.is_some());
+
+    app.delete(format!("/customers/{}/archive", customer.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    let [restored] = customers_of(&tenant).await?.try_into().unwrap();
+    assert!(restored.archived_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn permissions_gate_viewing_and_managing(app: Application) -> laravel::Result<()> {
+    let (tenant, _) = member_of_new_tenant(OWNER).await?;
+    let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
+    let viewer = member_with(&tenant, &[Permission::CustomersView]).await?;
+    let outsider = member_with(&tenant, &[Permission::ProductsView]).await?;
+
+    app.get("/customers")
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can_manage", false);
+    app.get("/customers/create").acting_as(&viewer).await.assert_forbidden();
+    app.post(format!("/customers/{}/archive", customer.id))
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+
+    app.get("/customers").acting_as(&outsider).await.assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_companys_customers_are_not_found(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+    let (other, _) = member_of_new_tenant(OWNER).await?;
+    let foreign = in_tenant(&other, || Customer::factory().create()).await?;
+
+    app.get(format!("/customers/{}/edit", foreign.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}

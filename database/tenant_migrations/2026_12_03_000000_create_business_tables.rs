@@ -13,7 +13,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("archived_at").nullable();
             table.timestamps();
 
-            table.index("name");
+            table.index(["archived_at", "name"]);
             table.index("phone");
         })
         .await?;
@@ -23,8 +23,17 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.id();
             table.string("name");
             table.string("category").nullable();
-            table.string("product_type").nullable();
-            table.string("scale").default("piece");
+            table
+                .enumeration("product_type", ["product", "service"])
+                .default("product");
+            table
+                .enumeration(
+                    "scale",
+                    [
+                        "piece", "box", "kg", "ton", "meter", "m2", "m3", "liter", "hour", "day", "month",
+                    ],
+                )
+                .default("piece");
             table.big_integer("default_price").default(0);
             table.boolean("is_active").default(true);
             table.timestamps();
