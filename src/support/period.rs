@@ -2,8 +2,8 @@
 //! current month in Libya, so a report link never fails.
 
 use laravel::prelude::*;
+use laravel::time::Dates;
 use laravel::time::civil::Date;
-use laravel::time::{Dates, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::models::Locale;
@@ -100,18 +100,6 @@ impl Period {
 
     pub fn is_year(&self) -> bool {
         self.period == PeriodKind::Year
-    }
-
-    /// The first day of each month the period touches, oldest first.
-    pub fn months(&self) -> Vec<Date> {
-        let mut months = Vec::new();
-        let mut month = self.from.first_of_month();
-        while month <= self.to {
-            months.push(month);
-            month = month.plus(1.month());
-        }
-
-        months
     }
 }
 
