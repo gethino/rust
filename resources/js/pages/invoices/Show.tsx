@@ -7,7 +7,7 @@ import { ItemCard, ListView, td, th } from '@/components/ListView';
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Ltr } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
-import { formatMoney, formatQuantity, moneyInput } from '@/lib/money';
+import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/money';
 import type { InvoiceDetail, PaymentMethod, PaymentRow } from '@/types';
 
 interface Props {
@@ -266,6 +266,7 @@ function RecordPayment({
                 key={invoice.balance}
                 action={`/invoices/${invoice.id}/payments`}
                 method="post"
+                transform={(data) => ({ ...data, amount: decimalInput(String(data.amount ?? '')) })}
                 options={{ preserveScroll: true }}
                 noValidate
                 className="grid gap-4"

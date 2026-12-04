@@ -12,7 +12,7 @@ use crate::models::{
     PaymentPolicy, Permission, Product, Scale, TenantUser,
 };
 use crate::rules::Rejected;
-use crate::support::money;
+use crate::support::{dates, money};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -102,28 +102,37 @@ pub struct ItemForm {
 }
 
 impl ValidatesRequest for InvoiceForm {
+    /// Before any rule reads the invoice or customers, so their errors can't reveal what the member may not see.
     async fn authorize(request: &Request) -> laravel::Result<bool> {
-        request.authenticated().await
+        let member = TenantUser::current().await?;
+        match edited(request).await? {
+            Some(invoice) => member.authorize(InvoicePolicy::update, &invoice).await?,
+            None => member.authorize(InvoicePolicy::create, ()).await?,
+        }
+
+        Ok(true)
     }
 
     /// Checks that span fields, or need the invoice being edited, so they show with the rest on the first submit.
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
-        let invoice: Option<Invoice> = match request.route("invoice") {
-            Some(_) => Some(request.model("invoice").await?),
-            None => None,
-        };
+        let invoice = edited(request).await?;
 
-        let customer = Customer::find(self.customer_id).await?;
-        let keeps_customer = invoice
-            .as_ref()
-            .is_some_and(|invoice| invoice.customer_id == self.customer_id);
-        if !customer.is_some_and(|customer| customer.archived_at.is_none() || keeps_customer) {
-            rules = rules.field("customer_id", [Rule::custom(Rejected("customer"))]);
+        let mut choosable = Customer::archived_at.is_null();
+        if let Some(invoice) = &invoice {
+            choosable |= Customer::id.eq(invoice.customer_id);
         }
+        rules = rules.field(
+            "customer_id",
+            [Rule::exists(Customer::id).filter(choosable).message("customer")],
+        );
 
         let Some(draft) = self.draft() else {
             return Ok(rules);
         };
+        // Totals mean nothing until each amount passes its own rules, which already name the problem.
+        if draft.discount < 0 || draft.lines.iter().any(|line| line.quantity <= 0 || line.unit_price < 0) {
+            return Ok(rules);
+        }
         let (Some(subtotal), Some(total)) = (draft.subtotal(), draft.total()) else {
             return Ok(rules.field("items", [Rule::custom(Rejected("too_large"))]));
         };
@@ -138,6 +147,14 @@ impl ValidatesRequest for InvoiceForm {
         }
 
         Ok(rules)
+    }
+}
+
+/// The invoice a `PUT /invoices/{invoice}` edits; none when creating one.
+async fn edited(request: &Request) -> laravel::Result<Option<Invoice>> {
+    match request.route("invoice") {
+        Some(_) => Ok(Some(request.model("invoice").await?)),
+        None => Ok(None),
     }
 }
 
@@ -317,7 +334,6 @@ pub async fn create(Query(new): Query<NewInvoice>) -> laravel::Result<Page> {
 
 pub async fn store(Valid(form): Valid<InvoiceForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
-    member.authorize(InvoicePolicy::create, ()).await?;
 
     let invoice = invoices::create(&member, form.into_draft()?).await?;
     inertia::flash("status", "saved")?;
@@ -357,7 +373,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
             payments,
             can,
             payment_methods => PaymentMethod::ALL,
-            today => laravel::time::today(),
+            today => dates::today(),
         },
     ))
 }
@@ -374,9 +390,7 @@ pub async fn edit(mut invoice: Invoice) -> laravel::Result<Page> {
 
 pub async fn update(invoice: Invoice, Valid(form): Valid<InvoiceForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
-    member.authorize(InvoicePolicy::update, &invoice).await?;
-
-    let invoice = invoices::update(invoice, form.into_draft()?).await?;
+    let invoice = invoices::update(&member, &invoice, form.into_draft()?).await?;
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(show, &invoice))
@@ -430,7 +444,7 @@ async fn form_page(invoice: Option<Invoice>, customer_id: Option<u64>) -> larave
             customers,
             products,
             scales => Scale::ALL,
-            today => laravel::time::today(),
+            today => dates::today(),
             customer_id,
         },
     ))

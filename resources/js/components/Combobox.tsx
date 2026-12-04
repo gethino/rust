@@ -45,7 +45,8 @@ export function Combobox<T>({
     const id = useId();
     const [query, setQuery] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
-    const [active, setActive] = useState(0);
+    // -1 until the user types or arrows to an option, so a bare Enter picks nothing by accident.
+    const [active, setActive] = useState(-1);
 
     const terms = searchable(query ?? '')
         .split(/\s+/)
@@ -60,7 +61,7 @@ export function Combobox<T>({
     const choose = (index: number) => {
         options[index]?.select();
         setQuery(null);
-        setActive(0);
+        setActive(-1);
         setOpen(false);
     };
 
@@ -78,7 +79,7 @@ export function Combobox<T>({
                 aria-controls={`${id}-list`}
                 aria-autocomplete="list"
                 aria-invalid={invalid || undefined}
-                aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
+                aria-activedescendant={open && active >= 0 && options[active] ? `${id}-${active}` : undefined}
                 autoComplete="off"
                 autoFocus={autoFocus}
                 placeholder={placeholder}
@@ -90,6 +91,7 @@ export function Combobox<T>({
                 onBlur={() => {
                     setOpen(false);
                     setQuery(null);
+                    setActive(-1);
                 }}
                 onChange={(event) => {
                     setQuery(event.target.value);
@@ -100,17 +102,21 @@ export function Combobox<T>({
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                         event.preventDefault();
                         setOpen(true);
-                        const step = event.key === 'ArrowDown' ? 1 : -1;
-                        setActive((current) => (current + step + options.length) % Math.max(options.length, 1));
+                        const count = options.length;
+                        setActive((current) => {
+                            if (count === 0) return -1;
+                            if (current < 0) return event.key === 'ArrowDown' ? 0 : count - 1;
+                            return (current + (event.key === 'ArrowDown' ? 1 : -1) + count) % count;
+                        });
                     } else if (event.key === 'Enter') {
                         event.preventDefault();
-                        // A bare Enter in an untouched box shouldn't pick the first entry by accident.
-                        if (open && options.length > 0 && (query !== null || active > 0)) {
+                        if (open && options[active]) {
                             choose(active);
                         }
                     } else if (event.key === 'Escape') {
                         setOpen(false);
                         setQuery(null);
+                        setActive(-1);
                     }
                 }}
                 className={`block min-h-12 w-full rounded-[10px] border bg-surface ps-10 pe-3.5 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15 dark:bg-white/5 ${invalid ? 'border-danger' : 'border-line'}`}
@@ -120,7 +126,7 @@ export function Combobox<T>({
                     id={`${id}-list`}
                     role="listbox"
                     aria-label={label}
-                    className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
+                    className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
                 >
                     {options.length === 0 ? (
                         <li className="px-3 py-3 text-sm text-muted">{empty}</li>

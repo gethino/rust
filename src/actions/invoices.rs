@@ -1,10 +1,12 @@
-use laravel::db;
+use laravel::auth::Authorizable;
+use laravel::db::{self, col};
 use laravel::model::{create, update};
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 
 use crate::models::{
-    Customer, CustomerSnapshot, Invoice, InvoiceStatus, Payment, PaymentMethod, Scale, Tenant, TenantUser,
+    Customer, CustomerSnapshot, Invoice, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod, PaymentPolicy, Scale,
+    TenantUser,
 };
 use crate::support::money;
 
@@ -37,6 +39,7 @@ impl Draft {
         self.lines
             .iter()
             .try_fold(0_i64, |sum, line| sum.checked_add(line.total()?))
+            .filter(|subtotal| *subtotal <= money::MAX_TOTAL)
     }
 
     pub fn total(&self) -> Option<i64> {
@@ -51,17 +54,20 @@ pub struct NewPayment {
     pub reference: Option<String>,
 }
 
+/// SQLite has one writer, and a transaction that read before another one committed must start over.
+const ATTEMPTS: u32 = 5;
+
 /// Start a proforma under the tenant's next proforma number.
 pub async fn create(member: &TenantUser, draft: Draft) -> laravel::Result<Invoice> {
     let (snapshot, total) = prepare(&draft).await?;
 
-    db::transaction(async |_| {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
         let seq = Invoice::query().max::<i64>(Invoice::proforma_seq).await?.unwrap_or(0) + 1;
         let invoice = create!(Invoice {
             proforma_seq: seq,
             proforma_number: number(&member.tenant.proforma_prefix, seq),
             customer_id: draft.customer_id,
-            customer_snapshot: snapshot,
+            customer_snapshot: snapshot.clone(),
             issue_date: draft.issue_date,
             due_date: draft.due_date,
             discount_amount: draft.discount,
@@ -78,18 +84,20 @@ pub async fn create(member: &TenantUser, draft: Draft) -> laravel::Result<Invoic
 }
 
 /// Replace an editable invoice's customer, dates, and lines. A final invoice can't drop below what's paid.
-pub async fn update(mut invoice: Invoice, draft: Draft) -> laravel::Result<Invoice> {
+pub async fn update(member: &TenantUser, invoice: &Invoice, draft: Draft) -> laravel::Result<Invoice> {
     let (snapshot, total) = prepare(&draft).await?;
-    if total < invoice.amount_paid {
-        invalid!(discount_amount => "below_paid");
-    }
 
-    db::transaction(async |_| {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let mut invoice = locked(invoice.id).await?;
+        member.authorize(InvoicePolicy::update, &invoice).await?;
+        if total < invoice.amount_paid {
+            invalid!(discount_amount => "below_paid");
+        }
         let status = invoice.status.settled(total, invoice.amount_paid);
 
         update!(invoice {
             customer_id: draft.customer_id,
-            customer_snapshot: snapshot,
+            customer_snapshot: snapshot.clone(),
             issue_date: draft.issue_date,
             due_date: draft.due_date,
             discount_amount: draft.discount,
@@ -101,46 +109,57 @@ pub async fn update(mut invoice: Invoice, draft: Draft) -> laravel::Result<Invoi
         invoice.items().delete().await?;
         write_items(&invoice, &draft).await?;
 
-        Ok(())
+        Ok(invoice)
     })
-    .await?;
-
-    Ok(invoice)
+    .await
 }
 
 /// Turn a proforma into a final invoice under the tenant's next invoice number.
-pub async fn finalize(mut invoice: Invoice, tenant: &Tenant) -> laravel::Result<Invoice> {
-    let customer = Customer::find_or_fail(invoice.customer_id).await?;
-
-    db::transaction(async |_| {
+pub async fn finalize(member: &TenantUser, invoice: &Invoice) -> laravel::Result<Invoice> {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let mut invoice = locked(invoice.id).await?;
+        member.authorize(InvoicePolicy::finalize, &invoice).await?;
+        let customer = Customer::find_or_fail(invoice.customer_id).await?;
         let seq = Invoice::query().max::<i64>(Invoice::invoice_seq).await?.unwrap_or(0) + 1;
 
         update!(invoice {
             status: InvoiceStatus::Final,
             invoice_seq: Some(seq),
-            invoice_number: Some(number(&tenant.invoice_prefix, seq)),
+            invoice_number: Some(number(&member.tenant.invoice_prefix, seq)),
             customer_snapshot: CustomerSnapshot::from(&customer),
             finalized_at: Some(laravel::now()),
         })
-        .await
-    })
-    .await?;
+        .await?;
 
-    Ok(invoice)
+        Ok(invoice)
+    })
+    .await
 }
 
-pub async fn cancel(mut invoice: Invoice) -> laravel::Result<Invoice> {
-    update!(invoice {
-        status: InvoiceStatus::Cancelled,
-        cancelled_at: Some(laravel::now()),
-    })
-    .await?;
+pub async fn cancel(member: &TenantUser, invoice: &Invoice) -> laravel::Result<Invoice> {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let mut invoice = locked(invoice.id).await?;
+        member.authorize(InvoicePolicy::cancel, &invoice).await?;
 
-    Ok(invoice)
+        update!(invoice {
+            status: InvoiceStatus::Cancelled,
+            cancelled_at: Some(laravel::now()),
+        })
+        .await?;
+
+        Ok(invoice)
+    })
+    .await
 }
 
-pub async fn record_payment(member: &TenantUser, invoice: Invoice, payment: NewPayment) -> laravel::Result<Invoice> {
-    db::transaction(async |_| {
+pub async fn record_payment(member: &TenantUser, invoice: &Invoice, payment: NewPayment) -> laravel::Result<Invoice> {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let invoice = locked(invoice.id).await?;
+        member.authorize(PaymentPolicy::record, &invoice).await?;
+        if payment.amount > invoice.balance() {
+            invalid!(amount => "overpayment");
+        }
+
         create!(Payment {
             invoice_id: invoice.id,
             amount: payment.amount,
@@ -157,17 +176,33 @@ pub async fn record_payment(member: &TenantUser, invoice: Invoice, payment: NewP
 }
 
 /// Keep a reversed payment in the history, but stop counting it towards the invoice.
-pub async fn reverse_payment(member: &TenantUser, mut payment: Payment) -> laravel::Result<Invoice> {
-    db::transaction(async |_| {
+pub async fn reverse_payment(member: &TenantUser, payment: &Payment) -> laravel::Result<Invoice> {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let invoice = locked(payment.invoice_id).await?;
+        let mut payment = Payment::find_or_fail(payment.id).await?;
+        member.authorize(PaymentPolicy::reverse, &payment).await?;
+
         update!(payment {
             reversed_at: Some(laravel::now()),
             reversed_by_user_id: Some(member.user_id),
         })
         .await?;
 
-        settle(Invoice::find_or_fail(payment.invoice_id).await?).await
+        settle(invoice).await
     })
     .await
+}
+
+/// Read the invoice again inside the transaction, locked against other writers, so its checks see
+/// payments, edits, and status changes that landed after the request first loaded it.
+async fn locked(id: u64) -> laravel::Result<Invoice> {
+    db::table("invoices")
+        .filter(col("id").eq(id))
+        .lock_for_update()
+        .value::<i64>("id")
+        .await?;
+
+    Invoice::find_or_fail(id).await
 }
 
 async fn prepare(draft: &Draft) -> laravel::Result<(CustomerSnapshot, i64)> {
@@ -196,7 +231,7 @@ async fn write_items(invoice: &Invoice, draft: &Draft) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Recount what's paid from the payments that still stand, and mark the invoice paid or unpaid.
+/// Recount what's paid from the payments that still stand, and mark the (freshly locked) invoice paid or unpaid.
 async fn settle(mut invoice: Invoice) -> laravel::Result<Invoice> {
     let amount_paid = Payment::query()
         .filter(Payment::invoice_id.eq(invoice.id) & Payment::reversed_at.is_null())

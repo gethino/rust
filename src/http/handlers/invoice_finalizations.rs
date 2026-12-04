@@ -3,13 +3,11 @@ use laravel::prelude::*;
 
 use crate::actions;
 use crate::http::handlers::invoices;
-use crate::models::{Invoice, InvoicePolicy, TenantUser};
+use crate::models::{Invoice, TenantUser};
 
 pub async fn store(invoice: Invoice) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
-    member.authorize(InvoicePolicy::finalize, &invoice).await?;
-
-    let invoice = actions::invoices::finalize(invoice, &member.tenant).await?;
+    let invoice = actions::invoices::finalize(&member, &invoice).await?;
     inertia::flash("status", "finalized")?;
 
     Ok(redirect!(invoices::show, &invoice))

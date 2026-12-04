@@ -6,7 +6,7 @@ import { Combobox, searchable } from '@/components/Combobox';
 import { Button, Card, Field, IconButton, Input, LinkButton, Ltr, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
-import { formatMoney, formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
+import { decimalInput, formatMoney, formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
 import type { InvoiceDetail, Scale } from '@/types';
 
 interface CustomerOption {
@@ -71,9 +71,8 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
     const totals = data.items.map((line) =>
         lineTotal(parseMilli(line.quantity) ?? 0, parseMilli(line.unit_price) ?? 0),
     );
-    const subtotal = totals.reduce((sum, amount) => sum + amount, 0);
-    const discount = parseMilli(data.discount_amount) ?? 0;
-    const total = subtotal - discount;
+    const subtotal = totals.reduce((sum, amount) => sum + amount, 0n);
+    const total = subtotal - BigInt(parseMilli(data.discount_amount) ?? 0);
 
     const addLine = (line: Omit<Line, 'key'>) => {
         setData('items', [...data.items, { key: nextKey.current++, ...line }]);
@@ -95,9 +94,13 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
         form.transform((values) => ({
             ...values,
             due_date: values.due_date || null,
-            discount_amount: values.discount_amount.trim() || null,
+            discount_amount: values.discount_amount.trim() ? decimalInput(values.discount_amount) : null,
             notes: values.notes.trim() || null,
-            items: values.items.map(({ key: _key, ...line }) => line),
+            items: values.items.map(({ key: _key, ...line }) => ({
+                ...line,
+                quantity: decimalInput(line.quantity),
+                unit_price: decimalInput(line.unit_price),
+            })),
         }));
         if (invoice) {
             form.put(`/invoices/${invoice.id}`, { preserveScroll: true });
@@ -127,7 +130,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                     event.preventDefault();
                     submit();
                 }}
-                className="grid gap-4 pb-20 sm:gap-6 md:pb-0"
+                className="grid gap-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:gap-6 md:pb-0"
             >
                 {form.hasErrors && (
                     <div
@@ -286,7 +289,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                     return (
                                         <div
                                             key={line.key}
-                                            className="grid grid-cols-2 gap-3 rounded-xl border border-line p-3 md:grid-cols-[minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem] md:items-start md:rounded-none md:border-x-0 md:border-b-0 md:px-1 md:py-2"
+                                            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-3 rounded-xl border border-line p-3 md:grid-cols-[minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem] md:items-start md:rounded-none md:border-x-0 md:border-b-0 md:px-1 md:py-2"
                                         >
                                             <LineField
                                                 label="invoices.description"
@@ -315,7 +318,11 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                                     className="min-h-12 text-lg font-semibold tabular-nums"
                                                 />
                                             </LineField>
-                                            <LineField label="invoices.unit" error={error('scale')}>
+                                            <LineField
+                                                label="invoices.unit"
+                                                error={error('scale')}
+                                                className="col-span-2 md:col-span-1"
+                                            >
                                                 <Select
                                                     value={line.scale}
                                                     onChange={(event) =>
@@ -344,7 +351,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                                     className="min-h-12 tabular-nums"
                                                 />
                                             </LineField>
-                                            <div className="flex min-h-12 flex-col justify-center md:items-end">
+                                            <div className="col-span-2 flex min-h-12 flex-col items-end justify-end md:col-span-1 md:justify-center">
                                                 <span className="text-[13px] font-medium text-muted md:sr-only">
                                                     {t('invoices.line_total')}
                                                 </span>
@@ -352,7 +359,8 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                                     <Ltr>{formatMoney(totals[index])}</Ltr>
                                                 </span>
                                             </div>
-                                            <div className="col-span-2 flex justify-end md:col-span-1">
+                                            {/* Beside the description on phones, so the card has no row of its own for it. */}
+                                            <div className="col-start-3 row-start-1 self-end md:col-start-auto md:row-start-auto md:self-auto">
                                                 <IconButton
                                                     icon={Trash2}
                                                     label={t('invoices.remove_line')}
@@ -433,7 +441,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                     </Card>
                 </div>
 
-                <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur md:hidden">
+                <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
                     <div className="min-w-0 leading-tight">
                         <p className="text-xs text-muted">{t('invoices.total')}</p>
                         <p className="truncate text-lg font-bold">

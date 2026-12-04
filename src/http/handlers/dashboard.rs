@@ -1,9 +1,11 @@
 use laravel::inertia::{self, Page, props};
-use laravel::time::civil::{self, Date};
+use laravel::time::civil::Date;
+use laravel::time::{Dates, ToSpan};
 use serde::Serialize;
 
 use crate::http::handlers::invoices::InvoiceRow;
 use crate::models::{Customer, Invoice, InvoiceStatus, Payment, Permission, Product, TenantUser};
+use crate::support::dates;
 
 const CHART_MONTHS: i32 = 6;
 
@@ -52,14 +54,14 @@ pub async fn show() -> laravel::Result<Page> {
 
 /// This month's billing and collections, what's still owed, and the last six months of final invoices.
 async fn sales(with_payments: bool) -> laravel::Result<Sales> {
-    let this_month = laravel::time::today().first_of_month();
+    let this_month = dates::today().first_of_month();
 
     let mut monthly = Vec::new();
     for back in (0..CHART_MONTHS).rev() {
-        let start = months_before(this_month, back);
+        let start = this_month.minus(back.months());
         monthly.push(MonthTotal {
             month: start.strftime("%Y-%m").to_string(),
-            total: invoiced_between(start, months_before(start, -1)).await?,
+            total: invoiced_between(start, start.plus(1.month())).await?,
         });
     }
 
@@ -70,7 +72,7 @@ async fn sales(with_payments: bool) -> laravel::Result<Sales> {
     let collected_month = if with_payments {
         Payment::query()
             .filter(Payment::reversed_at.is_null())
-            .filter(Payment::paid_at.ge(this_month) & Payment::paid_at.lt(months_before(this_month, -1)))
+            .filter(Payment::paid_at.ge(this_month) & Payment::paid_at.lt(this_month.plus(1.month())))
             .sum::<i64>(Payment::amount)
             .await?
             .unwrap_or(0)
@@ -104,11 +106,4 @@ async fn invoiced_between(start: Date, end: Date) -> laravel::Result<i64> {
         .sum::<i64>(Invoice::total_amount)
         .await?
         .unwrap_or(0))
-}
-
-/// The first day of the month `months` before `first` (after it, when negative).
-fn months_before(first: Date, months: i32) -> Date {
-    let index = i32::from(first.year()) * 12 + i32::from(first.month()) - 1 - months;
-
-    civil::date((index / 12) as i16, (index % 12 + 1) as i8, 1)
 }

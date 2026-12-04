@@ -8,6 +8,7 @@ use crate::actions::invoices::{self as actions, NewPayment};
 use crate::http::handlers::invoices;
 use crate::models::{Invoice, InvoiceStatus, PaymentMethod, PaymentPolicy, TenantUser};
 use crate::rules::Rejected;
+use crate::support::dates::NotFuture;
 use crate::support::money;
 
 #[laravel::input]
@@ -20,7 +21,7 @@ pub struct PaymentForm {
         invalid = "money"
     )]
     amount: Decimal,
-    #[validate(required.message("required"), today_or_before.message("future_date"), invalid = "date")]
+    #[validate(required.message("required"), NotFuture, invalid = "date")]
     paid_at: Date,
     method: PaymentMethod,
     #[validate(max_length(100).message("too_long::max"))]
@@ -28,8 +29,15 @@ pub struct PaymentForm {
 }
 
 impl ValidatesRequest for PaymentForm {
+    /// Before any rule reads the invoice, so its errors can't reveal a balance the member may not see.
     async fn authorize(request: &Request) -> laravel::Result<bool> {
-        request.authenticated().await
+        let invoice: Invoice = request.model("invoice").await?;
+        TenantUser::current()
+            .await?
+            .authorize(PaymentPolicy::record, &invoice)
+            .await?;
+
+        Ok(true)
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
@@ -61,9 +69,7 @@ impl PaymentForm {
 
 pub async fn store(invoice: Invoice, Valid(form): Valid<PaymentForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
-    member.authorize(PaymentPolicy::record, &invoice).await?;
-
-    let invoice = actions::record_payment(&member, invoice, form.into_payment()?).await?;
+    let invoice = actions::record_payment(&member, &invoice, form.into_payment()?).await?;
     inertia::flash("status", "payment_recorded")?;
 
     Ok(redirect!(invoices::show, &invoice))

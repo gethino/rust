@@ -1,5 +1,6 @@
+use app::actions::invoices::{self as actions, Draft, Line};
 use app::models::{Customer, Invoice, InvoiceItem, InvoiceStatus, OWNER, Permission, Product, Scale, Tenant};
-use app::testing::{final_invoice, in_tenant, member_of_new_tenant, member_with, proforma};
+use app::testing::{final_invoice, in_tenant, member, member_of_new_tenant, member_with, proforma};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -246,7 +247,7 @@ async fn the_form_offers_active_customers_and_products(app: Application) -> lara
         .has_count("products", 1)
         .has_count("scales", Scale::ALL.len())
         .equals("customer_id", customer.id)
-        .equals("today", laravel::time::today().to_string());
+        .equals("today", app::support::dates::today().to_string());
 
     Ok(())
 }
@@ -326,7 +327,7 @@ async fn an_unpaid_final_invoice_stays_editable_down_to_what_is_paid(app: Applic
 
     app.post(format!("/invoices/{}/payments", invoice.id))
         .acting_as(&owner)
-        .json(json!({ "amount": "50", "paid_at": laravel::time::today(), "method": "cash" }))
+        .json(json!({ "amount": "50", "paid_at": app::support::dates::today(), "method": "cash" }))
         .await
         .assert_redirect();
 
@@ -356,7 +357,7 @@ async fn paid_and_cancelled_invoices_are_locked(app: Application) -> laravel::Re
 
     app.post(format!("/invoices/{}/payments", paid.id))
         .acting_as(&owner)
-        .json(json!({ "amount": "10", "paid_at": laravel::time::today(), "method": "card" }))
+        .json(json!({ "amount": "10", "paid_at": app::support::dates::today(), "method": "card" }))
         .await
         .assert_redirect();
     app.post(format!("/invoices/{}/cancellation", cancelled.id))
@@ -431,7 +432,7 @@ async fn only_invoices_without_payments_are_cancelled(app: Application) -> larav
 
     app.post(format!("/invoices/{}/payments", part_paid.id))
         .acting_as(&owner)
-        .json(json!({ "amount": "1", "paid_at": laravel::time::today(), "method": "cash" }))
+        .json(json!({ "amount": "1", "paid_at": app::support::dates::today(), "method": "cash" }))
         .await
         .assert_redirect();
 
@@ -613,6 +614,178 @@ async fn another_companys_invoices_are_not_found(app: Application) -> laravel::R
         .acting_as(&owner)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn edits_below_what_is_paid_fail_with_the_other_errors(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 100_000).await?;
+    let customer = in_tenant(&tenant, || Customer::find_or_fail(invoice.customer_id)).await?;
+    app.post(format!("/invoices/{}/payments", invoice.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": "50", "paid_at": "2026-12-01", "method": "cash" }))
+        .await
+        .assert_redirect();
+
+    let mut body = form(
+        &customer,
+        json!([{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": "40" }]),
+    );
+    body["notes"] = json!("x".repeat(2001));
+    app.put(format!("/invoices/{}", invoice.id))
+        .acting_as(&owner)
+        .json(body)
+        .await
+        .assert_invalid_messages(&[("discount_amount", "below_paid"), ("notes", "too_long")]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_edit_rechecks_payments_that_landed_after_it_loaded(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let member = member(&tenant, &owner).await?;
+    let stale = final_invoice(&tenant, &owner, 100_000).await?;
+    app.post(format!("/invoices/{}/payments", stale.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": "60", "paid_at": "2026-12-01", "method": "cash" }))
+        .await
+        .assert_redirect();
+
+    let draft = Draft {
+        customer_id: stale.customer_id,
+        issue_date: stale.issue_date,
+        due_date: None,
+        discount: 0,
+        notes: None,
+        lines: vec![Line {
+            product_id: None,
+            description: "Goods".to_owned(),
+            scale: Scale::Piece,
+            quantity: 1000,
+            unit_price: 50_000,
+        }],
+    };
+    let error = in_tenant(&tenant, || actions::update(&member, &stale, draft))
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), 422);
+
+    let invoice = in_tenant(&tenant, || Invoice::find_or_fail(stale.id)).await?;
+    assert_eq!((invoice.total_amount, invoice.amount_paid), (100_000, 60_000));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_second_finalize_of_the_same_proforma_keeps_its_number(_app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let member = member(&tenant, &owner).await?;
+    let stale = proforma(&tenant, &owner, 10_000).await?;
+
+    in_tenant(&tenant, || actions::finalize(&member, &stale)).await?;
+    let error = in_tenant(&tenant, || actions::finalize(&member, &stale))
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), 403);
+    assert!(error.to_string().contains("not_proforma"), "{error}");
+
+    let invoice = in_tenant(&tenant, || Invoice::find_or_fail(stale.id)).await?;
+    assert_eq!(
+        (invoice.invoice_seq, invoice.invoice_number.as_deref()),
+        (Some(1), Some("INV-0001"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_cancel_rechecks_payments_that_landed_after_it_loaded(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let member = member(&tenant, &owner).await?;
+    let stale = final_invoice(&tenant, &owner, 10_000).await?;
+    app.post(format!("/invoices/{}/payments", stale.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": "1", "paid_at": "2026-12-01", "method": "cash" }))
+        .await
+        .assert_redirect();
+
+    let error = in_tenant(&tenant, || actions::cancel(&member, &stale))
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), 403);
+    assert!(error.to_string().contains("has_payments"), "{error}");
+    let invoice = in_tenant(&tenant, || Invoice::find_or_fail(stale.id)).await?;
+    assert_eq!(invoice.status, InvoiceStatus::Final);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_bad_amount_is_reported_on_its_own_line_only(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
+
+    for (quantity, price, field) in [("1", "-5", "items.0.unit_price"), ("-1", "5", "items.0.quantity")] {
+        app.post("/invoices")
+            .acting_as(&owner)
+            .json(form(
+                &customer,
+                json!([{ "description": "Goods", "scale": "piece", "quantity": quantity, "unit_price": price }]),
+            ))
+            .await
+            .assert_invalid(&[field])
+            .assert_valid(&["discount_amount", "items"]);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn totals_a_browser_cannot_add_exactly_are_too_large(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
+    let line = json!({ "description": "Bulk", "scale": "ton", "quantity": "1000000", "unit_price": "1000000" });
+
+    app.post("/invoices")
+        .acting_as(&owner)
+        .json(form(&customer, json!([line, line])))
+        .await
+        .assert_invalid_messages(&[("items", "too_large")]);
+    app.post("/invoices")
+        .acting_as(&owner)
+        .json(form(&customer, json!([line])))
+        .await
+        .assert_redirect();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_who_may_not_edit_get_no_hints_from_validation(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 100_000).await?;
+    let viewer = member_with(&tenant, &[Permission::InvoicesView]).await?;
+    let archived = in_tenant(&tenant, || Customer::factory().archived().create()).await?;
+    app.post(format!("/invoices/{}/payments", invoice.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": "50", "paid_at": "2026-12-01", "method": "cash" }))
+        .await
+        .assert_redirect();
+
+    let below_paid = json!([{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": "1" }]);
+    app.put(format!("/invoices/{}", invoice.id))
+        .acting_as(&viewer)
+        .json(form(&archived, below_paid))
+        .await
+        .assert_forbidden();
+    app.post("/invoices")
+        .acting_as(&viewer)
+        .json(form(&archived, tiles()))
+        .await
+        .assert_forbidden();
 
     Ok(())
 }

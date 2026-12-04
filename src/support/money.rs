@@ -5,6 +5,9 @@ use laravel::numeric::Decimal;
 
 pub const MILLI: i64 = 1000;
 
+/// The largest invoice subtotal in dirhams (one trillion LYD). It stays below 2^53, so browsers add it up exactly.
+pub const MAX_TOTAL: i64 = 1_000_000_000_000_000;
+
 /// Convert a validated decimal (at most three decimal places) to thousandths: dirhams for money.
 pub fn to_milli(value: &Decimal) -> Option<i64> {
     (value * &Decimal::from(MILLI as usize)).round(0).to_i64()

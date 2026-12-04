@@ -109,7 +109,7 @@ pub async fn proforma(tenant: &Tenant, user: &User, total: i64) -> laravel::Resu
         let customer = Customer::factory().create().await?;
         let draft = Draft {
             customer_id: customer.id,
-            issue_date: laravel::time::today(),
+            issue_date: crate::support::dates::today(),
             due_date: None,
             discount: 0,
             notes: None,
@@ -130,13 +130,16 @@ pub async fn proforma(tenant: &Tenant, user: &User, total: i64) -> laravel::Resu
 /// A final, unpaid invoice of `total` dirhams.
 pub async fn final_invoice(tenant: &Tenant, user: &User, total: i64) -> laravel::Result<Invoice> {
     let invoice = proforma(tenant, user, total).await?;
+    let member = member(tenant, user).await?;
 
-    in_tenant(tenant, || actions::invoices::finalize(invoice, tenant)).await
+    in_tenant(tenant, || actions::invoices::finalize(&member, &invoice)).await
 }
 
-async fn member(tenant: &Tenant, user: &User) -> laravel::Result<TenantUser> {
+/// The `TenantUser` behind `user` in `tenant`, as `TenantUser::current` loads it for a request.
+pub async fn member(tenant: &Tenant, user: &User) -> laravel::Result<TenantUser> {
     TenantUser::query()
         .with(TenantUser::tenant)
+        .with(TenantUser::role)
         .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.eq(user.id))
         .first_or_fail()
         .await

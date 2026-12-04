@@ -1,4 +1,4 @@
-use app::models::{Customer, CustomerKind, OWNER, Permission, Tenant};
+use app::models::{Customer, CustomerKind, Invoice, OWNER, Permission, Tenant};
 use app::testing::{final_invoice, in_tenant, member_of_new_tenant, member_with, proforma};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -229,19 +229,60 @@ async fn the_customer_hub_totals_final_invoices_and_filters_by_status(app: Appli
     let customer = in_tenant(&tenant, || Customer::find_or_fail(billed.customer_id)).await?;
     app.post(format!("/invoices/{}/payments", billed.id))
         .acting_as(&owner)
-        .json(json!({ "amount": "12.5", "paid_at": laravel::time::today(), "method": "cash" }))
+        .json(json!({ "amount": "12.5", "paid_at": app::support::dates::today(), "method": "cash" }))
         .await
         .assert_redirect();
     app.post("/invoices")
         .acting_as(&owner)
         .json(json!({
             "customer_id": customer.id,
-            "issue_date": laravel::time::today(),
+            "issue_date": app::support::dates::today(),
             "items": [{ "description": "Quote", "scale": "piece", "quantity": "1", "unit_price": "99" }],
         }))
         .await
         .assert_redirect();
     proforma(&tenant, &owner, 50_000).await?;
+
+    // A fully paid invoice counts toward the totals; a cancelled one doesn't.
+    for unit_price in ["20", "5"] {
+        app.post("/invoices")
+            .acting_as(&owner)
+            .json(json!({
+                "customer_id": customer.id,
+                "issue_date": app::support::dates::today(),
+                "items": [{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": unit_price }],
+            }))
+            .await
+            .assert_redirect();
+    }
+    let ids: Vec<u64> = in_tenant(&tenant, || {
+        Invoice::query()
+            .filter(Invoice::customer_id.eq(customer.id))
+            .order_by(Invoice::id)
+            .get()
+    })
+    .await?
+    .iter()
+    .map(|invoice| invoice.id)
+    .collect();
+    let [.., settled, voided] = ids[..] else {
+        panic!("expected the two new invoices")
+    };
+    for id in [settled, voided] {
+        app.post(format!("/invoices/{id}/finalization"))
+            .acting_as(&owner)
+            .await
+            .assert_redirect();
+    }
+    app.post(format!("/invoices/{settled}/payments"))
+        .acting_as(&owner)
+        .json(json!({ "amount": "20", "paid_at": app::support::dates::today(), "method": "cash" }))
+        .await
+        .assert_redirect();
+    app.post(format!("/invoices/{voided}/cancellation"))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
 
     app.get(format!("/customers/{}", customer.id))
         .acting_as(&owner)
@@ -250,11 +291,11 @@ async fn the_customer_hub_totals_final_invoices_and_filters_by_status(app: Appli
         .assert_inertia()
         .component("customers/Show")
         .equals("customer.id", customer.id)
-        .has_count("invoices.data", 2)
+        .has_count("invoices.data", 4)
         .equals("filters", json!({ "status": "all" }))
         .equals(
             "totals",
-            json!({ "invoiced": 30_000, "paid": 12_500, "balance": 17_500 }),
+            json!({ "invoiced": 50_000, "paid": 32_500, "balance": 17_500 }),
         )
         .equals("can_manage", true)
         .equals("can_create_invoice", true);
@@ -266,6 +307,15 @@ async fn the_customer_hub_totals_final_invoices_and_filters_by_status(app: Appli
         .has_count("invoices.data", 1)
         .equals("invoices.data.0.id", billed.id)
         .equals("filters.status", "final");
+
+    for (status, id) in [("paid", settled), ("cancelled", voided)] {
+        app.get(format!("/customers/{}?status={status}", customer.id))
+            .acting_as(&owner)
+            .await
+            .assert_inertia()
+            .has_count("invoices.data", 1)
+            .equals("invoices.data.0.id", id);
+    }
 
     Ok(())
 }
