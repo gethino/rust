@@ -22,3 +22,7 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 - [decision] [invoicing] Proformas and unpaid final invoices are editable; paid and cancelled are locked. A final invoice's new total can't drop below what's already paid. — user, 2026-12-03
 - [decision] [invoicing] Reversing a payment marks it reversed (reversed_at, reversed_by_user_id) and keeps it in history; amount_paid and status are recalculated. — user, 2026-12-03
 - [decision] [invoicing] Payment method is a fixed list: cash, bank_transfer, cheque, card, plus an optional reference. — user, 2026-12-03
+- [decision] [pdf] Templates: Minimal, Classic Business, Compact Receipt. Settings → Company sets the default; the invoice PDF button uses it, with a menu to download once in another template. — user, 2026-12-04
+- [decision] [pdf] Customer-page bulk export of the currently filtered invoices: user picks ZIP (one PDF each) or one merged PDF; runs as a queued job. — user, 2026-12-04
+- [decision] [pdf] Bulk exports are delivered via a downloads list in the app (preparing → Download); files are deleted after 24 hours. No email. — user, 2026-12-04
+- [decision] [pdf] Company logo upload in Settings → Company (PNG/JPG, max 1 MB) printed atop every template; company name in its place when absent. — user, 2026-12-04
