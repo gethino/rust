@@ -1,14 +1,19 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use app::actions::invoices::{self as actions, Draft, Line};
+use app::http::handlers::invoice_exports::MAX_INVOICES;
 use app::jobs::ExportInvoices;
 use app::models::{
-    Customer, Export, ExportFormat, ExportStatus, Invoice, OWNER, Permission, Scale, StatusFilter, Tenant, User,
+    Customer, Export, ExportFormat, ExportStatus, Invoice, InvoiceStatus, OWNER, Permission, Scale, StatusFilter,
+    Tenant, User,
 };
 use app::pdf::PdfTemplate;
 use app::support::dates;
 use app::testing::{final_invoice, in_tenant, join, member, member_of_new_tenant, member_with};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
-use laravel::{queue, storage};
+use laravel::{db, queue, storage};
 
 async fn customer_named(tenant: &Tenant, name: &str) -> laravel::Result<Customer> {
     in_tenant(tenant, || create!(Customer::factory() { name })).await
@@ -70,11 +75,12 @@ async fn exporting_queues_a_pending_export_of_the_filtered_invoices(app: Applica
     assert_eq!(export.status_filter, StatusFilter::Final);
     queue.assert_pushed_where::<ExportInvoices>(|job| job.tenant_id == tenant.id && job.export_id == export.id);
 
-    app.get(format!("/customers/{}", customer.id))
+    let page = app
+        .get(format!("/customers/{}", customer.id))
         .acting_as(&owner)
         .await
-        .assert_inertia()
-        .equals("can_export", true)
+        .assert_inertia();
+    page.equals("can_export", true)
         .equals("default_template", "minimal")
         .has_count("exports", 1)
         .first("exports", |row| {
@@ -86,14 +92,37 @@ async fn exporting_queues_a_pending_export_of_the_filtered_invoices(app: Applica
                 .etc()
         });
 
+    // The Downloads card polls just its exports, which skips the invoice queries.
+    let invoice_queries = Arc::new(AtomicUsize::new(0));
+    db::listen({
+        let invoice_queries = invoice_queries.clone();
+        move |query| {
+            if query.sql.contains("from `invoices`") {
+                invoice_queries.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    });
+    page.reload_only(&["exports"])
+        .await
+        .has_count("exports", 1)
+        .missing("invoices")
+        .missing("totals");
+    assert_eq!(invoice_queries.load(Ordering::Relaxed), 0);
+    page.reload_only(&["invoices"]).await.has("invoices");
+    assert!(invoice_queries.load(Ordering::Relaxed) > 0);
+
     Ok(())
 }
 
 #[laravel::test]
 async fn the_template_defaults_to_the_companys(app: Application) -> laravel::Result<()> {
-    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
     let customer = customer_named(&tenant, "Ali Salem").await?;
     invoice_for(&tenant, &owner, &customer, false).await?;
+    update!(tenant {
+        default_template: PdfTemplate::Classic
+    })
+    .await?;
     let _queue = queue::fake();
 
     app.post(format!("/customers/{}/exports", customer.id))
@@ -102,7 +131,7 @@ async fn the_template_defaults_to_the_companys(app: Application) -> laravel::Res
         .await
         .assert_redirect();
 
-    assert_eq!(latest_export(&tenant).await?.template, PdfTemplate::Minimal);
+    assert_eq!(latest_export(&tenant).await?.template, PdfTemplate::Classic);
 
     Ok(())
 }
@@ -127,6 +156,40 @@ async fn exports_need_matching_invoices_and_a_valid_format(app: Application) -> 
         .assert_invalid_messages(&[("format", "invalid"), ("template", "invalid")]);
 
     queue.assert_nothing_pushed();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_holds_at_most_the_cap_of_filtered_invoices(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let customer = customer_named(&tenant, "Ali Salem").await?;
+    let cap = usize::try_from(MAX_INVOICES)?;
+    in_tenant(&tenant, || async {
+        Invoice::factory()
+            .count(cap)
+            .for_(Invoice::customer, &customer)
+            .state(|invoice, _| invoice.status(InvoiceStatus::Final))
+            .create()
+            .await?;
+        Invoice::factory().for_(Invoice::customer, &customer).create().await
+    })
+    .await?;
+    let queue = queue::fake();
+
+    app.post(format!("/customers/{}/exports", customer.id))
+        .acting_as(&owner)
+        .json(json!({ "format": "zip", "status": "all" }))
+        .await
+        .assert_invalid_messages(&[("status", "too_many_invoices")]);
+    queue.assert_nothing_pushed();
+
+    app.post(format!("/customers/{}/exports", customer.id))
+        .acting_as(&owner)
+        .json(json!({ "format": "zip", "status": "final" }))
+        .await
+        .assert_redirect();
+    queue.assert_pushed::<ExportInvoices>();
 
     Ok(())
 }

@@ -69,36 +69,33 @@
   if customer.address != none { text(fill: muted, paragraphs(customer.address, alignment: alignment)) }
 }
 
-// The end marker of the invoice on the current page; pages belong to the first invoice ending on or after them.
-#let invoice-end() = {
-  let ends = query(<invoice-end>).filter(end => end.location().page() >= here().page())
-  if ends.len() > 0 { ends.first() }
-}
+#let current-invoice = state("current-invoice", 0)
 
-// Each invoice counts its own pages, so a merged PDF says "Page 1 of 2" for every invoice.
-#let page-of() = context {
-  let current = counter(page).get().first()
-  let end = invoice-end()
-  let total = if end != none { counter(page).at(end.location()).first() } else { current }
-  [#labels.page #lr[#current] #labels.of #lr[#total]]
-}
-
-#let cancelled-watermark(size: 72pt) = context {
-  let end = invoice-end()
-  if end != none and end.value == "cancelled" {
-    place(
-      center + horizon,
-      rotate(-30deg, text(size: size, weight: "bold", fill: danger.transparentize(85%), labels.cancelled_mark)),
-    )
+// Lay out every invoice on fresh pages. Each counts its own pages ("Page 1 of 2" in a merged PDF too) and, when
+// cancelled, carries a watermark. `footer` receives that page number; the bottom margin grows to fit the footer, since
+// bank details can run many lines, leaving `margin.bottom` below it and `footer-gap` above it. The footer finds its
+// invoice's end by a unique label: scanning every invoice's marker on every page is quadratic in big merged exports.
+#let each-invoice(render, margin: (:), footer: none, footer-gap: 6mm, watermark-size: 72pt) = context {
+  let page-of = context {
+    let end = label("invoice-end-" + str(current-invoice.get()))
+    [#labels.page #lr[#counter(page).get().first()] #labels.of #lr[#counter(page).at(end).first()]]
   }
-}
+  let margin = if footer == none { margin } else {
+    let height = measure(width: page.width - 2 * margin.x, footer([#labels.page 1 #labels.of 1])).height
+    (..margin, bottom: margin.bottom + footer-gap + height)
+  }
+  set page(margin: margin, footer-descent: footer-gap, footer: if footer != none { footer(page-of) })
 
-// Lay out every invoice, each on fresh pages with its own page count.
-#let each-invoice(render) = {
   for (index, invoice) in data.invoices.enumerate() {
-    if index > 0 { pagebreak() }
+    let watermark = if invoice.status == "cancelled" {
+      let mark = text(size: watermark-size, weight: "bold", fill: danger.transparentize(85%), labels.cancelled_mark)
+      place(center + horizon, rotate(-30deg, mark))
+    }
+    if index > 0 { pagebreak(weak: true) }
+    set page(background: watermark)
+    current-invoice.update(index)
     counter(page).update(1)
     render(invoice)
-    [#metadata(invoice.status)<invoice-end>]
+    [#metadata(none)#label("invoice-end-" + str(index))]
   }
 }

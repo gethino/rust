@@ -1,6 +1,6 @@
 use laravel::auth::{Access, policy};
 use laravel::db::{self, Condition};
-use laravel::model::{BelongsTo, HasMany, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
@@ -126,6 +126,31 @@ impl Invoice {
 
     pub fn is_editable(&self) -> bool {
         matches!(self.status, InvoiceStatus::Proforma | InvoiceStatus::Final)
+    }
+}
+
+/// A bare proforma with no items, for tests that need many invoices quickly. Real invoices go through
+/// `actions::invoices`, which numbers them and totals their items.
+#[factory(Invoice)]
+pub struct InvoiceFactory;
+
+impl InvoiceFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Invoice> {
+        let seq = fake.unique().number(1..1_000_000_000_i64);
+
+        create!(Invoice {
+            proforma_seq: seq,
+            proforma_number: format!("PRO-{seq:04}"),
+            customer: Customer::factory(),
+            customer_snapshot: (CustomerSnapshot {
+                name: fake.name(),
+                company_name: None,
+                phone: "+218910000000".to_owned(),
+                address: None,
+            }),
+            issue_date: crate::support::dates::today(),
+            created_by_user_id: 1_u64,
+        })
     }
 }
 

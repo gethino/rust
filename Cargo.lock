@@ -2970,6 +2970,7 @@ dependencies = [
 name = "laravel-rust-skeleton"
 version = "0.1.0"
 dependencies = [
+ "image",
  "laravel-rust",
  "mimalloc",
  "serde",

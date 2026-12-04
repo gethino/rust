@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update as save};
 use laravel::prelude::*;
@@ -24,7 +25,7 @@ pub struct CustomerFilters {
 }
 
 #[laravel::query]
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct CustomerInvoiceFilters {
     #[default]
     status: StatusFilter,
@@ -151,37 +152,53 @@ pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilte
     let member = TenantUser::current().await?;
     member.authorize(CustomerPolicy::view, &customer).await?;
 
-    let (invoices, totals) = if member.can_do(Permission::InvoicesView) {
-        let invoices = Invoice::query()
-            .filter(Invoice::customer_id.eq(customer.id))
-            .filter(filters.status.condition())
-            .order_by(Invoice::issue_date.desc())
-            .order_by(Invoice::id.desc())
-            .paginate(20)
-            .await?
-            .appends(&filters)
-            .map(InvoiceRow::from);
-
-        (Some(invoices), Some(totals(&customer).await?))
-    } else {
-        (None, None)
-    };
-
+    // Lazy, so the Downloads card's polling (a partial reload of `exports`) skips the invoice queries. Inertia
+    // evaluates them after the tenant middleware has returned, so each runs on the tenant's connection itself.
+    let can_view_invoices = member.can_do(Permission::InvoicesView);
     let can_export = member.can(ExportPolicy::create, ()).await?;
-    let exports = if can_export {
-        Some(exports(&member, &customer).await?)
-    } else {
-        None
-    };
+    let (customer_id, user_id) = (customer.id, member.user_id);
+    let connection = member.tenant.connection_name();
 
     Ok(inertia::render(
         "customers/Show",
         props! {
             customer,
-            invoices,
+            invoices => inertia::lazy({
+                let (connection, filters) = (connection.clone(), filters.clone());
+                async move || -> laravel::Result<Option<_>> {
+                    if !can_view_invoices {
+                        return Ok(None);
+                    }
+                    let invoices = db::using_connection(&connection, async {
+                        Invoice::query()
+                            .filter(Invoice::customer_id.eq(customer_id))
+                            .filter(filters.status.condition())
+                            .order_by(Invoice::issue_date.desc())
+                            .order_by(Invoice::id.desc())
+                            .paginate(20)
+                            .await
+                    })
+                    .await?;
+
+                    Ok(Some(invoices.appends(&filters).map(InvoiceRow::from)))
+                }
+            }),
             filters,
-            totals,
-            exports,
+            totals => inertia::lazy({
+                let connection = connection.clone();
+                async move || -> laravel::Result<Option<Totals>> {
+                    if !can_view_invoices {
+                        return Ok(None);
+                    }
+                    db::using_connection(&connection, totals(customer_id)).await.map(Some)
+                }
+            }),
+            exports => inertia::lazy(async move || -> laravel::Result<Option<Vec<ExportRow>>> {
+                if !can_export {
+                    return Ok(None);
+                }
+                db::using_connection(&connection, exports(user_id, customer_id)).await.map(Some)
+            }),
             can_export,
             default_template => member.tenant.default_template,
             can_manage => member.can_do(Permission::CustomersManage),
@@ -216,12 +233,12 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
     Ok(redirect!(index))
 }
 
-/// The member's unexpired exports for this customer, newest first.
-async fn exports(member: &TenantUser, customer: &Customer) -> laravel::Result<Vec<ExportRow>> {
+/// The user's unexpired exports for this customer, newest first.
+async fn exports(user_id: u64, customer_id: u64) -> laravel::Result<Vec<ExportRow>> {
     let exports = Export::query()
         .filter(
-            Export::user_id.eq(member.user_id)
-                & Export::customer_id.eq(customer.id)
+            Export::user_id.eq(user_id)
+                & Export::customer_id.eq(customer_id)
                 & Export::expires_at.gt(laravel::now().timestamp()),
         )
         .order_by(Export::id.desc())
@@ -250,9 +267,9 @@ async fn exports(member: &TenantUser, customer: &Customer) -> laravel::Result<Ve
         .collect()
 }
 
-async fn totals(customer: &Customer) -> laravel::Result<Totals> {
+async fn totals(customer_id: u64) -> laravel::Result<Totals> {
     let billed = Invoice::query().filter(
-        Invoice::customer_id.eq(customer.id) & Invoice::status.is_in([InvoiceStatus::Final, InvoiceStatus::Paid]),
+        Invoice::customer_id.eq(customer_id) & Invoice::status.is_in([InvoiceStatus::Final, InvoiceStatus::Paid]),
     );
     let invoiced = billed.sum::<i64>(Invoice::total_amount).await?.unwrap_or(0);
     let paid = billed.sum::<i64>(Invoice::amount_paid).await?.unwrap_or(0);

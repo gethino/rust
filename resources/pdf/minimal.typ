@@ -3,25 +3,22 @@
 
 #show: setup
 
-#set page(
-  paper: "a4",
-  margin: (x: 18mm, top: 18mm, bottom: 24mm),
-  background: cancelled-watermark(),
-  footer: {
-    set text(size: 7.5pt, fill: muted)
-    line(length: 100%, stroke: 0.4pt + hairline)
-    v(-2pt)
-    grid(
-      columns: (1fr, auto),
-      column-gutter: 8mm,
-      if company.bank_details != none {
-        text(weight: "medium", labels.bank_details)
-        paragraphs(company.bank_details)
-      },
-      align(end, page-of()),
-    )
-  },
-)
+#set page(paper: "a4")
+
+#let footer(page-of) = {
+  set text(size: 7.5pt, fill: muted)
+  line(length: 100%, stroke: 0.4pt + hairline)
+  v(-2pt)
+  grid(
+    columns: (1fr, auto),
+    column-gutter: 8mm,
+    if company.bank_details != none {
+      text(weight: "medium", labels.bank_details)
+      paragraphs(company.bank_details)
+    },
+    align(end, page-of),
+  )
+}
 
 #let meta(label, value) = (text(fill: muted, label), align(end, value))
 
@@ -45,7 +42,7 @@
   )
 }
 
-#each-invoice(invoice => {
+#each-invoice(margin: (x: 18mm, top: 18mm, bottom: 10mm), footer: footer, invoice => {
   grid(
     columns: (1fr, auto),
     column-gutter: 10mm,

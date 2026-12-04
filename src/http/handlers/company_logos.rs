@@ -5,14 +5,20 @@ use laravel::prelude::*;
 use laravel::storage::{self, FileResponse};
 
 use crate::models::{TenantPolicy, TenantUser};
+use crate::rules::MaxPixels;
+
+/// Plenty for a letterhead printed 16 mm tall, and small enough to decode on every PDF render.
+pub const MAX_LOGO_PIXELS: u32 = 2000;
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct LogoForm {
     #[validate(
+        bail,
         required.message("required"),
         mimes("png", "jpg").message("image"),
-        max_kilobytes(1024).message("too_big")
+        max_kilobytes(1024).message("too_big"),
+        MaxPixels(MAX_LOGO_PIXELS)
     )]
     logo: UploadedFile,
 }

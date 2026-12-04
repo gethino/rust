@@ -6,23 +6,20 @@
 #let border = rgb("#cfd6dd")
 #let zebra = rgb("#f4faf7")
 
-#set page(
-  paper: "a4",
-  margin: (x: 15mm, top: 14mm, bottom: 26mm),
-  background: cancelled-watermark(),
-  footer: {
-    set text(size: 7.5pt, fill: muted)
-    block(width: 100%, stroke: (top: 0.6pt + brand-dark), inset: (top: 5pt), grid(
-      columns: (1fr, auto),
-      column-gutter: 8mm,
-      if company.bank_details != none {
-        text(weight: "semibold", fill: ink, labels.bank_details)
-        paragraphs(company.bank_details)
-      },
-      align(end, page-of()),
-    ))
-  },
-)
+#set page(paper: "a4")
+
+#let footer(page-of) = {
+  set text(size: 7.5pt, fill: muted)
+  block(width: 100%, stroke: (top: 0.6pt + brand-dark), inset: (top: 5pt), grid(
+    columns: (1fr, auto),
+    column-gutter: 8mm,
+    if company.bank_details != none {
+      text(weight: "semibold", fill: ink, labels.bank_details)
+      paragraphs(company.bank_details)
+    },
+    align(end, page-of),
+  ))
+}
 
 #let panel(title, body) = block(
   width: 100%,
@@ -64,11 +61,12 @@
   )
 }
 
-#let sign-box(label) = block(width: 100%, height: 24mm, stroke: (bottom: 0.6pt + ink), {
-  align(bottom + start, text(size: 8pt, fill: muted, label))
-})
+#let sign-box(label) = {
+  block(width: 100%, height: 20mm, below: 4pt, stroke: (bottom: 0.6pt + ink))
+  text(size: 8pt, fill: muted, label)
+}
 
-#each-invoice(invoice => {
+#each-invoice(margin: (x: 15mm, top: 14mm, bottom: 10mm), footer: footer, invoice => {
   block(width: 100%, fill: brand-dark, radius: 4pt, inset: (x: 14pt, y: 12pt), grid(
     columns: (1fr, auto),
     column-gutter: 10mm,

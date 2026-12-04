@@ -32,6 +32,9 @@
     --warning-text: #b45309;
     --info-soft: #dbeafe;
     --info-text: #1d4ed8;
+    /* Printed paper, white in both themes: previews of what a PDF prints. */
+    --paper: #ffffff;
+    --paper-ink: #17212b;
 }
 
 .dark {
@@ -56,6 +59,8 @@
     --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
     --color-canvas: var(--canvas);
     --color-surface: var(--surface);
+    --color-paper: var(--paper);
+    --color-paper-ink: var(--paper-ink);
     --color-raised: var(--raised);
     --color-ink: var(--ink);
     --color-muted: var(--muted);

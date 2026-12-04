@@ -151,3 +151,24 @@ pub fn page_count(pdf: &[u8]) -> usize {
         .filter(|window| window.starts_with(b"/Type/Page") && window[10] != b's')
         .count()
 }
+
+/// The width of a PDF's first page in points: about 226.8 for the 80 mm receipt, 595.3 for A4.
+pub fn page_width(pdf: &[u8]) -> f64 {
+    let start = pdf
+        .windows(10)
+        .position(|window| window == b"/MediaBox[")
+        .expect("the PDF has a page")
+        + 10;
+    let media_box = String::from_utf8_lossy(&pdf[start..start + 40]);
+
+    media_box
+        .split([' ', ']'])
+        .nth(2)
+        .and_then(|width| width.parse().ok())
+        .expect("the media box has a width")
+}
+
+/// Whether the PDF embeds a raster image, such as the company logo.
+pub fn has_image(pdf: &[u8]) -> bool {
+    pdf.windows(14).any(|window| window == b"/Subtype/Image")
+}

@@ -1,4 +1,7 @@
-use laravel::validation::{Field, RuleError, ValidationRule};
+use std::io::Cursor;
+
+use image::ImageReader;
+use laravel::validation::{Field, InputValue, RuleError, ValidationRule};
 
 /// Fails its field with `key`. A `rules` hook adds it once a check that spans several fields, or the
 /// record in the URL, has already failed, so the error shows with every other field's on the first submit.
@@ -11,5 +14,25 @@ impl ValidationRule for Rejected {
 
     fn implicit(&self) -> bool {
         true
+    }
+}
+
+/// Rejects an uploaded image wider or taller than this many pixels, reading only its header. A small compressed file
+/// can still decode to hundreds of megabytes, and every PDF render decodes the logo.
+pub struct MaxPixels(pub u32);
+
+impl ValidationRule for MaxPixels {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let Some(file) = field.value.and_then(InputValue::as_file) else {
+            return Ok(());
+        };
+        let dimensions = ImageReader::new(Cursor::new(file.bytes().await?))
+            .with_guessed_format()?
+            .into_dimensions();
+
+        match dimensions {
+            Ok((width, height)) if width <= self.0 && height <= self.0 => Ok(()),
+            _ => Err(field.reject("dimensions")),
+        }
     }
 }

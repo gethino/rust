@@ -3,7 +3,7 @@
 
 #show: setup
 
-#set page(width: 80mm, height: auto, margin: (x: 4mm, y: 5mm), background: cancelled-watermark(size: 34pt))
+#set page(width: 80mm, height: auto)
 #set text(size: 8pt)
 #set block(spacing: 0.55em)
 
@@ -16,7 +16,7 @@
   text(weight: weight, size: size, label), align(end, text(weight: weight, size: size, value)),
 )
 
-#each-invoice(invoice => {
+#each-invoice(margin: (x: 4mm, y: 5mm), watermark-size: 34pt, invoice => {
   align(center, {
     if data.logo != none {
       image(data.logo, height: 12mm)

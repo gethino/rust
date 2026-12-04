@@ -12,7 +12,7 @@ import {
     Undo2,
     UserRound,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
@@ -151,11 +151,34 @@ function PdfButton({
         };
     }, [open]);
 
+    // Arrow keys, Home and End move between the items, as the menu role promises screen reader users.
+    const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+        const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+        const current = items.indexOf(document.activeElement as HTMLElement);
+        const targets: Partial<Record<string, number>> = {
+            ArrowDown: (current + 1) % items.length,
+            ArrowUp: (current - 1 + items.length) % items.length,
+            Home: 0,
+            End: items.length - 1,
+        };
+        const next = targets[event.key];
+
+        if (next !== undefined) {
+            event.preventDefault();
+            items[next]?.focus();
+        }
+    };
+
     const part = 'inline-flex min-h-11 items-center justify-center gap-2 text-sm font-medium hover:bg-line/60';
 
     return (
         <div
             ref={root}
+            onBlur={(event) => {
+                if (!root.current?.contains(event.relatedTarget)) {
+                    setOpen(false);
+                }
+            }}
             className="relative flex rounded-[10px] border border-line bg-canvas text-ink dark:bg-white/[0.07]"
         >
             <a href={url} target="_blank" rel="noopener" className={`${part} flex-1 rounded-s-[10px] px-4`}>
@@ -178,6 +201,7 @@ function PdfButton({
                 <div
                     role="menu"
                     aria-label={t('pdf.templates')}
+                    onKeyDown={moveFocus}
                     className="absolute end-0 top-full z-20 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
                 >
                     {templates.map((template) => (

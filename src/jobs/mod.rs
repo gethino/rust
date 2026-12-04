@@ -21,4 +21,13 @@ impl ExportInvoices {
 
         db::using_connection(&connection, actions::exports::build(&tenant, self.export_id)).await
     }
+
+    /// However the job failed for good (a render error, its timeout, a lost worker), the export shows as failed
+    /// instead of preparing until it expires.
+    pub async fn failed(self, error: &laravel::Error, databases: Inject<TenantDatabases>) -> laravel::Result<()> {
+        let tenant = Tenant::find_or_fail(self.tenant_id).await?;
+        let connection = databases.connect(&tenant).await?;
+
+        db::using_connection(&connection, actions::exports::fail(self.export_id, error)).await
+    }
 }

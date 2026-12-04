@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::{Cursor, Write};
 
 use laravel::db;
@@ -32,51 +33,73 @@ pub async fn queue(
     })
     .await?;
 
-    ExportInvoices {
+    let job = ExportInvoices {
         tenant_id: member.tenant_id,
         export_id: export.id,
+    };
+    if let Err(error) = job.dispatch().await {
+        fail(export.id, &error).await?;
+        return Err(error);
     }
-    .dispatch()
-    .await?;
 
     Ok(export)
 }
 
-/// Render the export's invoices and store the file, marking the export ready, or failed with the reason.
-/// Runs on the tenant's connection.
+/// Render the export's invoices and store the file, marking the export ready. Runs on the tenant's connection;
+/// when it fails, the job's `failed` hook marks the export failed.
 pub async fn build(tenant: &Tenant, export_id: u64) -> laravel::Result<()> {
     let mut export = Export::find_or_fail(export_id).await?;
+    let (path, invoice_count) = write(tenant, &export).await?;
 
-    match write(tenant, &export).await {
-        Ok((path, invoice_count)) => {
-            update!(export {
-                status: ExportStatus::Ready,
-                path: Some(path),
-                invoice_count,
-                error: None,
-            })
-            .await?;
+    update!(export {
+        status: ExportStatus::Ready,
+        path: Some(path),
+        invoice_count,
+    })
+    .await?;
 
-            Ok(())
-        }
-        Err(error) => {
-            update!(export {
-                status: ExportStatus::Failed,
-                error: Some(error.to_string()),
-            })
-            .await?;
-
-            Err(error)
-        }
-    }
+    Ok(())
 }
 
-/// Delete every tenant's expired exports, files first.
-pub async fn prune(databases: &TenantDatabases) -> laravel::Result<()> {
-    for tenant in Tenant::query().order_by(Tenant::id).get().await? {
-        let connection = databases.connect(&tenant).await?;
+/// Mark the export failed with the reason, unless it was built or pruned meanwhile. Runs on the tenant's connection.
+pub async fn fail(export_id: u64, error: &laravel::Error) -> laravel::Result<()> {
+    let Some(mut export) = Export::find(export_id).await? else {
+        return Ok(());
+    };
+    if export.status != ExportStatus::Pending {
+        return Ok(());
+    }
 
-        db::using_connection(&connection, prune_expired()).await?;
+    update!(export {
+        status: ExportStatus::Failed,
+        error: Some(error.to_string()),
+    })
+    .await?;
+
+    Ok(())
+}
+
+/// Delete every tenant's expired exports, files first. A tenant or export that can't be pruned is reported and
+/// skipped, so it doesn't keep the others' files past their 24 hours; the task still fails at the end.
+pub async fn prune(databases: &TenantDatabases) -> laravel::Result<()> {
+    let mut failed = Vec::new();
+
+    for tenant in Tenant::query().order_by(Tenant::id).get().await? {
+        let pruned = async {
+            let connection = databases.connect(&tenant).await?;
+
+            db::using_connection(&connection, prune_expired()).await
+        };
+        if let Err(error) = pruned.await {
+            laravel::report(error.context(format!("tenant `{}`'s expired exports can't be pruned", tenant.id)));
+            failed.push(tenant.id);
+        }
+    }
+
+    if !failed.is_empty() {
+        return Err(laravel::Error::msg(format!(
+            "expired exports of tenants {failed:?} can't be pruned"
+        )));
     }
 
     Ok(())
@@ -87,15 +110,22 @@ async fn prune_expired() -> laravel::Result<()> {
         .filter(Export::expires_at.le(laravel::now().timestamp()))
         .get()
         .await?;
+    let mut pruned = Ok(());
 
     for export in expired {
-        if let Some(path) = &export.path {
-            storage::delete(path).await?;
+        let id = export.id;
+        let deleted = async {
+            if let Some(path) = &export.path {
+                storage::delete(path).await?;
+            }
+            export.delete().await
+        };
+        if let Err(error) = deleted.await {
+            pruned = Err(error.context(format!("export `{id}` can't be pruned")));
         }
-        export.delete().await?;
     }
 
-    Ok(())
+    pruned
 }
 
 async fn write(tenant: &Tenant, export: &Export) -> laravel::Result<(String, i32)> {
@@ -121,9 +151,15 @@ async fn write(tenant: &Tenant, export: &Export) -> laravel::Result<(String, i32
         ExportFormat::Pdf => pdf::render(export.template, &letterhead, &documents).await?,
         ExportFormat::Zip => {
             let mut files = Vec::with_capacity(documents.len());
+            let mut names = HashSet::new();
             for (invoice, document) in invoices.iter().zip(&documents) {
                 let pdf = pdf::render(export.template, &letterhead, std::slice::from_ref(document)).await?;
-                files.push((format!("{}.pdf", invoice.number()), pdf));
+                // Proformas and invoices number independently under prefixes the company picks, so two can share one.
+                let mut name = format!("{}.pdf", invoice.number());
+                if !names.insert(name.clone()) {
+                    name = format!("{}-{}.pdf", invoice.number(), invoice.id);
+                }
+                files.push((name, pdf));
             }
 
             task::spawn_blocking(move || archive(files)).await??

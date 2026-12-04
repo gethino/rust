@@ -23,9 +23,28 @@ pub async fn show(mut invoice: Invoice, Query(options): Query<PdfOptions>) -> la
 
     Ok(pdf.with_headers([
         ("content-type", "application/pdf".to_owned()),
-        (
-            "content-disposition",
-            format!("inline; filename=\"{}.pdf\"", invoice.number()),
-        ),
+        ("content-disposition", disposition(&invoice)),
     ]))
+}
+
+/// Shown inline and saved under the invoice's number. Company prefixes may be Arabic, which a header carries only
+/// percent-encoded in `filename*` (RFC 6266), next to an ASCII `filename` for older browsers.
+fn disposition(invoice: &Invoice) -> String {
+    let name = format!("{}.pdf", invoice.number());
+    if name.is_ascii() {
+        return format!("inline; filename=\"{name}\"");
+    }
+
+    let encoded: String = name
+        .bytes()
+        .map(|byte| match byte {
+            b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' | b'-' | b'.' | b'_' => char::from(byte).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect();
+
+    format!(
+        "inline; filename=\"invoice-{}.pdf\"; filename*=UTF-8''{encoded}",
+        invoice.id
+    )
 }

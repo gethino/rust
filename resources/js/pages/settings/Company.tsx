@@ -136,11 +136,13 @@ function Logo({ url, companyName }: { url: string | null; companyName: string })
             >
                 {({ errors, processing, submit, setError, clearErrors }) => (
                     <>
-                        <div className="flex h-20 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-line bg-canvas p-2 dark:bg-white/5">
+                        <div className="flex h-20 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-line bg-paper p-2">
                             {url ? (
                                 <img src={url} alt={companyName} className="max-h-full max-w-full object-contain" />
                             ) : (
-                                <span className="truncate px-2 text-sm font-semibold text-muted">{companyName}</span>
+                                <span className="truncate px-2 text-sm font-semibold text-paper-ink">
+                                    {companyName}
+                                </span>
                             )}
                         </div>
                         <div className="grid min-w-0 flex-1 basis-60 gap-2">

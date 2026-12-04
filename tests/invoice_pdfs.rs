@@ -2,9 +2,15 @@ use app::actions::invoices::{self as actions, NewPayment};
 use app::models::{Invoice, InvoiceItem, Locale, OWNER, PaymentMethod, Permission, Tenant, User};
 use app::pdf::{self, InvoiceDocument, Letterhead, PdfTemplate};
 use app::support::dates;
-use app::testing::{final_invoice, in_tenant, member, member_of_new_tenant, member_with, page_count, proforma};
+use app::testing::{
+    final_invoice, in_tenant, member, member_of_new_tenant, member_with, page_count, page_width, proforma,
+};
 use laravel::model::update;
 use laravel::testing::prelude::*;
+
+/// 80 mm and 210 mm in points.
+const RECEIPT_WIDTH: f64 = 226.77;
+const A4_WIDTH: f64 = 595.28;
 
 async fn invoices_in_every_status(tenant: &Tenant, user: &User) -> laravel::Result<Vec<Invoice>> {
     let member = member(tenant, user).await?;
@@ -63,19 +69,55 @@ async fn every_template_renders_every_status_in_arabic_and_english(app: Applicat
 }
 
 #[laravel::test]
-async fn an_unknown_template_falls_back_to_the_company_default(app: Application) -> laravel::Result<()> {
-    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+async fn the_pdf_uses_the_company_default_unless_another_template_is_picked(app: Application) -> laravel::Result<()> {
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
+    update!(tenant {
+        default_template: PdfTemplate::Receipt
+    })
+    .await?;
     let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+    let width = async |query: &str| {
+        let response = app
+            .get(format!("/invoices/{}/pdf{query}", invoice.id))
+            .acting_as(&owner)
+            .await;
+        response
+            .assert_ok()
+            .assert_header("content-disposition", "inline; filename=\"INV-0001.pdf\"");
 
-    let response = app
-        .get(format!("/invoices/{}/pdf?template=fancy", invoice.id))
+        page_width(response.text().as_bytes())
+    };
+
+    for query in ["", "?template=fancy", "?template=receipt"] {
+        assert!((width(query).await - RECEIPT_WIDTH).abs() < 0.1, "{query}");
+    }
+    for query in ["?template=minimal", "?template=classic"] {
+        assert!((width(query).await - A4_WIDTH).abs() < 0.1, "{query}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_arabic_invoice_number_is_sent_percent_encoded(app: Application) -> laravel::Result<()> {
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
+    update!(tenant {
+        proforma_prefix: "فا".to_owned()
+    })
+    .await?;
+    let invoice = proforma(&tenant, &owner, 5_000).await?;
+
+    app.get(format!("/invoices/{}/pdf", invoice.id))
         .acting_as(&owner)
-        .await;
-
-    response
+        .await
         .assert_ok()
-        .assert_header("content-disposition", "inline; filename=\"INV-0001.pdf\"");
-    assert!(response.text().starts_with("%PDF"));
+        .assert_header(
+            "content-disposition",
+            &format!(
+                "inline; filename=\"invoice-{}.pdf\"; filename*=UTF-8''%D9%81%D8%A7-0001.pdf",
+                invoice.id
+            ),
+        );
 
     Ok(())
 }
