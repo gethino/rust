@@ -26,3 +26,7 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 - [decision] [pdf] Customer-page bulk export of the currently filtered invoices: user picks ZIP (one PDF each) or one merged PDF; runs as a queued job. — user, 2026-12-04
 - [decision] [pdf] Bulk exports are delivered via a downloads list in the app (preparing → Download); files are deleted after 24 hours. No email. — user, 2026-12-04
 - [decision] [pdf] Company logo upload in Settings → Company (PNG/JPG, max 1 MB) printed atop every template; company name in its place when absent. — user, 2026-12-04
+- [decision] [expenses] Expense category is free text with suggestions from categories the company already used (like product categories); no settings screen. — user, 2026-12-04
+- [decision] [expenses] An expense may carry one optional receipt file (photo or PDF), viewable from the expense and included in backups. — user, 2026-12-04
+- [decision] [reports] Reports are on-screen pages with a period picker, plus a printable Typst PDF of each report. — user, 2026-12-04
+- [decision] [ops] Backups: daily `VACUUM INTO` of the central DB and every tenant DB (plus uploaded files), at night Libya time; keep the last 14 days; `backups:run` CLI for on demand. — user, 2026-12-04
