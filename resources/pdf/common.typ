@@ -1,4 +1,4 @@
-// Shared data and helpers for the invoice templates. Every value in data.json is preformatted text.
+// Shared data and helpers for the invoice and report templates. Every value in data.json is preformatted text.
 
 #let data = json("/data.json")
 #let labels = data.labels
@@ -31,7 +31,8 @@
 #let discount(value) = lr[−#value]
 
 #let setup(body) = {
-  set document(title: data.invoices.map(invoice => invoice.number).join(", "), author: company.name)
+  let title = if "report" in data { data.report.title } else { data.invoices.map(invoice => invoice.number).join(", ") }
+  set document(title: title, author: company.name)
   set text(
     font: "IBM Plex Sans Arabic",
     lang: data.lang,

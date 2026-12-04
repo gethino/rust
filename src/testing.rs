@@ -15,6 +15,21 @@ pub fn create() -> Application {
 }
 
 pub fn configure() -> ApplicationBuilder {
+    isolated().refresh_database()
+}
+
+/// An application whose databases commit, kept in files of its own, for work SQLite refuses inside the transaction
+/// that every `refresh_database` connection runs in, such as `VACUUM INTO`. Run `migrate` first.
+pub fn committing() -> Application {
+    let central = temporary_directory("central");
+    std::fs::create_dir_all(&central).expect("the temporary directory is writable");
+
+    isolated()
+        .with_env("DATABASE_URL", format!("sqlite://{central}/central.sqlite?mode=rwc"))
+        .create()
+}
+
+fn isolated() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
@@ -33,17 +48,17 @@ pub fn configure() -> ApplicationBuilder {
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
         ])
-        .with_env("TENANT_DATABASE_PATH", tenant_database_directory())
-        .refresh_database()
+        .with_env("TENANT_DATABASE_PATH", temporary_directory("tenants"))
+        .with_env("BACKUP_PATH", temporary_directory("backups"))
 }
 
-/// Tenant IDs repeat across parallel test databases, so each test app gets its own tenant files...
-fn tenant_database_directory() -> String {
+/// Tenant IDs repeat across parallel test databases, so each test app gets its own tenant files and backups...
+fn temporary_directory(kind: &str) -> String {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
 
     std::env::temp_dir()
         .join(format!(
-            "tenants-{}-{}",
+            "{kind}-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ))

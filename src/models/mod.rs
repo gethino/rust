@@ -1,4 +1,5 @@
 mod customer;
+mod expense;
 mod export;
 mod invoice;
 mod payment;
@@ -10,6 +11,7 @@ mod tenant_user;
 mod user;
 
 pub use customer::{Customer, CustomerFactory, CustomerKind, CustomerPolicy};
+pub use expense::{Expense, ExpenseFactory, ExpensePolicy};
 pub use export::{Export, ExportFormat, ExportPolicy, ExportStatus};
 pub use invoice::{CustomerSnapshot, Invoice, InvoiceFactory, InvoiceItem, InvoicePolicy, InvoiceStatus, StatusFilter};
 pub use payment::{Payment, PaymentMethod, PaymentPolicy};

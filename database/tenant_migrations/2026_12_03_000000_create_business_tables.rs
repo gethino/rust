@@ -139,6 +139,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("amount");
             table.date("spent_at");
             table.text("notes").nullable();
+            table.string("receipt_path").nullable();
             table.big_integer("created_by_user_id");
             table.timestamps();
 

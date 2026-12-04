@@ -1,10 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
 import {
+    ChartPie,
     ChartSpline,
     CircleDollarSign,
+    Hourglass,
     House,
-    type LucideIcon,
     Package,
     Plus,
     ReceiptText,
@@ -13,9 +13,10 @@ import {
 } from 'lucide-react';
 
 import { StatusBadge } from '@/components/InvoiceList';
-import { Card, EmptyState, Ltr } from '@/components/ui';
+import { Card, EmptyState, Ltr, Money, Stat } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { formatMonth } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import type { InvoiceRow } from '@/types';
 
@@ -37,23 +38,16 @@ interface Props {
         monthly: Monthly[];
         recent: InvoiceRow[];
     } | null;
+    /** This Libya month; null without expenses.view. */
+    expenses_month: number | null;
+    /** This Libya month's collected − expenses; null without reports.view_profit_loss. */
+    cash_profit_month: number | null;
 }
 
-const tones = {
-    brand: 'bg-brand-soft text-brand-text',
-    info: 'bg-info-soft text-info-text',
-    warning: 'bg-warning-soft text-warning-text',
-    danger: 'bg-danger-soft text-danger-text',
-};
-
-export default function Dashboard({ customers, products, invoices }: Props) {
+export default function Dashboard({ customers, products, invoices, expenses_month, cash_profit_month }: Props) {
     const { auth, tenant, permissions } = usePage().props;
     const { t } = useLocale();
-    const money = (dirhams: number) => (
-        <>
-            <Ltr>{formatMoney(dirhams)}</Ltr> <span className="text-base font-semibold">{t('app.currency')}</span>
-        </>
-    );
+    const money = (dirhams: number) => <Money value={dirhams} currencyClassName="text-base font-semibold" />;
 
     return (
         <AppLayout title={t('app.dashboard')} headerless>
@@ -82,7 +76,7 @@ export default function Dashboard({ customers, products, invoices }: Props) {
                 </div>
             </section>
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] sm:gap-4">
                 {customers !== null && (
                     <Stat icon={Users} tone="info" label={t('dashboard.customers')} href="/customers">
                         <Ltr>{customers}</Ltr>
@@ -99,14 +93,29 @@ export default function Dashboard({ customers, products, invoices }: Props) {
                             {money(invoices.invoiced_month)}
                         </Stat>
                         <Stat
-                            icon={Wallet}
-                            tone="danger"
+                            icon={Hourglass}
+                            tone="warning"
                             label={t('dashboard.outstanding')}
                             href="/invoices?status=final"
                         >
                             {money(invoices.outstanding)}
                         </Stat>
                     </>
+                )}
+                {expenses_month !== null && (
+                    <Stat icon={Wallet} tone="danger" label={t('dashboard.expenses_month')} href="/expenses">
+                        {money(expenses_month)}
+                    </Stat>
+                )}
+                {cash_profit_month !== null && (
+                    <Stat
+                        icon={ChartPie}
+                        tone={cash_profit_month < 0 ? 'danger' : 'brand'}
+                        label={t('dashboard.cash_profit_month')}
+                        href="/reports/profit-loss"
+                    >
+                        {money(cash_profit_month)}
+                    </Stat>
                 )}
             </div>
 
@@ -138,7 +147,9 @@ export default function Dashboard({ customers, products, invoices }: Props) {
                                               ]
                                             : []),
                                         ['dashboard.outstanding', 'bg-warning-text', invoices.outstanding],
-                                        ['dashboard.expenses', 'bg-danger', 0],
+                                        ...(expenses_month === null
+                                            ? []
+                                            : [['dashboard.expenses', 'bg-danger', expenses_month] as const]),
                                     ] as const
                                 ).map(([label, dot, amount]) => (
                                     <li
@@ -210,51 +221,12 @@ function BannerLink({ href, label }: { href: string; label: string }) {
     );
 }
 
-function Stat({
-    icon: Icon,
-    tone,
-    label,
-    href,
-    children,
-}: {
-    icon: LucideIcon;
-    tone: keyof typeof tones;
-    label: string;
-    href?: string;
-    children: ReactNode;
-}) {
-    const body = (
-        <>
-            <span className={`inline-flex size-10 items-center justify-center rounded-xl sm:size-12 ${tones[tone]}`}>
-                <Icon aria-hidden className="size-5 sm:size-6" />
-            </span>
-            <p className="mt-3 text-xl font-bold sm:mt-4 sm:text-3xl">{children}</p>
-            <p className="mt-1 text-sm text-muted">{label}</p>
-        </>
-    );
-    const card = 'block rounded-2xl border border-line bg-surface p-4 sm:p-5';
-
-    return href ? (
-        <Link href={href} className={`${card} transition-shadow hover:shadow-md`}>
-            {body}
-        </Link>
-    ) : (
-        <div className={card}>{body}</div>
-    );
-}
-
 /** Bars for each month's invoiced total, scaled to the busiest month. */
 function MonthlyChart({ months }: { months: Monthly[] }) {
     const { t, locale } = useLocale();
     const peak = Math.max(...months.map((month) => month.total), 0);
     const width = 100 / Math.max(months.length, 1);
-    const name = (month: string) => {
-        const [year, number] = month.split('-').map(Number);
-
-        return new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(
-            new Date(Date.UTC(year, number - 1, 1)),
-        );
-    };
+    const name = (month: string) => formatMonth(month, locale, 'short');
 
     return (
         <figure className="mt-4">

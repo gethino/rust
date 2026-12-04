@@ -132,3 +132,43 @@ export interface ExportRow {
     /** Set once the file is ready and until it expires. */
     download_url: string | null;
 }
+
+/** An expense in a list. */
+export interface ExpenseRow {
+    id: number;
+    title: string;
+    category: string | null;
+    amount: number;
+    spent_at: string;
+    notes: string | null;
+    /** `/expenses/{id}/receipt`, opened in a new tab; null without a receipt. */
+    receipt_url: string | null;
+}
+
+/** An expense on its edit page. */
+export interface ExpenseDetail {
+    id: number;
+    title: string;
+    category: string | null;
+    amount: number;
+    spent_at: string;
+    notes: string | null;
+    receipt: { url: string; kind: 'image' | 'pdf' } | null;
+}
+
+export type PeriodKind = 'month' | 'year' | 'custom';
+
+export type ReportKind = 'summary' | 'customers' | 'ledger' | 'profit-loss';
+
+/** The period a report covers, as the server resolved it (the picker reads its state from this). */
+export interface Period {
+    period: PeriodKind;
+    /** `YYYY-MM`: the month shown (for year/custom, the month of `from`). */
+    month: string;
+    year: number;
+    /** Inclusive `YYYY-MM-DD` bounds. */
+    from: string;
+    to: string;
+    /** Preformatted in the tenant locale, the same text the PDF prints. */
+    label: string;
+}

@@ -3,9 +3,10 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    company, company_logos, current_tenant, customer_archives, customers, dashboard, exports, invitation_acceptances,
-    invitations, invoice_cancellations, invoice_exports, invoice_finalizations, invoice_pdfs, invoices, locale,
-    members, payment_reversals, payments, products, roles, sessions,
+    company, company_logos, current_tenant, customer_archives, customers, dashboard, expense_receipts, expenses,
+    exports, invitation_acceptances, invitations, invoice_cancellations, invoice_exports, invoice_finalizations,
+    invoice_pdfs, invoices, locale, members, payment_reversals, payments, products, report_customers, report_ledger,
+    report_pdfs, report_profit_loss, report_summary, reports, roles, sessions,
 };
 use crate::http::middleware::resolve_tenant;
 
@@ -61,6 +62,21 @@ pub fn routes(route: &mut Router) {
             route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);
             route.post("/invoices/{invoice}/payments", payments::store);
             route.post("/payments/{payment}/reversal", payment_reversals::store);
+
+            route.get("/expenses", expenses::index);
+            route.get("/expenses/create", expenses::create);
+            route.post("/expenses", expenses::store);
+            route.get("/expenses/{expense}/edit", expenses::edit);
+            route.put("/expenses/{expense}", expenses::update);
+            route.delete("/expenses/{expense}", expenses::destroy);
+            route.get("/expenses/{expense}/receipt", expense_receipts::show);
+
+            route.get("/reports", reports::index);
+            route.get("/reports/summary", report_summary::show);
+            route.get("/reports/customers", report_customers::show);
+            route.get("/reports/ledger", report_ledger::show);
+            route.get("/reports/profit-loss", report_profit_loss::show);
+            route.get("/reports/{report}/pdf", report_pdfs::show);
 
             route.prefix("/settings").group(|route| {
                 route.get("/company", company::edit);

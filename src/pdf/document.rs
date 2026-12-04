@@ -275,7 +275,7 @@ pub fn quantity(thousandths: i64) -> String {
     }
 }
 
-fn date(date: Date) -> String {
+pub fn date(date: Date) -> String {
     format!("{:02}/{:02}/{}", date.day(), date.month(), date.year())
 }
 

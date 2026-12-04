@@ -1,10 +1,10 @@
 use laravel::inertia::{self, Page, props};
-use laravel::time::civil::Date;
 use laravel::time::{Dates, ToSpan};
 use serde::Serialize;
 
+use crate::actions::reports::{self, MonthFigures};
 use crate::http::handlers::invoices::InvoiceRow;
-use crate::models::{Customer, Invoice, InvoiceStatus, Payment, Permission, Product, TenantUser};
+use crate::models::{Customer, Invoice, InvoiceStatus, Permission, Product, TenantUser};
 use crate::support::dates;
 
 const CHART_MONTHS: i32 = 6;
@@ -43,42 +43,33 @@ pub async fn show() -> laravel::Result<Page> {
     } else {
         None
     };
+    let this_month = dates::today().first_of_month();
+    let monthly = reports::monthly(this_month.minus((CHART_MONTHS - 1).months()), CHART_MONTHS).await?;
+    let current = monthly.last().expect("the chart has this month");
+
+    let expenses_month = member.can_do(Permission::ExpensesView).then_some(current.expenses);
+    let cash_profit_month = member
+        .can_do(Permission::ReportsViewProfitLoss)
+        .then_some(current.collected - current.expenses);
     let invoices = if member.can_do(Permission::InvoicesView) {
-        Some(sales(member.can_do(Permission::PaymentsView)).await?)
+        Some(sales(&monthly, member.can_do(Permission::PaymentsView)).await?)
     } else {
         None
     };
 
-    Ok(inertia::render("Dashboard", props! { customers, products, invoices }))
+    Ok(inertia::render(
+        "Dashboard",
+        props! { customers, products, invoices, expenses_month, cash_profit_month },
+    ))
 }
 
 /// This month's billing and collections, what's still owed, and the last six months of final invoices.
-async fn sales(with_payments: bool) -> laravel::Result<Sales> {
-    let this_month = dates::today().first_of_month();
-
-    let mut monthly = Vec::new();
-    for back in (0..CHART_MONTHS).rev() {
-        let start = this_month.minus(back.months());
-        monthly.push(MonthTotal {
-            month: start.strftime("%Y-%m").to_string(),
-            total: invoiced_between(start, start.plus(1.month())).await?,
-        });
-    }
+async fn sales(monthly: &[MonthFigures], with_payments: bool) -> laravel::Result<Sales> {
+    let current = monthly.last().expect("the chart has this month");
 
     let unpaid = Invoice::query().filter(Invoice::status.eq(InvoiceStatus::Final));
     let outstanding = unpaid.sum::<i64>(Invoice::total_amount).await?.unwrap_or(0)
         - unpaid.sum::<i64>(Invoice::amount_paid).await?.unwrap_or(0);
-
-    let collected_month = if with_payments {
-        Payment::query()
-            .filter(Payment::reversed_at.is_null())
-            .filter(Payment::paid_at.ge(this_month) & Payment::paid_at.lt(this_month.plus(1.month())))
-            .sum::<i64>(Payment::amount)
-            .await?
-            .unwrap_or(0)
-    } else {
-        0
-    };
 
     let recent = Invoice::query()
         .order_by(Invoice::issue_date.desc())
@@ -91,19 +82,16 @@ async fn sales(with_payments: bool) -> laravel::Result<Sales> {
         .collect();
 
     Ok(Sales {
-        invoiced_month: monthly.last().map_or(0, |month| month.total),
+        invoiced_month: current.invoiced,
         outstanding,
-        collected_month,
-        monthly,
+        collected_month: if with_payments { current.collected } else { 0 },
+        monthly: monthly
+            .iter()
+            .map(|month| MonthTotal {
+                month: month.key(),
+                total: month.invoiced,
+            })
+            .collect(),
         recent,
     })
-}
-
-async fn invoiced_between(start: Date, end: Date) -> laravel::Result<i64> {
-    Ok(Invoice::query()
-        .filter(Invoice::status.is_in([InvoiceStatus::Final, InvoiceStatus::Paid]))
-        .filter(Invoice::issue_date.ge(start) & Invoice::issue_date.lt(end))
-        .sum::<i64>(Invoice::total_amount)
-        .await?
-        .unwrap_or(0))
 }

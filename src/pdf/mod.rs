@@ -1,6 +1,7 @@
 //! Invoice PDFs, typeset natively with Typst from the templates in `resources/pdf/`.
 
 mod document;
+mod report;
 mod world;
 
 use laravel::prelude::*;
@@ -9,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use typst::diag::SourceDiagnostic;
 
 use document::Labels;
-pub use document::{Company, InvoiceDocument, Letterhead, Logo};
+pub use document::{Company, InvoiceDocument, Letterhead, Logo, date, money};
+pub use report::{Column, ReportDocument, ReportLabels, Table, joined};
 use world::InvoiceWorld;
 
 use crate::support::dates;
@@ -26,6 +28,14 @@ pub enum PdfTemplate {
 impl PdfTemplate {
     pub const ALL: [Self; 3] = [Self::Minimal, Self::Classic, Self::Receipt];
 
+    fn name(self) -> &'static str {
+        match self {
+            Self::Minimal => "minimal",
+            Self::Classic => "classic",
+            Self::Receipt => "receipt",
+        }
+    }
+
     fn source(self) -> &'static str {
         match self {
             Self::Minimal => include_str!("../../resources/pdf/minimal.typ"),
@@ -36,9 +46,9 @@ impl PdfTemplate {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("the `{template:?}` PDF template failed: {message}")]
+#[error("the `{template}` PDF template failed: {message}")]
 pub struct RenderFailed {
-    template: PdfTemplate,
+    template: &'static str,
     message: String,
 }
 
@@ -48,23 +58,49 @@ pub async fn render(
     letterhead: &Letterhead,
     invoices: &[InvoiceDocument],
 ) -> laravel::Result<Vec<u8>> {
+    let content = serde_json::json!({ "invoices": invoices });
+
+    typeset(template.name(), template.source(), letterhead, content).await
+}
+
+/// Typeset a report on A4 pages under the company's letterhead.
+pub async fn render_report(letterhead: &Letterhead, report: &ReportDocument) -> laravel::Result<Vec<u8>> {
+    let content = serde_json::json!({ "report": report });
+
+    typeset(
+        "report",
+        include_str!("../../resources/pdf/report.typ"),
+        letterhead,
+        content,
+    )
+    .await
+}
+
+async fn typeset(
+    template: &'static str,
+    source: &'static str,
+    letterhead: &Letterhead,
+    content: serde_json::Value,
+) -> laravel::Result<Vec<u8>> {
     let logo = letterhead
         .logo
         .as_ref()
         .map(|logo| (format!("logo.{}", logo.extension), logo.bytes.clone()));
-    let data = serde_json::to_vec(&serde_json::json!({
+    let mut data = serde_json::json!({
         "lang": letterhead.locale,
         "labels": Labels::of(letterhead.locale),
         "company": letterhead.company,
         "logo": logo.as_ref().map(|(name, _)| format!("/{name}")),
-        "invoices": invoices,
-    }))?;
-    let world = InvoiceWorld::new(template.source(), data, logo, dates::today());
+    });
+    if let (Some(data), serde_json::Value::Object(content)) = (data.as_object_mut(), content) {
+        data.extend(content);
+    }
+    let world = InvoiceWorld::new(source, serde_json::to_vec(&data)?, logo, dates::today());
 
-    task::spawn_blocking(move || typeset(template, &world)).await?
+    task::spawn_blocking(move || compile(template, &world)).await?
 }
 
-fn typeset(template: PdfTemplate, world: &InvoiceWorld) -> laravel::Result<Vec<u8>> {
+fn compile(template: &'static str, world: &InvoiceWorld) -> laravel::Result<Vec<u8>> {
     let pdf = typst::compile(world)
         .output
         .and_then(|document| typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default()))
@@ -76,7 +112,7 @@ fn typeset(template: PdfTemplate, world: &InvoiceWorld) -> laravel::Result<Vec<u
     Ok(pdf?)
 }
 
-fn failed(template: PdfTemplate, world: &InvoiceWorld, errors: &[SourceDiagnostic]) -> RenderFailed {
+fn failed(template: &'static str, world: &InvoiceWorld, errors: &[SourceDiagnostic]) -> RenderFailed {
     let message = errors
         .iter()
         .map(|error| match world.line(error.span) {
@@ -85,7 +121,7 @@ fn failed(template: PdfTemplate, world: &InvoiceWorld, errors: &[SourceDiagnosti
         })
         .collect::<Vec<_>>()
         .join("; ");
-    tracing::error!(?template, %message, "typst failed to render an invoice PDF");
+    tracing::error!(template, %message, "typst failed to render a PDF");
 
     RenderFailed { template, message }
 }

@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Building2,
+    ChartPie,
     ChevronLeft,
     ChevronsUpDown,
     CircleCheck,
@@ -15,6 +16,7 @@ import {
     Sun,
     UserCog,
     Users,
+    Wallet,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
@@ -27,7 +29,8 @@ interface NavItem {
     href: string;
     label: TranslationKey;
     icon: LucideIcon;
-    permission?: Permission;
+    /** Shown when the member has this permission, or any of a list. */
+    permission?: Permission | Permission[];
 }
 
 const navigation: { label: TranslationKey; items: NavItem[] }[] = [
@@ -38,6 +41,18 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
             { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
+        ],
+    },
+    {
+        label: 'app.finance',
+        items: [
+            { href: '/expenses', label: 'app.expenses', icon: Wallet, permission: 'expenses.view' },
+            {
+                href: '/reports',
+                label: 'app.reports',
+                icon: ChartPie,
+                permission: ['reports.view_sales', 'reports.view_profit_loss'],
+            },
         ],
     },
     {
@@ -126,7 +141,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const groups = navigation
         .map((group) => ({
             ...group,
-            items: group.items.filter((item) => !item.permission || props.permissions.includes(item.permission)),
+            items: group.items.filter(
+                (item) =>
+                    !item.permission ||
+                    [item.permission].flat().some((permission) => props.permissions.includes(permission)),
+            ),
         }))
         .filter((group) => group.items.length > 0);
 

@@ -1,7 +1,9 @@
-use app::models::{Customer, Invoice, OWNER, Payment, Permission, Product, Tenant, User};
+use app::models::{Customer, Expense, Invoice, OWNER, Payment, Permission, Product, Tenant, User};
 use app::testing::{final_invoice, in_tenant, member_of_new_tenant, member_with, proforma};
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::civil::date;
 
 #[laravel::test]
 async fn the_dashboard_counts_active_customers_and_products(app: Application) -> laravel::Result<()> {
@@ -37,7 +39,9 @@ async fn the_dashboard_hides_counts_a_member_may_not_view(app: Application) -> l
         .assert_inertia()
         .equals("customers", serde_json::Value::Null)
         .equals("products", serde_json::Value::Null)
-        .equals("invoices", serde_json::Value::Null);
+        .equals("invoices", serde_json::Value::Null)
+        .equals("expenses_month", serde_json::Value::Null)
+        .equals("cash_profit_month", serde_json::Value::Null);
 
     Ok(())
 }
@@ -74,6 +78,12 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .acting_as(&owner)
         .await
         .assert_redirect();
+    in_tenant(&tenant, || async {
+        create!(Expense::factory() { amount: 12_000, spent_at: date(2027, 1, 1) }).await?;
+        create!(Expense::factory() { amount: 99_000, spent_at: date(2026, 12, 31) }).await?;
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
 
     app.get("/")
         .acting_as(&owner)
@@ -87,7 +97,9 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .equals("invoices.monthly.4", json!({ "month": "2026-12", "total": 40_000 }))
         .equals("invoices.monthly.5", json!({ "month": "2027-01", "total": 50_000 }))
         .has_count("invoices.recent", 5)
-        .equals("invoices.recent.4.issue_date", "2020-01-15");
+        .equals("invoices.recent.4.issue_date", "2020-01-15")
+        .equals("expenses_month", 12_000)
+        .equals("cash_profit_month", 35_000 - 12_000);
 
     let clerk = member_with(&tenant, &[Permission::InvoicesView]).await?;
     app.get("/")
@@ -95,7 +107,9 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .await
         .assert_inertia()
         .equals("invoices.invoiced_month", 50_000)
-        .equals("invoices.collected_month", 0);
+        .equals("invoices.collected_month", 0)
+        .equals("expenses_month", serde_json::Value::Null)
+        .equals("cash_profit_month", serde_json::Value::Null);
 
     Ok(())
 }

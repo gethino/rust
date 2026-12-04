@@ -120,7 +120,7 @@ async fn logos_must_be_small_png_or_jpeg_images(app: Application) -> laravel::Re
         .acting_as(&owner)
         .attach("logo", Attachment::fake_image("logo.png", MAX_LOGO_PIXELS + 1, 10))
         .await
-        .assert_invalid_messages(&[("logo", "dimensions")]);
+        .assert_invalid_messages(&[("logo", "dimensions:2000")]);
 
     disk.assert_missing(&format!("logos/{}.png", tenant.id)).await;
 

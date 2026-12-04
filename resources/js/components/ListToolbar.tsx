@@ -50,13 +50,20 @@ export function ListToolbar({
 }
 
 /** A segmented row of links, such as list filters. */
-export function Tabs({ tabs }: { tabs: { label: string; href: string; active: boolean }[] }) {
+export function Tabs({
+    tabs,
+    preserveScroll = false,
+}: {
+    tabs: { label: string; href: string; active: boolean }[];
+    preserveScroll?: boolean;
+}) {
     return (
         <nav className="flex max-w-full flex-1 overflow-x-auto rounded-[10px] border border-line bg-canvas p-0.5 sm:flex-none dark:bg-white/5">
             {tabs.map((tab) => (
                 <Link
                     key={tab.href}
                     href={tab.href}
+                    preserveScroll={preserveScroll}
                     aria-current={tab.active ? 'page' : undefined}
                     className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-lg px-4 text-sm font-medium whitespace-nowrap ${tab.active ? 'bg-surface text-brand-text shadow-sm' : 'text-muted hover:text-ink'}`}
                 >

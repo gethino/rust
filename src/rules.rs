@@ -17,8 +17,9 @@ impl ValidationRule for Rejected {
     }
 }
 
-/// Rejects an uploaded image wider or taller than this many pixels, reading only its header. A small compressed file
-/// can still decode to hundreds of megabytes, and every PDF render decodes the logo.
+/// Rejects an uploaded image wider or taller than this many pixels with `dimensions:{max}`, reading only its header.
+/// A small compressed file can still decode to hundreds of megabytes, and every PDF render decodes the logo. Files
+/// that aren't images, such as a PDF receipt, pass.
 pub struct MaxPixels(pub u32);
 
 impl ValidationRule for MaxPixels {
@@ -26,13 +27,16 @@ impl ValidationRule for MaxPixels {
         let Some(file) = field.value.and_then(InputValue::as_file) else {
             return Ok(());
         };
+        if !file.content_type().is_some_and(|kind| kind.starts_with("image/")) {
+            return Ok(());
+        }
         let dimensions = ImageReader::new(Cursor::new(file.bytes().await?))
             .with_guessed_format()?
             .into_dimensions();
 
         match dimensions {
             Ok((width, height)) if width <= self.0 && height <= self.0 => Ok(()),
-            _ => Err(field.reject("dimensions")),
+            _ => Err(field.reject(format!("dimensions:{}", self.0))),
         }
     }
 }

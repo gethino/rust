@@ -82,3 +82,12 @@ durable queue (committed), and `session-start.sh` prints its open findings at th
 3. **After a limit or restart.** Same session: resume the workflow with `resumeFromRunId` (cached reviewer results replay).
    New session or container: the run is gone — work from the open `[ ]` entries in `REVIEWS.md` (verify, then fix), never
    re-review from scratch and never treat unverified findings as rejected.
+
+## 6. In-Flight Work Survives Limits and Restarts
+
+Workflow agents edit the working tree without committing, and a container reset loses uncommitted files. Whenever a build
+or fix workflow is running, keep `scripts/checkpoint.sh "<label>"` running in the background (it commits and pushes
+`WIP checkpoint: <label>` every 10 minutes when the tree changed); restart it when it ends while agents still run. WIP
+commits on `staging` are expected; the finished state lands in a normal commit. After a limit or restart: same session →
+resume the workflow with `resumeFromRunId` (tell re-run agents the tree already holds partial work: continue it, don't
+restart); new session → `git log` shows the last checkpoint; continue from the tree and the spec (copied to `specs/`), never from scratch.

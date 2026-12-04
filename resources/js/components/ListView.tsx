@@ -77,3 +77,17 @@ export const td = 'border-t border-line px-4 py-3 align-middle';
 export function ItemCard({ children }: { children: ReactNode }) {
     return <article className="grid gap-3 rounded-xl border border-line p-4">{children}</article>;
 }
+
+/** Labelled figures inside an ItemCard, two per row. */
+export function ItemFigures({ items }: { items: [label: string, value: ReactNode][] }) {
+    return (
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+            {items.map(([label, value], index) => (
+                <div key={label} className={index % 2 === 1 ? 'text-end' : ''}>
+                    <dt className="text-xs text-muted">{label}</dt>
+                    <dd className="font-semibold">{value}</dd>
+                </div>
+            ))}
+        </dl>
+    );
+}

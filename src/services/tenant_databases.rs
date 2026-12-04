@@ -11,7 +11,9 @@ use crate::config::tenancy::Tenancy;
 use crate::models::Tenant;
 use crate::tenant_migrations;
 
-/// Registers each tenant's SQLite connection and migrates it the first time this process uses it.
+/// Registers each tenant's SQLite connection and migrates it the first time this process uses it. Every path to a
+/// tenant's data (requests, jobs, commands, scheduled tasks) connects through here, so a deploy needs no boot hook:
+/// a `booted` callback would also run before `migrate` has created the central tables.
 pub struct TenantDatabases {
     directory: String,
     ready: Mutex<HashSet<u64>>,

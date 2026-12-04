@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 
 import { useLocale } from '@/lib/i18n';
+import { formatMoney } from '@/lib/money';
 
 const control =
     'block min-h-11 w-full rounded-[10px] border border-line bg-surface px-3.5 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white/5';
@@ -118,6 +119,15 @@ export function IconLink({
     );
 }
 
+/** A square 44px plain link for a single icon, for files Inertia shouldn't visit (receipts, PDFs). */
+export function IconAnchor({ icon: Icon, label, ...props }: ComponentProps<'a'> & { icon: LucideIcon; label: string }) {
+    return (
+        <a aria-label={label} title={label} {...props} className={iconButton}>
+            <Icon aria-hidden className="size-5" />
+        </a>
+    );
+}
+
 export function Card({
     title,
     icon: Icon,
@@ -189,6 +199,64 @@ export function Ltr({ children }: { children: ReactNode }) {
         <bdi dir="ltr" className="tabular-nums">
             {children}
         </bdi>
+    );
+}
+
+/** An amount in dirhams with its currency; `currencyClassName` sizes the currency in large figures. */
+export function Money({ value, currencyClassName = '' }: { value: number; currencyClassName?: string }) {
+    const { t } = useLocale();
+
+    return (
+        <>
+            <Ltr>{formatMoney(value)}</Ltr> <span className={currencyClassName}>{t('app.currency')}</span>
+        </>
+    );
+}
+
+const statTones = {
+    brand: 'bg-brand-soft text-brand-text',
+    info: 'bg-info-soft text-info-text',
+    warning: 'bg-warning-soft text-warning-text',
+    danger: 'bg-danger-soft text-danger-text',
+};
+
+/** A headline figure card, linking to its details when `href` is given. */
+export function Stat({
+    icon: Icon,
+    tone,
+    label,
+    hint,
+    href,
+    children,
+}: {
+    icon: LucideIcon;
+    tone: keyof typeof statTones;
+    label: string;
+    /** A one-line definition of the figure. */
+    hint?: string;
+    href?: string;
+    children: ReactNode;
+}) {
+    const body = (
+        <>
+            <span
+                className={`inline-flex size-10 items-center justify-center rounded-xl sm:size-12 ${statTones[tone]}`}
+            >
+                <Icon aria-hidden className="size-5 sm:size-6" />
+            </span>
+            <p className="mt-3 text-xl font-bold sm:mt-4 sm:text-3xl">{children}</p>
+            <p className="mt-1 text-sm text-muted">{label}</p>
+            {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+        </>
+    );
+    const card = 'block rounded-2xl border border-line bg-surface p-4 sm:p-5';
+
+    return href ? (
+        <Link href={href} className={`${card} transition-shadow hover:shadow-md`}>
+            {body}
+        </Link>
+    ) : (
+        <div className={card}>{body}</div>
     );
 }
 
