@@ -7,3 +7,9 @@ echo
 cat "$dir/DECISIONS.md"
 echo
 cat "$dir/LESSONS.md"
+if grep -q '^- \[ \]' "$dir/REVIEWS.md" 2>/dev/null; then
+    echo
+    echo "# Open review findings (details in .agents/skills/project-memory/REVIEWS.md — verify/fix these before new work)"
+    echo
+    grep '^- \[ \]' "$dir/REVIEWS.md"
+fi

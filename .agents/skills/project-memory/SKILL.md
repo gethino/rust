@@ -67,3 +67,18 @@ Rules for entries:
 - Only record what is **not already in a skill**. If it is in a skill, you didn't read the skill — that is the lesson.
 - Curate: when an area in `LESSONS.md` exceeds ~10 entries, or a lesson recurs twice, promote it into the relevant skill's `SKILL.md` and delete it here. Remove entries proven wrong.
 - Never record secrets, credentials, or personal data.
+
+## 5. Reviews Survive Limits and Restarts
+
+Review findings are expensive; a usage limit, session restart or container reset must never lose them. `REVIEWS.md` is the
+durable queue (committed), and `session-start.sh` prints its open findings at the start of every session.
+
+1. **Save the moment reviewers report.** In a review workflow, put a barrier after the reviewers and before verification,
+   and have a cheap agent (or you) run `scripts/review-save.sh <run>/journal.jsonl "<section title>" <run-id>`, then
+   `git add .agents/skills/project-memory/REVIEWS.md && git commit && git push` — before any verifier or fixer starts.
+   Outside a workflow, write findings to `REVIEWS.md` yourself, same format, and commit.
+2. **Mark progress as it happens.** Fixed → `[x]`; refuted by verification → `[-] … (refuted: one-line reason)`. Commit with
+   the fix. When a run's section is all `[x]`/`[-]`, delete the section.
+3. **After a limit or restart.** Same session: resume the workflow with `resumeFromRunId` (cached reviewer results replay).
+   New session or container: the run is gone — work from the open `[ ]` entries in `REVIEWS.md` (verify, then fix), never
+   re-review from scratch and never treat unverified findings as rejected.
