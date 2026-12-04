@@ -1,4 +1,5 @@
 use app::models::{Locale, OWNER, Tenant, User};
+use app::pdf::PdfTemplate;
 use app::testing::{join, member_of_new_tenant};
 use laravel::testing::prelude::*;
 
@@ -13,6 +14,9 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
         .assert_inertia()
         .component("settings/Company")
         .equals("company.name", "Acme")
+        .equals("default_template", "minimal")
+        .equals("templates", json!(["minimal", "classic", "receipt"]))
+        .equals("logo_url", serde_json::Value::Null)
         .missing("company.db_path");
 
     app.put("/settings/company")
@@ -21,6 +25,7 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
             ("name", "Acme Trading"),
             ("phone", "091 234 5678"),
             ("locale", "en"),
+            ("default_template", "classic"),
             ("proforma_prefix", "pf"),
             ("invoice_prefix", "INV"),
         ])
@@ -32,6 +37,7 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
     assert_eq!(tenant.phone.as_deref(), Some("+218912345678"));
     assert_eq!(tenant.locale, Locale::En);
     assert_eq!(tenant.proforma_prefix, "PF");
+    assert_eq!(tenant.default_template, PdfTemplate::Classic);
 
     app.get("/")
         .acting_as(&owner)
@@ -56,11 +62,12 @@ async fn company_settings_require_permission_and_valid_input(app: Application) -
             ("name", ""),
             ("phone", "123"),
             ("locale", "fr"),
+            ("default_template", "fancy"),
             ("proforma_prefix", "P F"),
             ("invoice_prefix", "INV"),
         ])
         .await
-        .assert_invalid(&["name", "phone", "locale", "proforma_prefix"]);
+        .assert_invalid(&["name", "phone", "locale", "default_template", "proforma_prefix"]);
 
     Ok(())
 }

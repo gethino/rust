@@ -113,3 +113,22 @@ export interface PaymentRow {
     reference: string | null;
     reversed_at: string | null;
 }
+
+export type PdfTemplate = 'minimal' | 'classic' | 'receipt';
+
+export type ExportFormat = 'zip' | 'pdf';
+
+export type ExportStatus = 'pending' | 'ready' | 'failed';
+
+/** A bulk PDF export the current member requested; timestamps are ISO 8601. */
+export interface ExportRow {
+    id: number;
+    format: ExportFormat;
+    template: PdfTemplate;
+    status: ExportStatus;
+    invoice_count: number;
+    created_at: string;
+    expires_at: string;
+    /** Set once the file is ready and until it expires. */
+    download_url: string | null;
+}

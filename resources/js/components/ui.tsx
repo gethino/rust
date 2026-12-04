@@ -73,6 +73,22 @@ export function LinkButton({
     );
 }
 
+/** A button-styled plain link, for files and pages Inertia shouldn't visit (PDFs, downloads). */
+export function AnchorButton({
+    variant = 'primary',
+    icon: Icon,
+    className = '',
+    children,
+    ...props
+}: ComponentProps<'a'> & { variant?: Variant; icon?: LucideIcon }) {
+    return (
+        <a {...props} className={`${button} ${buttons[variant]} ${className}`}>
+            {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+            {children}
+        </a>
+    );
+}
+
 const iconButton =
     'inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] text-muted transition-colors hover:bg-canvas hover:text-ink';
 

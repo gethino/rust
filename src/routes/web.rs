@@ -3,9 +3,9 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    company, current_tenant, customer_archives, customers, dashboard, invitation_acceptances, invitations,
-    invoice_cancellations, invoice_finalizations, invoices, locale, members, payment_reversals, payments, products,
-    roles, sessions,
+    company, company_logos, current_tenant, customer_archives, customers, dashboard, exports, invitation_acceptances,
+    invitations, invoice_cancellations, invoice_exports, invoice_finalizations, invoice_pdfs, invoices, locale,
+    members, payment_reversals, payments, products, roles, sessions,
 };
 use crate::http::middleware::resolve_tenant;
 
@@ -41,6 +41,8 @@ pub fn routes(route: &mut Router) {
             route.put("/customers/{customer}", customers::update);
             route.post("/customers/{customer}/archive", customer_archives::store);
             route.delete("/customers/{customer}/archive", customer_archives::destroy);
+            route.post("/customers/{customer}/exports", invoice_exports::store);
+            route.get("/exports/{export}", exports::show);
 
             route.get("/products", products::index);
             route.get("/products/create", products::create);
@@ -53,6 +55,7 @@ pub fn routes(route: &mut Router) {
             route.post("/invoices", invoices::store);
             route.get("/invoices/{invoice}", invoices::show);
             route.get("/invoices/{invoice}/edit", invoices::edit);
+            route.get("/invoices/{invoice}/pdf", invoice_pdfs::show);
             route.put("/invoices/{invoice}", invoices::update);
             route.post("/invoices/{invoice}/finalization", invoice_finalizations::store);
             route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);
@@ -62,6 +65,9 @@ pub fn routes(route: &mut Router) {
             route.prefix("/settings").group(|route| {
                 route.get("/company", company::edit);
                 route.put("/company", company::update);
+                route.get("/company/logo", company_logos::show);
+                route.post("/company/logo", company_logos::store);
+                route.delete("/company/logo", company_logos::destroy);
 
                 route.get("/members", members::index);
                 route.put("/members/{tenant_user}", members::update);

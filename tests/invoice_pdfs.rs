@@ -1,0 +1,154 @@
+use app::actions::invoices::{self as actions, NewPayment};
+use app::models::{Invoice, InvoiceItem, Locale, OWNER, PaymentMethod, Permission, Tenant, User};
+use app::pdf::{self, InvoiceDocument, Letterhead, PdfTemplate};
+use app::support::dates;
+use app::testing::{final_invoice, in_tenant, member, member_of_new_tenant, member_with, page_count, proforma};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+async fn invoices_in_every_status(tenant: &Tenant, user: &User) -> laravel::Result<Vec<Invoice>> {
+    let member = member(tenant, user).await?;
+    let draft = proforma(tenant, user, 12_500).await?;
+    let unpaid = final_invoice(tenant, user, 30_000).await?;
+    let paid = final_invoice(tenant, user, 7_000).await?;
+    let to_cancel = proforma(tenant, user, 1_000).await?;
+
+    in_tenant(tenant, || async {
+        let paid = actions::record_payment(
+            &member,
+            &paid,
+            NewPayment {
+                amount: 7_000,
+                paid_at: dates::today(),
+                method: PaymentMethod::Cash,
+                reference: None,
+            },
+        )
+        .await?;
+        let cancelled = actions::cancel(&member, &to_cancel).await?;
+
+        Ok(vec![draft, unpaid, paid, cancelled])
+    })
+    .await
+}
+
+#[laravel::test]
+async fn every_template_renders_every_status_in_arabic_and_english(app: Application) -> laravel::Result<()> {
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoices = invoices_in_every_status(&tenant, &owner).await?;
+
+    for locale in [Locale::Ar, Locale::En] {
+        update!(tenant { locale }).await?;
+
+        for invoice in &invoices {
+            for template in ["minimal", "classic", "receipt"] {
+                let response = app
+                    .get(format!("/invoices/{}/pdf?template={template}", invoice.id))
+                    .acting_as(&owner)
+                    .await;
+
+                response
+                    .assert_ok()
+                    .assert_header("content-type", "application/pdf")
+                    .assert_header(
+                        "content-disposition",
+                        &format!("inline; filename=\"{}.pdf\"", invoice.number()),
+                    );
+                assert!(response.text().starts_with("%PDF"), "{template} {locale:?}");
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unknown_template_falls_back_to_the_company_default(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+
+    let response = app
+        .get(format!("/invoices/{}/pdf?template=fancy", invoice.id))
+        .acting_as(&owner)
+        .await;
+
+    response
+        .assert_ok()
+        .assert_header("content-disposition", "inline; filename=\"INV-0001.pdf\"");
+    assert!(response.text().starts_with("%PDF"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_invoice_page_links_its_pdf(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = proforma(&tenant, &owner, 5_000).await?;
+
+    app.get(format!("/invoices/{}", invoice.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .satisfies("pdf_url", |url: String| {
+            url.ends_with(&format!("/invoices/{}/pdf", invoice.id))
+        })
+        .equals("default_template", "minimal")
+        .equals("templates", json!(["minimal", "classic", "receipt"]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn pdfs_need_permission_to_view_invoices(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = proforma(&tenant, &owner, 5_000).await?;
+    let outsider = member_with(&tenant, &[Permission::CustomersView]).await?;
+
+    app.get(format!("/invoices/{}/pdf", invoice.id))
+        .acting_as(&outsider)
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_tenants_invoice_is_not_found(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = proforma(&tenant, &owner, 5_000).await?;
+    let (_, stranger) = member_of_new_tenant(OWNER).await?;
+
+    app.get(format!("/invoices/{}/pdf", invoice.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn several_invoices_render_into_one_document(_app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoices = invoices_in_every_status(&tenant, &owner).await?;
+
+    let documents = in_tenant(&tenant, || async {
+        let mut documents = Vec::new();
+        for invoice in &invoices[..3] {
+            let mut invoice = Invoice::find_or_fail(invoice.id).await?;
+            invoice
+                .load(Invoice::items.query(|items| items.order_by(InvoiceItem::position)))
+                .await?;
+            documents.push(InvoiceDocument::new(&invoice, tenant.locale));
+        }
+        Ok::<_, laravel::Error>(documents)
+    })
+    .await?;
+
+    for template in PdfTemplate::ALL {
+        let pdf = pdf::render(template, &Letterhead::of(&tenant).await?, &documents).await?;
+
+        assert_eq!(page_count(&pdf), 3, "{template:?}");
+    }
+
+    Ok(())
+}

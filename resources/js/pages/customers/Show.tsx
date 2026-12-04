@@ -1,14 +1,51 @@
-import { CircleCheck, type LucideIcon, Mail, MapPin, Pencil, Plus, ReceiptText, UserRound, Wallet } from 'lucide-react';
+import { Form, usePoll } from '@inertiajs/react';
+import {
+    CircleCheck,
+    Download,
+    FileArchive,
+    FileDown,
+    FileText,
+    LoaderCircle,
+    type LucideIcon,
+    Mail,
+    MapPin,
+    Pencil,
+    Plus,
+    ReceiptText,
+    UserRound,
+    Wallet,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { InvoiceList, statusTabs } from '@/components/InvoiceList';
 import { LayoutSwitch, useListLayout } from '@/components/ListView';
 import { Tabs } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
-import { Badge, Card, EmptyState, LinkButton, Ltr, WhatsApp } from '@/components/ui';
+import {
+    AnchorButton,
+    Badge,
+    Button,
+    Card,
+    EmptyState,
+    Field,
+    LinkButton,
+    Ltr,
+    Select,
+    WhatsApp,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
-import type { Customer, InvoiceRow, InvoiceStatus, Paginator } from '@/types';
+import type {
+    Customer,
+    ExportFormat,
+    ExportRow,
+    InvoiceRow,
+    InvoiceStatus,
+    Locale,
+    Paginator,
+    PdfTemplate,
+} from '@/types';
 
 interface Props {
     customer: Customer;
@@ -18,11 +55,30 @@ interface Props {
     totals: { invoiced: number; paid: number; balance: number } | null;
     can_manage: boolean;
     can_create_invoice: boolean;
+    can_export: boolean;
+    /** The current member's exports for this customer, newest first; null without the export permission. */
+    exports: ExportRow[] | null;
+    default_template: PdfTemplate;
 }
 
-export default function CustomerShow({ customer, invoices, filters, totals, can_manage, can_create_invoice }: Props) {
+const pdfTemplates: PdfTemplate[] = ['minimal', 'classic', 'receipt'];
+const exportFormats: ExportFormat[] = ['zip', 'pdf'];
+
+export default function CustomerShow({
+    customer,
+    invoices,
+    filters,
+    totals,
+    can_manage,
+    can_create_invoice,
+    can_export,
+    exports,
+    default_template,
+}: Props) {
     const { t } = useLocale();
     const [layout, setLayout] = useListLayout();
+    const [exporting, setExporting] = useState(false);
+    const filterLabel = filters.status === 'all' ? t('invoices.all') : t(`invoices.status.${filters.status}`);
 
     return (
         <AppLayout
@@ -99,6 +155,8 @@ export default function CustomerShow({ customer, invoices, filters, totals, can_
                 )}
             </div>
 
+            {exports && exports.length > 0 && <Downloads exports={exports} />}
+
             {invoices && (
                 <Card title={t('customers.invoices')} icon={ReceiptText} flush>
                     <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
@@ -109,7 +167,31 @@ export default function CustomerShow({ customer, invoices, filters, totals, can_
                             }))}
                         />
                         <LayoutSwitch layout={layout} onChange={setLayout} />
+                        {can_export && (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon={FileDown}
+                                aria-expanded={exporting}
+                                aria-controls="invoice-export"
+                                disabled={invoices.total === 0}
+                                onClick={() => setExporting(!exporting)}
+                                className="ms-auto"
+                            >
+                                {t('exports.export')}
+                            </Button>
+                        )}
                     </div>
+
+                    {can_export && exporting && (
+                        <ExportPanel
+                            customerId={customer.id}
+                            status={filters.status}
+                            scope={t('exports.scope', { filter: filterLabel, count: invoices.total })}
+                            defaultTemplate={default_template}
+                            onQueued={() => setExporting(false)}
+                        />
+                    )}
 
                     {invoices.data.length === 0 ? (
                         <EmptyState icon={ReceiptText}>{t('app.empty')}</EmptyState>
@@ -145,4 +227,154 @@ function Stat({ icon: Icon, tone, label, amount }: { icon: LucideIcon; tone: str
             </div>
         </div>
     );
+}
+
+function ExportPanel({
+    customerId,
+    status,
+    scope,
+    defaultTemplate,
+    onQueued,
+}: {
+    customerId: number;
+    status: string;
+    scope: string;
+    defaultTemplate: PdfTemplate;
+    onQueued: () => void;
+}) {
+    const { t, tMessage } = useLocale();
+
+    return (
+        <Form
+            id="invoice-export"
+            action={`/customers/${customerId}/exports`}
+            method="post"
+            options={{ preserveScroll: true }}
+            onSuccess={onQueued}
+            className="mx-4 mb-4 grid gap-4 rounded-xl border border-line bg-canvas p-4 dark:bg-white/5"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <input type="hidden" name="status" value={status} />
+                    <div>
+                        <h3 className="font-semibold">{t('exports.title')}</h3>
+                        <p className="text-sm text-muted">{scope}</p>
+                        {errors.status && <p className="mt-1 text-sm text-danger-text">{tMessage(errors.status)}</p>}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <fieldset className="grid gap-1.5">
+                            <legend className="mb-1.5 text-[13px] font-medium">{t('exports.format')}</legend>
+                            <div className="grid grid-cols-2 gap-1 rounded-[10px] border border-line bg-surface p-0.5 dark:bg-white/5">
+                                {exportFormats.map((format, index) => (
+                                    <label
+                                        key={format}
+                                        className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-medium text-muted has-checked:bg-brand-soft has-checked:text-brand-text has-focus-visible:outline-2 has-focus-visible:outline-brand"
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="format"
+                                            value={format}
+                                            defaultChecked={index === 0}
+                                            className="sr-only"
+                                        />
+                                        {t(`exports.format.${format}`)}
+                                    </label>
+                                ))}
+                            </div>
+                            {errors.format && (
+                                <span className="text-sm text-danger-text">{tMessage(errors.format)}</span>
+                            )}
+                        </fieldset>
+                        <Field label={t('exports.template')} error={errors.template}>
+                            <Select name="template" defaultValue={defaultTemplate}>
+                                {pdfTemplates.map((template) => (
+                                    <option key={template} value={template}>
+                                        {t(`pdf.template.${template}`)}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Button icon={FileDown} disabled={processing}>
+                            {t('exports.start')}
+                        </Button>
+                        <p className="text-xs text-muted">{t('exports.retention')}</p>
+                    </div>
+                </>
+            )}
+        </Form>
+    );
+}
+
+const exportTones = { pending: 'warning', ready: 'success', failed: 'danger' } as const;
+
+function Downloads({ exports }: { exports: ExportRow[] }) {
+    const { t, locale } = useLocale();
+    const pending = exports.some((row) => row.status === 'pending');
+    const { start, stop } = usePoll(3000, { only: ['exports'] }, { autoStart: false });
+
+    useEffect(() => {
+        if (pending) {
+            start();
+        } else {
+            stop();
+        }
+    }, [pending, start, stop]);
+
+    return (
+        <Card title={t('exports.downloads')} icon={Download}>
+            <ul className="-my-1 grid">
+                {exports.map((row) => {
+                    const Icon = row.format === 'zip' ? FileArchive : FileText;
+
+                    return (
+                        <li
+                            key={row.id}
+                            className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-b-0"
+                        >
+                            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-canvas text-muted dark:bg-white/5">
+                                <Icon aria-hidden className="size-5" />
+                            </span>
+                            <div className="min-w-0 flex-1 basis-52">
+                                <p className="flex flex-wrap items-center gap-2 font-semibold">
+                                    {t(`exports.format.${row.format}`)}
+                                    <Badge tone={exportTones[row.status]}>
+                                        {row.status === 'pending' && (
+                                            <LoaderCircle aria-hidden className="me-1 size-3 animate-spin" />
+                                        )}
+                                        {t(`exports.status.${row.status}`)}
+                                    </Badge>
+                                </p>
+                                <p className="truncate text-xs text-muted">
+                                    {t('exports.count', { count: row.invoice_count })} ·{' '}
+                                    {t(`pdf.template.${row.template}`)} · {formatDateTime(locale, row.created_at)}
+                                </p>
+                            </div>
+                            {row.status === 'ready' &&
+                                (row.download_url ? (
+                                    <div className="ms-auto flex items-center gap-3">
+                                        <span className="text-xs text-muted">
+                                            {t('exports.expires', { time: formatDateTime(locale, row.expires_at) })}
+                                        </span>
+                                        <AnchorButton href={row.download_url} variant="secondary" icon={Download}>
+                                            {t('exports.download')}
+                                        </AnchorButton>
+                                    </div>
+                                ) : (
+                                    <Badge>{t('exports.expired')}</Badge>
+                                ))}
+                        </li>
+                    );
+                })}
+            </ul>
+        </Card>
+    );
+}
+
+function formatDateTime(locale: Locale, iso: string) {
+    return new Date(iso).toLocaleString(locale === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    });
 }

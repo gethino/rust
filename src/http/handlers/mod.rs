@@ -1,12 +1,16 @@
 pub mod company;
+pub mod company_logos;
 pub mod current_tenant;
 pub mod customer_archives;
 pub mod customers;
 pub mod dashboard;
+pub mod exports;
 pub mod invitation_acceptances;
 pub mod invitations;
 pub mod invoice_cancellations;
+pub mod invoice_exports;
 pub mod invoice_finalizations;
+pub mod invoice_pdfs;
 pub mod invoices;
 pub mod locale;
 pub mod members;

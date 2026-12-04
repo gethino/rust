@@ -1,10 +1,16 @@
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update as save};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::http::handlers::invoices::{InvoiceRow, StatusFilter};
-use crate::models::{Customer, CustomerKind, CustomerPolicy, Invoice, InvoiceStatus, Permission, TenantUser};
+use crate::http::handlers::exports;
+use crate::http::handlers::invoices::InvoiceRow;
+use crate::models::{
+    Customer, CustomerKind, CustomerPolicy, Export, ExportFormat, ExportPolicy, ExportStatus, Invoice, InvoiceStatus,
+    Permission, StatusFilter, TenantUser,
+};
+use crate::pdf::PdfTemplate;
 use crate::support::phone::{self, Phone};
 
 #[laravel::query]
@@ -22,6 +28,19 @@ pub struct CustomerFilters {
 pub struct CustomerInvoiceFilters {
     #[default]
     status: StatusFilter,
+}
+
+/// One of the signed-in member's exports of this customer's invoices.
+#[derive(Serialize)]
+struct ExportRow {
+    id: u64,
+    format: ExportFormat,
+    template: PdfTemplate,
+    status: ExportStatus,
+    invoice_count: i32,
+    created_at: Timestamp,
+    expires_at: Timestamp,
+    download_url: Option<String>,
 }
 
 /// What the customer was billed on final invoices, what they paid, and what they still owe.
@@ -148,6 +167,13 @@ pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilte
         (None, None)
     };
 
+    let can_export = member.can(ExportPolicy::create, ()).await?;
+    let exports = if can_export {
+        Some(exports(&member, &customer).await?)
+    } else {
+        None
+    };
+
     Ok(inertia::render(
         "customers/Show",
         props! {
@@ -155,6 +181,9 @@ pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilte
             invoices,
             filters,
             totals,
+            exports,
+            can_export,
+            default_template => member.tenant.default_template,
             can_manage => member.can_do(Permission::CustomersManage),
             can_create_invoice => member.can_do(Permission::InvoicesCreateEdit),
         },
@@ -185,6 +214,40 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(index))
+}
+
+/// The member's unexpired exports for this customer, newest first.
+async fn exports(member: &TenantUser, customer: &Customer) -> laravel::Result<Vec<ExportRow>> {
+    let exports = Export::query()
+        .filter(
+            Export::user_id.eq(member.user_id)
+                & Export::customer_id.eq(customer.id)
+                & Export::expires_at.gt(laravel::now().timestamp()),
+        )
+        .order_by(Export::id.desc())
+        .limit(10)
+        .get()
+        .await?;
+
+    exports
+        .into_iter()
+        .map(|export| {
+            Ok(ExportRow {
+                download_url: if export.is_downloadable() {
+                    Some(route!(exports::show, &export)?)
+                } else {
+                    None
+                },
+                id: export.id,
+                format: export.format,
+                template: export.template,
+                status: export.status,
+                invoice_count: export.invoice_count,
+                created_at: export.created_at,
+                expires_at: export.expires_at,
+            })
+        })
+        .collect()
 }
 
 async fn totals(customer: &Customer) -> laravel::Result<Totals> {

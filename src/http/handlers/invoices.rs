@@ -1,43 +1,19 @@
-use laravel::db::Condition;
 use laravel::inertia::{self, Page, props};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::actions::invoices::{self, Draft, Line};
+use crate::http::handlers::invoice_pdfs;
 use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
-    PaymentPolicy, Permission, Product, Scale, TenantUser,
+    PaymentPolicy, Permission, Product, Scale, StatusFilter, TenantUser,
 };
+use crate::pdf::PdfTemplate;
 use crate::rules::Rejected;
 use crate::support::{dates, money};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum StatusFilter {
-    #[default]
-    All,
-    Proforma,
-    Final,
-    Paid,
-    Cancelled,
-}
-
-impl StatusFilter {
-    pub fn condition(self) -> Option<Condition> {
-        let status = match self {
-            Self::All => return None,
-            Self::Proforma => InvoiceStatus::Proforma,
-            Self::Final => InvoiceStatus::Final,
-            Self::Paid => InvoiceStatus::Paid,
-            Self::Cancelled => InvoiceStatus::Cancelled,
-        };
-
-        Some(Invoice::status.eq(status))
-    }
-}
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -365,10 +341,14 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
         reverse_payment: member.can_do(Permission::PaymentsReverse),
     };
     load_items(&mut invoice).await?;
+    let pdf_url = route!(invoice_pdfs::show, &invoice)?;
 
     Ok(inertia::render(
         "invoices/Show",
         props! {
+            pdf_url,
+            default_template => member.tenant.default_template,
+            templates => PdfTemplate::ALL,
             invoice => InvoiceDetail::from(invoice),
             payments,
             can,

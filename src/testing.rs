@@ -144,3 +144,10 @@ pub async fn member(tenant: &Tenant, user: &User) -> laravel::Result<TenantUser>
         .first_or_fail()
         .await
 }
+
+/// How many pages a PDF has, counting its page objects (`/Type/Pages` is the page tree, not a page).
+pub fn page_count(pdf: &[u8]) -> usize {
+    pdf.windows(11)
+        .filter(|window| window.starts_with(b"/Type/Page") && window[10] != b's')
+        .count()
+}

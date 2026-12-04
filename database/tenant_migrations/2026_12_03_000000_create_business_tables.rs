@@ -110,6 +110,28 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
 
     tx.schema()
+        .create("exports", |table| {
+            table.id();
+            table.big_integer("user_id");
+            table.foreign_id("customer_id").constrained().restrict_on_delete();
+            table.enumeration("format", ["zip", "pdf"]);
+            table.enumeration("template", ["minimal", "classic", "receipt"]);
+            table
+                .enumeration("status", ["pending", "ready", "failed"])
+                .default("pending");
+            table.string("status_filter");
+            table.integer("invoice_count").default(0);
+            table.string("path").nullable();
+            table.text("error").nullable();
+            table.timestamp("expires_at");
+            table.timestamps();
+
+            table.index(["user_id", "customer_id"]);
+            table.index("expires_at");
+        })
+        .await?;
+
+    tx.schema()
         .create("expenses", |table| {
             table.id();
             table.string("title");

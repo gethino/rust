@@ -1,6 +1,18 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
-import { Ban, BadgeCheck, Banknote, Check, History, Pencil, ReceiptText, Undo2, UserRound } from 'lucide-react';
-import type { ReactNode } from 'react';
+import {
+    Ban,
+    BadgeCheck,
+    Banknote,
+    Check,
+    ChevronDown,
+    FileDown,
+    History,
+    Pencil,
+    ReceiptText,
+    Undo2,
+    UserRound,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
@@ -8,7 +20,7 @@ import { Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, 
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/money';
-import type { InvoiceDetail, PaymentMethod, PaymentRow } from '@/types';
+import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
 
 interface Props {
     invoice: InvoiceDetail;
@@ -17,9 +29,21 @@ interface Props {
     can: { update: boolean; finalize: boolean; cancel: boolean; record_payment: boolean; reverse_payment: boolean };
     payment_methods: PaymentMethod[];
     today: string;
+    pdf_url: string;
+    default_template: PdfTemplate;
+    templates: PdfTemplate[];
 }
 
-export default function InvoiceShow({ invoice, payments, can, payment_methods, today }: Props) {
+export default function InvoiceShow({
+    invoice,
+    payments,
+    can,
+    payment_methods,
+    today,
+    pdf_url,
+    default_template,
+    templates,
+}: Props) {
     const { t } = useLocale();
     const number = invoice.invoice_number ?? invoice.proforma_number;
     const post = (url: string) => router.post(url, {}, { preserveScroll: true });
@@ -31,6 +55,7 @@ export default function InvoiceShow({ invoice, payments, can, payment_methods, t
             parent={{ label: t('invoices.title'), href: '/invoices' }}
             actions={
                 <>
+                    <PdfButton url={pdf_url} templates={templates} defaultTemplate={default_template} />
                     {can.update && (
                         <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
                             {t('app.edit')}
@@ -81,6 +106,97 @@ export default function InvoiceShow({ invoice, payments, can, payment_methods, t
                 </div>
             </div>
         </AppLayout>
+    );
+}
+
+/** Opens the PDF in the default template, with a menu to open it once in another one. */
+function PdfButton({
+    url,
+    templates,
+    defaultTemplate,
+}: {
+    url: string;
+    templates: PdfTemplate[];
+    defaultTemplate: PdfTemplate;
+}) {
+    const { t } = useLocale();
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const toggle = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+
+        root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+
+        const outside = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+                toggle.current?.focus();
+            }
+        };
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape);
+
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    const part = 'inline-flex min-h-11 items-center justify-center gap-2 text-sm font-medium hover:bg-line/60';
+
+    return (
+        <div
+            ref={root}
+            className="relative flex rounded-[10px] border border-line bg-canvas text-ink dark:bg-white/[0.07]"
+        >
+            <a href={url} target="_blank" rel="noopener" className={`${part} flex-1 rounded-s-[10px] px-4`}>
+                <FileDown aria-hidden className="size-4 shrink-0" />
+                {t('pdf.open')}
+            </a>
+            <button
+                ref={toggle}
+                type="button"
+                aria-label={t('pdf.templates')}
+                title={t('pdf.templates')}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className={`${part} w-11 shrink-0 rounded-e-[10px] border-s border-line`}
+            >
+                <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    aria-label={t('pdf.templates')}
+                    className="absolute end-0 top-full z-20 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
+                >
+                    {templates.map((template) => (
+                        <a
+                            key={template}
+                            role="menuitem"
+                            href={`${url}?template=${template}`}
+                            target="_blank"
+                            rel="noopener"
+                            onClick={() => setOpen(false)}
+                            className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
+                        >
+                            {t(`pdf.template.${template}`)}
+                            {template === defaultTemplate && <Badge tone="success">{t('pdf.default')}</Badge>}
+                        </a>
+                    ))}
+                </div>
+            )}
+        </div>
     );
 }
 

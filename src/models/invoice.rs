@@ -1,5 +1,5 @@
 use laravel::auth::{Access, policy};
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -26,6 +26,32 @@ impl InvoiceStatus {
             Self::Final | Self::Paid => Self::Final,
             status => status,
         }
+    }
+}
+
+/// Which invoices a list or an export covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusFilter {
+    #[default]
+    All,
+    Proforma,
+    Final,
+    Paid,
+    Cancelled,
+}
+
+impl StatusFilter {
+    pub fn condition(self) -> Option<Condition> {
+        let status = match self {
+            Self::All => return None,
+            Self::Proforma => InvoiceStatus::Proforma,
+            Self::Final => InvoiceStatus::Final,
+            Self::Paid => InvoiceStatus::Paid,
+            Self::Cancelled => InvoiceStatus::Cancelled,
+        };
+
+        Some(Invoice::status.eq(status))
     }
 }
 

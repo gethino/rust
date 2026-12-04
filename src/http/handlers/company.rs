@@ -2,7 +2,9 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update as save;
 use laravel::prelude::*;
 
+use crate::http::handlers::company_logos;
 use crate::models::{Locale, TenantPolicy, TenantUser};
+use crate::pdf::PdfTemplate;
 use crate::support::phone::{self, Phone};
 
 #[laravel::input]
@@ -17,6 +19,8 @@ pub struct CompanyForm {
     #[validate(max_length(2000).message("too_long::max"))]
     bank_details: Option<String>,
     locale: Locale,
+    #[validate(required.message("required"), invalid = "invalid")]
+    default_template: PdfTemplate,
     #[validate(required.message("required"), max_length(10).message("too_long::max"), alpha_dash.message("alpha_dash"))]
     proforma_prefix: String,
     #[validate(required.message("required"), max_length(10).message("too_long::max"), alpha_dash.message("alpha_dash"))]
@@ -27,9 +31,26 @@ pub async fn edit() -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
     member.authorize(TenantPolicy::update, &*member.tenant).await?;
 
+    let tenant = &*member.tenant;
+    let logo_url = if tenant.logo_path.is_some() {
+        // The version busts the browser's cache when a new logo replaces the old one at the same URL...
+        Some(format!(
+            "{}?v={}",
+            route!(company_logos::show)?,
+            tenant.updated_at.as_second()
+        ))
+    } else {
+        None
+    };
+
     Ok(inertia::render(
         "settings/Company",
-        props! { company => &*member.tenant },
+        props! {
+            company => tenant,
+            default_template => tenant.default_template,
+            templates => PdfTemplate::ALL,
+            logo_url,
+        },
     ))
 }
 
@@ -44,6 +65,7 @@ pub async fn update(Valid(form): Valid<CompanyForm>) -> laravel::Result<Redirect
         address: form.address,
         bank_details: form.bank_details,
         locale: form.locale,
+        default_template: form.default_template,
         proforma_prefix: form.proforma_prefix.to_uppercase(),
         invoice_prefix: form.invoice_prefix.to_uppercase(),
     })
