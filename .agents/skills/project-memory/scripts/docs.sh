@@ -3,10 +3,11 @@
 set -eu
 root=$(git rev-parse --show-toplevel)
 cache="$root/target/.laravel-docs-path"
-if [ -f "$cache" ] && [ -d "$(cat "$cache")" ]; then
+# Re-resolve when Cargo.lock is newer than the cache, so an upgrade never reads the old version's docs.
+if [ -f "$cache" ] && [ "$cache" -nt "$root/Cargo.lock" ] && [ -d "$(cat "$cache")" ]; then
     docs=$(cat "$cache")
 else
-    docs=$("$root/.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh")
+    docs=$(node "$root/.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs")
     mkdir -p "$root/target" && printf '%s' "$docs" > "$cache"
 fi
 case "${1:-}" in
