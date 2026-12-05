@@ -1,5 +1,9 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use app::models::{Customer, Expense, Invoice, OWNER, Payment, Permission, Product, Tenant, User};
 use app::testing::{final_invoice, in_tenant, member_of_new_tenant, member_with, proforma};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -32,6 +36,19 @@ async fn the_dashboard_counts_active_customers_and_products(app: Application) ->
 async fn the_dashboard_hides_counts_a_member_may_not_view(app: Application) -> laravel::Result<()> {
     let (tenant, _) = member_of_new_tenant(OWNER).await?;
     let member = member_with(&tenant, &[]).await?;
+    let figure_queries = Arc::new(AtomicUsize::new(0));
+    db::listen({
+        let figure_queries = figure_queries.clone();
+        move |query| {
+            let sql = query.sql.to_lowercase();
+            if ["invoices", "payments", "expenses"]
+                .iter()
+                .any(|table| sql.contains(table))
+            {
+                figure_queries.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    });
 
     app.get("/")
         .acting_as(&member)
@@ -42,6 +59,7 @@ async fn the_dashboard_hides_counts_a_member_may_not_view(app: Application) -> l
         .equals("invoices", serde_json::Value::Null)
         .equals("expenses_month", serde_json::Value::Null)
         .equals("cash_profit_month", serde_json::Value::Null);
+    assert_eq!(figure_queries.load(Ordering::Relaxed), 0);
 
     Ok(())
 }
@@ -110,6 +128,24 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .equals("invoices.collected_month", 0)
         .equals("expenses_month", serde_json::Value::Null)
         .equals("cash_profit_month", serde_json::Value::Null);
+
+    let bookkeeper = member_with(&tenant, &[Permission::ExpensesView]).await?;
+    app.get("/")
+        .acting_as(&bookkeeper)
+        .await
+        .assert_inertia()
+        .equals("invoices", serde_json::Value::Null)
+        .equals("expenses_month", 12_000)
+        .equals("cash_profit_month", serde_json::Value::Null);
+
+    let analyst = member_with(&tenant, &[Permission::ReportsViewProfitLoss]).await?;
+    app.get("/")
+        .acting_as(&analyst)
+        .await
+        .assert_inertia()
+        .equals("invoices", serde_json::Value::Null)
+        .equals("expenses_month", serde_json::Value::Null)
+        .equals("cash_profit_month", 35_000 - 12_000);
 
     Ok(())
 }

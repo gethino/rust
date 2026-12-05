@@ -93,6 +93,8 @@ async fn a_backup_copies_every_database_and_upload(app: Application) -> laravel:
 async fn a_tenant_that_cant_be_copied_doesnt_stop_the_others(app: Application) -> laravel::Result<()> {
     app.command("migrate").await.assert_successful();
     let _disk = storage::fake("local")?;
+    // 01:00 on November 21 in Tripoli.
+    app.travel_to("2026-11-20T23:00:00Z".parse::<Timestamp>().unwrap());
     let broken = create!(Tenant::factory() {
         db_path: "/dev/null/broken.sqlite".to_owned()
     })
@@ -106,7 +108,7 @@ async fn a_tenant_that_cant_be_copied_doesnt_stop_the_others(app: Application) -
     };
 
     assert!(error.to_string().contains(&format!("tenant {}", broken.id)), "{error}");
-    let directory = backups::root().join(app::support::dates::today().to_string());
+    let directory = backups::root().join("2026-11-21");
     assert!(directory.join("central.sqlite").is_file());
     assert!(!directory.join(format!("tenants/{}.sqlite", broken.id)).exists());
     assert_eq!(
@@ -134,14 +136,15 @@ async fn backups_run_prints_the_folder_and_sizes(app: Application) -> laravel::R
 }
 
 #[laravel::test]
-async fn pruning_keeps_the_newest_fourteen_days(_app: Application) -> laravel::Result<()> {
+async fn pruning_keeps_the_newest_fourteen_days(app: Application) -> laravel::Result<()> {
+    // 01:00 on November 21 in Tripoli.
+    app.travel_to("2026-11-20T23:00:00Z".parse::<Timestamp>().unwrap());
     let root = backups::root();
     for day in 1..=16 {
         std::fs::create_dir_all(root.join(format!("2026-11-{day:02}/tenants")))?;
     }
     std::fs::create_dir_all(root.join(".2026-11-02.partial"))?;
-    let today = root.join(format!(".{}.partial", app::support::dates::today()));
-    std::fs::create_dir_all(&today)?;
+    std::fs::create_dir_all(root.join(".2026-11-21.partial"))?;
 
     backups::prune().await?;
 
@@ -150,9 +153,34 @@ async fn pruning_keeps_the_newest_fourteen_days(_app: Application) -> laravel::R
         .collect::<Result<_, _>>()?;
     left.sort();
     let mut expected: Vec<String> = (3..=16).map(|day| format!("2026-11-{day:02}")).collect();
-    expected.insert(0, today.file_name().unwrap().to_string_lossy().into_owned());
+    expected.insert(0, ".2026-11-21.partial".to_owned());
     assert_eq!(expected.len(), KEEP + 1);
     assert_eq!(left, expected);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_backup_set_aside_by_an_interrupted_rerun_is_put_back(_app: Application) -> laravel::Result<()> {
+    let root = backups::root();
+    std::fs::create_dir_all(root.join(".2026-11-20.previous"))?;
+    std::fs::write(root.join(".2026-11-20.previous/central.sqlite"), "earlier")?;
+    std::fs::create_dir_all(root.join(".2026-11-19.previous"))?;
+    std::fs::create_dir_all(root.join("2026-11-19"))?;
+    std::fs::write(root.join("2026-11-19/central.sqlite"), "rerun")?;
+
+    backups::prune().await?;
+
+    assert_eq!(
+        std::fs::read_to_string(root.join("2026-11-20/central.sqlite"))?,
+        "earlier"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("2026-11-19/central.sqlite"))?,
+        "rerun"
+    );
+    assert!(!root.join(".2026-11-20.previous").exists());
+    assert!(!root.join(".2026-11-19.previous").exists());
 
     Ok(())
 }

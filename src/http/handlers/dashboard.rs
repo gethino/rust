@@ -43,14 +43,27 @@ pub async fn show() -> laravel::Result<Page> {
     } else {
         None
     };
-    let this_month = dates::today().first_of_month();
-    let monthly = reports::monthly(this_month.minus((CHART_MONTHS - 1).months()), CHART_MONTHS).await?;
-    let current = monthly.last().expect("the chart has this month");
+    let shows_figures = [
+        Permission::InvoicesView,
+        Permission::ExpensesView,
+        Permission::ReportsViewProfitLoss,
+    ]
+    .into_iter()
+    .any(|permission| member.can_do(permission));
+    let monthly = if shows_figures {
+        let this_month = dates::today().first_of_month();
+        reports::monthly(this_month.minus((CHART_MONTHS - 1).months()), CHART_MONTHS).await?
+    } else {
+        Vec::new()
+    };
+    let current = monthly.last();
 
-    let expenses_month = member.can_do(Permission::ExpensesView).then_some(current.expenses);
-    let cash_profit_month = member
-        .can_do(Permission::ReportsViewProfitLoss)
-        .then_some(current.collected - current.expenses);
+    let expenses_month = current
+        .filter(|_| member.can_do(Permission::ExpensesView))
+        .map(|month| month.expenses);
+    let cash_profit_month = current
+        .filter(|_| member.can_do(Permission::ReportsViewProfitLoss))
+        .map(|month| month.collected - month.expenses);
     let invoices = if member.can_do(Permission::InvoicesView) {
         Some(sales(&monthly, member.can_do(Permission::PaymentsView)).await?)
     } else {

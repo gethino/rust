@@ -103,10 +103,9 @@ pub async fn prune() -> laravel::Result<()> {
             tokio::fs::remove_dir_all(entry.path()).await?;
         } else if let Some(day) = name.strip_prefix('.').and_then(|name| name.strip_suffix(".previous"))
             && day.parse::<Date>().is_ok()
+            && settle(&entry.path(), &root.join(day)).await?
         {
-            if settle(&entry.path(), &root.join(day)).await? {
-                days.push(day.to_owned());
-            }
+            days.push(day.to_owned());
         }
     }
 
