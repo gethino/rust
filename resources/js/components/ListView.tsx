@@ -70,7 +70,7 @@ export function LayoutSwitch({ layout, onChange }: { layout: ListLayout; onChang
 
 /** Table header and cell classes in the template's data-table style. */
 export const th =
-    'bg-canvas px-4 py-3 text-start text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase dark:bg-white/5';
+    'bg-canvas px-4 py-3 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase dark:bg-white/5';
 export const td = 'border-t border-line px-4 py-3 align-middle';
 
 /** A list entry on phones (and on desktop when cards are chosen). */

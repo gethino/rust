@@ -58,7 +58,7 @@ export function Tabs({
     preserveScroll?: boolean;
 }) {
     return (
-        <nav className="flex max-w-full flex-1 overflow-x-auto rounded-[10px] border border-line bg-canvas p-0.5 sm:flex-none dark:bg-white/5">
+        <nav className="flex max-w-full flex-auto overflow-x-auto rounded-[10px] border border-line bg-canvas p-0.5 sm:flex-none dark:bg-white/5">
             {tabs.map((tab) => (
                 <Link
                     key={tab.href}

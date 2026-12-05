@@ -79,6 +79,11 @@
 }
 
 @layer base {
+    /* Start by default in the base layer, so a utility such as text-end on one header still wins. */
+    th {
+        text-align: start;
+    }
+
     button,
     [role='button'] {
         cursor: pointer;

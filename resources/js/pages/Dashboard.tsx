@@ -44,10 +44,23 @@ interface Props {
     cash_profit_month: number | null;
 }
 
+/** Even rows: six stats as 3 + 3 rather than 4 + 2. */
+const statColumns: Record<number, string> = {
+    1: 'sm:grid-cols-1',
+    2: 'sm:grid-cols-2',
+    3: 'sm:grid-cols-3',
+    4: 'sm:grid-cols-2 xl:grid-cols-4',
+    5: 'sm:grid-cols-3',
+    6: 'sm:grid-cols-3',
+};
+
 export default function Dashboard({ customers, products, invoices, expenses_month, cash_profit_month }: Props) {
     const { auth, tenant, permissions } = usePage().props;
     const { t } = useLocale();
     const money = (dirhams: number) => <Money value={dirhams} currencyClassName="text-base font-semibold" />;
+    const stats = [customers, products, invoices, invoices, expenses_month, cash_profit_month].filter(
+        (value) => value !== null,
+    ).length;
 
     return (
         <AppLayout title={t('app.dashboard')} headerless>
@@ -76,7 +89,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                 </div>
             </section>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] sm:gap-4">
+            <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${statColumns[stats] ?? statColumns[4]}`}>
                 {customers !== null && (
                     <Stat icon={Users} tone="info" label={t('dashboard.customers')} href="/customers">
                         <Ltr>{customers}</Ltr>

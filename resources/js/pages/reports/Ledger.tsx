@@ -194,7 +194,7 @@ function Entry({ entry }: { entry: LedgerEntry }) {
                 {permissions.includes('invoices.view') ? (
                     <Link
                         href={`/invoices/${entry.invoice_id}`}
-                        className="inline-flex min-h-11 items-center text-brand-text hover:underline"
+                        className="inline-flex min-h-11 items-center gap-1 text-brand-text hover:underline"
                     >
                         {label}
                     </Link>

@@ -54,3 +54,8 @@ Format: `- [kind] [area] lesson — source`. Newest last. Curate per SKILL.md §
 - [mistake] [testing] console.success writes to stderr (assert_error_output_contains); line/table write to stdout (assert_output_contains). — phase 5, 2026-12-04
 - [mistake] [database] Raw db::query! with a spread list {...ids} errors on an empty list (IN ()); return early when it is empty. — phase 5, 2026-12-04
 - [mistake] [models] Paginator has map but no try_map; convert rows with From (route! via expect) instead of a fallible mapper. — phase 5, 2026-12-04
+- [mistake] [frontend] Tailwind v4 emits .text-start after .text-end, so 'text-start' in a shared class plus 'text-end' on one element stays start. th gets its start default from @layer base in app.css; never put an alignment in a shared class meant to be overridden. — resources/css/app.css, phase 5 e2e
+- [mistake] [frontend] inline-flex/flex drop whitespace-only text nodes: '{label} <Ltr>{n}</Ltr>' inside a flex Link renders glued; add gap-1 instead of relying on the space. — resources/js/pages/reports/Ledger.tsx
+- [mistake] [frontend] A segmented Tabs nav with flex-1 (basis 0) shrinks to a sliver beside a basis-64 search on phones; use flex-auto so it wraps to its own row. — resources/js/components/ListToolbar.tsx
+- [practice] [pdf] Report tables put the last row and the totals in table.footer(repeat: false) so totals never start a page alone under a repeated header. — resources/pdf/report.typ
+- [practice] [testing] E2E mail links: the queued mail is logged by the worker (worker.log, to="x"), seconds after the request; poll for the line with the recipient, never take the last link in the logs. — phase 5 e2e

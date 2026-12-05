@@ -49,6 +49,8 @@
     return
   }
   let numeric = t.columns.map(column => column.numeric)
+  let row-cells(row) = row.enumerate().map(((x, value)) => cell(value, t.columns.at(x)))
+  let body = if t.totals != none { t.rows.slice(0, -1) } else { t.rows }
   table(
     columns: t.columns.map(column => if column.numeric or column.code { auto } else { 1fr }),
     stroke: (x, y) => if y == 0 { (bottom: 0.8pt + ink) } else { (bottom: 0.4pt + hairline) },
@@ -58,12 +60,19 @@
     table.header(
       ..t.columns.map(column => text(size: 8pt, weight: "semibold", fill: muted, column.label)),
     ),
-    ..t.rows.map(row => row.enumerate().map(((x, value)) => cell(value, t.columns.at(x)))).flatten(),
+    ..body.map(row-cells).flatten(),
     ..if t.totals != none {
-      t.totals.enumerate().map(((x, value)) => table.cell(
-        stroke: (top: 0.8pt + brand, bottom: none),
-        text(weight: "bold", cell(value, t.columns.at(x))),
-      ))
+      // The last row rides in the footer so the totals never start a page alone.
+      (
+        table.footer(
+          repeat: false,
+          ..row-cells(t.rows.last()),
+          ..t.totals.enumerate().map(((x, value)) => table.cell(
+            stroke: (top: 0.8pt + brand, bottom: none),
+            text(weight: "bold", cell(value, t.columns.at(x))),
+          )),
+        ),
+      )
     },
   )
 }
