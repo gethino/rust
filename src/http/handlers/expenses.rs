@@ -152,22 +152,28 @@ pub async fn store(Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect>
     let member = TenantUser::current().await?;
     member.authorize(ExpensePolicy::create, ()).await?;
 
-    let mut expense = create!(Expense {
-        title: &form.title,
-        category: form.category.as_deref(),
-        amount: form.amount()?,
-        spent_at: form.spent_at,
-        notes: form.notes.as_deref(),
-        created_by_user_id: member.user_id,
-    })
-    .await?;
-    if let Some(receipt) = &form.receipt {
-        let path = store_receipt(&member, &expense, receipt).await?;
-        save!(expense {
-            receipt_path: Some(path)
+    // The receipt is named after the expense's id, so the row comes first and rolls back if the file can't be written.
+    db::transaction(async |_| {
+        let mut expense = create!(Expense {
+            title: &form.title,
+            category: form.category.as_deref(),
+            amount: form.amount()?,
+            spent_at: form.spent_at,
+            notes: form.notes.as_deref(),
+            created_by_user_id: member.user_id,
         })
         .await?;
-    }
+        if let Some(receipt) = &form.receipt {
+            let path = store_receipt(&member, &expense, receipt).await?;
+            save!(expense {
+                receipt_path: Some(path)
+            })
+            .await?;
+        }
+
+        Ok(())
+    })
+    .await?;
 
     inertia::flash("status", "saved")?;
 

@@ -62,10 +62,13 @@ pub async fn run(databases: &TenantDatabases) -> laravel::Result<Backup> {
     }
 
     let directory = root.join(today.to_string());
+    let previous = root.join(format!(".{today}.previous"));
+    settle(&previous, &directory).await?;
     if tokio::fs::try_exists(&directory).await? {
-        tokio::fs::remove_dir_all(&directory).await?;
+        tokio::fs::rename(&directory, &previous).await?;
     }
     tokio::fs::rename(&partial, &directory).await?;
+    settle(&previous, &directory).await?;
 
     if !failed.is_empty() {
         return Err(laravel::Error::msg(format!(
@@ -81,7 +84,8 @@ pub async fn run(databases: &TenantDatabases) -> laravel::Result<Backup> {
     })
 }
 
-/// Delete all but the newest [`KEEP`] daily backups, and any unfinished one from an earlier day.
+/// Delete all but the newest [`KEEP`] daily backups, and any unfinished one from an earlier day. An earlier backup
+/// that a re-run set aside but never replaced takes its day's name back.
 pub async fn prune() -> laravel::Result<()> {
     let root = root();
     if !tokio::fs::try_exists(&root).await? {
@@ -97,15 +101,37 @@ pub async fn prune() -> laravel::Result<()> {
             days.push(name);
         } else if name.ends_with(".partial") && name != today {
             tokio::fs::remove_dir_all(entry.path()).await?;
+        } else if let Some(day) = name.strip_prefix('.').and_then(|name| name.strip_suffix(".previous"))
+            && day.parse::<Date>().is_ok()
+        {
+            if settle(&entry.path(), &root.join(day)).await? {
+                days.push(day.to_owned());
+            }
         }
     }
 
     days.sort_unstable_by(|a, b| b.cmp(a));
+    days.dedup();
     for day in days.iter().skip(KEEP) {
         tokio::fs::remove_dir_all(root.join(day)).await?;
     }
 
     Ok(())
+}
+
+/// Finish replacing a day's backup with the one set aside at `previous`: delete it once `directory` exists, or put it
+/// back when a crash left the day without one. True when it was put back.
+async fn settle(previous: &Path, directory: &Path) -> laravel::Result<bool> {
+    if !tokio::fs::try_exists(previous).await? {
+        return Ok(false);
+    }
+    if tokio::fs::try_exists(directory).await? {
+        tokio::fs::remove_dir_all(previous).await?;
+        return Ok(false);
+    }
+    tokio::fs::rename(previous, directory).await?;
+
+    Ok(true)
 }
 
 /// The folder holding the daily backups.

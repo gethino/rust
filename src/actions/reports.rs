@@ -64,7 +64,7 @@ pub async fn spent(from: Date, to: Date) -> laravel::Result<i64> {
 /// Each month's figures from `first`'s month through `count` months, oldest first; months without activity are zero.
 pub async fn monthly(first: Date, count: i32) -> laravel::Result<Vec<MonthFigures>> {
     let from = first.first_of_month();
-    let to = from.plus(count.months()).minus(1.day());
+    let to = from.plus((count - 1).months()).last_of_month();
 
     let invoiced = month_totals(db::query!(
         "SELECT strftime('%Y-%m', issue_date) AS month, SUM(total_amount) AS total FROM invoices

@@ -312,6 +312,24 @@ async fn deleting_an_expense_deletes_its_receipt(app: Application) -> laravel::R
 }
 
 #[laravel::test]
+async fn an_expense_whose_receipt_cant_be_saved_is_not_recorded(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    storage::make_directory(format!("receipts/{}/1.pdf", tenant.id)).await?;
+
+    app.post("/expenses")
+        .acting_as(&owner)
+        .form(expense_form("10", "2026-01-01"))
+        .attach("receipt", Attachment::from_data(PDF.to_vec(), "scan.pdf"))
+        .await
+        .assert_server_error();
+
+    assert_eq!(in_tenant(&tenant, || Expense::query().count()).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn receipts_must_be_small_photos_or_pdfs(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;

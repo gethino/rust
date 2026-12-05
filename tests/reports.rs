@@ -210,6 +210,27 @@ async fn bad_periods_fall_back_to_this_month_in_libya(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn the_last_representable_year_still_reports(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    for report in ["summary", "profit-loss"] {
+        for query in ["?period=year&year=9999", "?period=month&month=9999-12"] {
+            app.get(format!("/reports/{report}{query}"))
+                .acting_as(&owner)
+                .await
+                .assert_inertia()
+                .equals("period.to", "9999-12-31");
+            app.get(format!("/reports/{report}/pdf{query}"))
+                .acting_as(&owner)
+                .await
+                .assert_ok();
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_customer_report_ranks_customers_by_sales(app: Application) -> laravel::Result<()> {
     let (_, owner) = november(&app).await?;
 
