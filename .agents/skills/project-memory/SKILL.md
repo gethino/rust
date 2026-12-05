@@ -91,3 +91,17 @@ or fix workflow is running, keep `scripts/checkpoint.sh "<label>"` running in th
 commits on `staging` are expected; the finished state lands in a normal commit. After a limit or restart: same session →
 resume the workflow with `resumeFromRunId` (tell re-run agents the tree already holds partial work: continue it, don't
 restart); new session → `git log` shows the last checkpoint; continue from the tree and the spec (copied to `specs/`), never from scratch.
+
+## 7. Stay Current With Upstream
+
+This app was forked from `laravel/rust` (the starter, branch `0.x`) and runs on the `laravel-rust` crate. `session-start.sh`
+runs `scripts/upstream.sh` every session: it compares the installed `laravel-rust` with the newest crates.io release and lists
+`laravel/rust` commits after the SHA in `UPSTREAM` (the last one we synced). When it says BEHIND:
+
+1. Finish or checkpoint in-flight work first (never upgrade under a running build/fix workflow — they touch the same files).
+2. Framework release → follow `.agents/skills/upgrading-laravel-rust/SKILL.md` (read the new `docs/upgrade.md`, apply every
+   applicable item oldest → newest), then fix our own code, skills and LESSONS that mention changed APIs.
+3. Starter commits → read each (`git show <sha>` after the script's fetch, ref `upstream/0.x`) and port what applies to us
+   (skills, `.gitignore`, `src/app.rs` patterns); skip what does not (welcome page, examples we replaced) and say why in the commit.
+4. Verify with `check.sh`, `npm run check` and the browser flow; write `git rev-parse upstream/0.x` into `UPSTREAM`; commit
+   as one "Sync upstream" commit; record a DECISIONS/LESSONS entry for any behaviour change.

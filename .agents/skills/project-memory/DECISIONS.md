@@ -30,3 +30,4 @@ Settled by the user. Don't re-ask; change only when the user says so. When an op
 - [decision] [expenses] An expense may carry one optional receipt file (photo or PDF), viewable from the expense and included in backups. — user, 2026-12-04
 - [decision] [reports] Reports are on-screen pages with a period picker, plus a printable Typst PDF of each report. — user, 2026-12-04
 - [decision] [ops] Backups: daily `VACUUM INTO` of the central DB and every tenant DB (plus uploaded files), at night Libya time; keep the last 14 days; `backups:run` CLI for on demand. — user, 2026-12-04
+- [decision] [framework] Stay on the latest laravel-rust and sync the laravel/rust starter: check upstream every session (scripts/upstream.sh) and sync when behind; upgrade 0.1.5 → 0.2.0 right after the Phase 5 review. — user, 2026-12-05

@@ -13,3 +13,5 @@ if grep -q '^- \[ \]' "$dir/REVIEWS.md" 2>/dev/null; then
     echo
     grep '^- \[ \]' "$dir/REVIEWS.md"
 fi
+echo
+"$dir/scripts/upstream.sh" || true
