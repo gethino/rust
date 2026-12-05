@@ -24,6 +24,7 @@ A SessionStart hook (`.claude/settings.json` → `scripts/session-start.sh`) pri
 | Jobs, workflows, events, listeners, schedule | `queues-and-workflows` |
 | Tests under `tests/` | `testing-laravel-rust-apps` |
 | `resources/js/`, CSS, Inertia props | `inertia-frontend` |
+| Upgrading laravel-rust, syncing the starter | `upgrading-laravel-rust` |
 
 3. Search the installed docs for the exact API before writing it:
 
