@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -eu
 
 mkdir -p storage/app storage/tenants storage/logs
