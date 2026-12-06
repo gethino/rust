@@ -95,6 +95,7 @@ async fn the_html_layout_is_saved_checked_and_cleared(app: Application) -> larav
                 ("default_template", "minimal"),
                 ("proforma_prefix", "PRO"),
                 ("invoice_prefix", "INV"),
+                ("brand_color", "2F80ED"),
                 ("html_template", layout),
             ])
             .await
