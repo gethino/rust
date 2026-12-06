@@ -18,7 +18,7 @@ async fn owners_upload_a_logo_that_every_pdf_carries(app: Application) -> larave
         .await
         .assert_redirect();
 
-    let path = format!("logos/{}.png", tenant.id);
+    let path = format!("files/{}/logo.png", tenant.id);
     disk.assert_exists(&path).await;
     let tenant = Tenant::find_or_fail(tenant.id).await?;
     assert_eq!(tenant.logo_path.as_deref(), Some(path.as_str()));
@@ -81,8 +81,8 @@ async fn a_jpeg_logo_replaces_the_png_one(app: Application) -> laravel::Result<(
         .await
         .assert_redirect();
 
-    let path = format!("logos/{}.jpg", tenant.id);
-    disk.assert_missing(&format!("logos/{}.png", tenant.id)).await;
+    let path = format!("files/{}/logo.jpg", tenant.id);
+    disk.assert_missing(&format!("files/{}/logo.png", tenant.id)).await;
     disk.assert_exists(&path).await;
     assert_eq!(
         Tenant::find_or_fail(tenant.id).await?.logo_path.as_deref(),
@@ -122,7 +122,7 @@ async fn logos_must_be_small_png_or_jpeg_images(app: Application) -> laravel::Re
         .await
         .assert_invalid_messages(&[("logo", "dimensions:2000")]);
 
-    disk.assert_missing(&format!("logos/{}.png", tenant.id)).await;
+    disk.assert_missing(&format!("files/{}/logo.png", tenant.id)).await;
 
     Ok(())
 }
@@ -142,7 +142,7 @@ async fn removing_the_logo_deletes_its_file(app: Application) -> laravel::Result
         .await
         .assert_redirect();
 
-    disk.assert_missing(&format!("logos/{}.png", tenant.id)).await;
+    disk.assert_missing(&format!("files/{}/logo.png", tenant.id)).await;
     assert_eq!(Tenant::find_or_fail(tenant.id).await?.logo_path, None);
     app.get("/settings/company/logo")
         .acting_as(&owner)

@@ -258,7 +258,7 @@ async fn categories() -> laravel::Result<BTreeSet<String>> {
         .collect())
 }
 
-/// Saved privately as `receipts/{tenant}/{expense}.{ext}`, replacing any receipt of the same type.
+/// Saved privately as `files/{tenant}/receipts/{expense}.{ext}`, replacing any receipt of the same type.
 async fn store_receipt(member: &TenantUser, expense: &Expense, receipt: &UploadedFile) -> laravel::Result<String> {
     let extension = match receipt.extension() {
         Some("jpeg") | None => "jpg",
@@ -267,7 +267,7 @@ async fn store_receipt(member: &TenantUser, expense: &Expense, receipt: &Uploade
 
     receipt
         .store_as(
-            format!("receipts/{}", member.tenant_id),
+            format!("files/{}/receipts", member.tenant_id),
             format!("{}.{extension}", expense.id),
         )
         .await

@@ -66,7 +66,7 @@ async fn a_backup_copies_every_database_and_upload(app: Application) -> laravel:
     assert!(std::fs::read(&copy)?.starts_with(b"SQLite format 3\0"));
     assert_eq!(expenses_in(&copy).await?, 4);
     assert!(std::fs::read(backup.directory.join("central.sqlite"))?.starts_with(b"SQLite format 3\0"));
-    assert!(backup.directory.join(format!("logos/{}.png", tenant.id)).is_file());
+    assert!(backup.directory.join(format!("files/{}/logo.png", tenant.id)).is_file());
     assert!(backup.files.iter().any(|(path, size)| *path == receipt && *size > 0));
 
     in_tenant(&tenant, || Expense::query().first_or_fail())

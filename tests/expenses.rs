@@ -219,7 +219,7 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .assert_redirect_to("/expenses");
 
     let expense = in_tenant(&tenant, || Expense::query().first_or_fail()).await?;
-    let png = format!("receipts/{}/{}.png", tenant.id, expense.id);
+    let png = format!("files/{}/receipts/{}.png", tenant.id, expense.id);
     assert_eq!(expense.receipt_path.as_deref(), Some(png.as_str()));
     disk.assert_exists(&png).await;
 
@@ -243,7 +243,7 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .await
         .assert_redirect_to("/expenses");
 
-    let pdf = format!("receipts/{}/{}.pdf", tenant.id, expense.id);
+    let pdf = format!("files/{}/receipts/{}.pdf", tenant.id, expense.id);
     disk.assert_missing(&png).await;
     disk.assert_exists(&pdf).await;
     app.get(format!("/expenses/{}/receipt", expense.id))
@@ -315,7 +315,7 @@ async fn deleting_an_expense_deletes_its_receipt(app: Application) -> laravel::R
 async fn an_expense_whose_receipt_cant_be_saved_is_not_recorded(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
-    storage::make_directory(&format!("receipts/{}/1.pdf", tenant.id)).await?;
+    storage::make_directory(&format!("files/{}/receipts/1.pdf", tenant.id)).await?;
 
     app.post("/expenses")
         .acting_as(&owner)

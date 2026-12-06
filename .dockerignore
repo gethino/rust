@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.agents
+target
+node_modules
+storage
+screenshots
+.env
+.env.*
+public/build
+public/hot
+tests

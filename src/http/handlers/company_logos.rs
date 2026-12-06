@@ -41,7 +41,7 @@ pub async fn store(Valid(form): Valid<LogoForm>) -> laravel::Result<Redirect> {
     let extension = form.logo.extension().unwrap_or("png");
     let path = form
         .logo
-        .store_as("logos", format!("{}.{extension}", tenant.id))
+        .store_as(format!("files/{}", tenant.id), format!("logo.{extension}"))
         .await?;
 
     if let Some(previous) = tenant.logo_path.as_deref()

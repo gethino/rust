@@ -1,5 +1,5 @@
 //! Daily copies of every database and every uploaded file, one folder per day under the `backups` config's path:
-//! `central.sqlite`, `tenants/{id}.sqlite`, and the `logos/` and `receipts/` directories of the default disk.
+//! `central.sqlite`, `tenants/{id}.sqlite`, and the `files/` directory of the default disk (every tenant's logo and receipts).
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,7 @@ use crate::support::dates;
 /// How many daily backups to keep.
 pub const KEEP: usize = 14;
 
-const UPLOADS: [&str; 2] = ["logos", "receipts"];
+const UPLOADS: [&str; 1] = ["files"];
 
 /// A finished backup: its folder and each file in it, with its size in bytes.
 pub struct Backup {
