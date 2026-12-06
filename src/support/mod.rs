@@ -1,3 +1,4 @@
+pub mod color;
 pub mod dates;
 pub mod money;
 pub mod period;

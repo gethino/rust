@@ -4,13 +4,15 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         flashDataType: {
             status?: string;
+            invitation_url?: string;
         };
         sharedPageProps: {
             name: string;
             locale: Locale;
-            auth: { id: number; name: string; email: string } | null;
-            tenant: { id: number; name: string } | null;
+            auth: { id: number; name: string; email: string; isSuperAdmin: boolean } | null;
+            tenant: { id: number; name: string; brand: string } | null;
             tenants: { id: number; name: string }[];
+            impersonating: boolean;
             permissions: Permission[];
         };
     }

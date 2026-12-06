@@ -1,4 +1,6 @@
+mod admin;
 mod backups;
+mod import;
 mod inspire;
 mod tenants;
 

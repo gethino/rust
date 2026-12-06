@@ -2,7 +2,8 @@ import { Form } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button, Card, Field, Input, LinkButton, Textarea } from '@/components/ui';
+import { SuggestInput } from '@/components/Combobox';
+import { Button, Card, Field, Input, LinkButton, NameInput, PhoneInput, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Customer, CustomerKind } from '@/types';
@@ -32,7 +33,7 @@ function useOptionalFields(): [boolean, () => void] {
     return [shown, toggle];
 }
 
-export default function CustomerForm({ customer }: { customer: Customer | null }) {
+export default function CustomerForm({ customer, companies }: { customer: Customer | null; companies: string[] }) {
     const { t } = useLocale();
     const [kind, setKind] = useState<CustomerKind>(customer?.kind ?? 'person');
     const [optionalShown, toggleOptional] = useOptionalFields();
@@ -49,7 +50,7 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
                 className="grid gap-4"
             >
                 {({ errors, processing }) => {
-                    const showOptional = optionalShown || Boolean(errors.email || errors.address);
+                    const showOptional = optionalShown || Boolean(errors.email || errors.address || errors.location);
 
                     return (
                         <Card>
@@ -78,10 +79,14 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
 
                                 {kind === 'person_in_company' && (
                                     <Field label={t('customers.company_name')} error={errors.company_name}>
-                                        <Input
+                                        <SuggestInput
                                             name="company_name"
                                             defaultValue={customer?.company_name ?? ''}
-                                            required
+                                            suggestions={companies}
+                                            maxLength={255}
+                                            label={t('customers.company_name')}
+                                            placeholder={t('customers.company_hint')}
+                                            caseNames
                                         />
                                     </Field>
                                 )}
@@ -96,17 +101,26 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
                                     }
                                     error={errors.name}
                                 >
-                                    <Input name="name" defaultValue={customer?.name} required autoFocus={!customer} />
+                                    <NameInput
+                                        name="name"
+                                        defaultValue={customer?.name}
+                                        placeholder={
+                                            kind === 'person_in_company'
+                                                ? t('customers.contact_hint')
+                                                : kind === 'company'
+                                                  ? t('customers.company_hint')
+                                                  : t('customers.name_hint')
+                                        }
+                                        required
+                                        autoFocus={!customer}
+                                    />
                                 </Field>
 
                                 <Field label={t('customers.phone')} error={errors.phone}>
-                                    <Input
+                                    <PhoneInput
                                         name="phone"
-                                        type="tel"
-                                        dir="ltr"
-                                        inputMode="tel"
-                                        autoComplete="tel"
                                         defaultValue={customer?.phone}
+                                        placeholder={t('customers.phone_hint')}
                                         required
                                     />
                                 </Field>
@@ -133,6 +147,15 @@ export default function CustomerForm({ customer }: { customer: Customer | null }
                                     </Field>
                                     <Field label={t('customers.address')} error={errors.address}>
                                         <Textarea name="address" defaultValue={customer?.address ?? ''} />
+                                    </Field>
+                                    <Field label={t('customers.location')} error={errors.location}>
+                                        <Input
+                                            name="location"
+                                            dir="ltr"
+                                            defaultValue={customer?.location ?? ''}
+                                            placeholder={t('customers.location_hint')}
+                                            maxLength={2000}
+                                        />
                                     </Field>
                                 </div>
 

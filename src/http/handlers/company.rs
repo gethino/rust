@@ -6,6 +6,7 @@ use crate::http::handlers::company_logos;
 use crate::models::{Locale, TenantPolicy, TenantUser};
 use crate::pdf::{PdfTemplate, html};
 use crate::rules::HtmlTemplate;
+use crate::support::color::{self, HexColor};
 use crate::support::phone::{self, Phone};
 
 #[laravel::input]
@@ -22,6 +23,8 @@ pub struct CompanyForm {
     #[validate(max_length(200000).message("too_long::max"), HtmlTemplate)]
     html_template: Option<String>,
     locale: Locale,
+    #[validate(required.message("required"), HexColor)]
+    brand_color: String,
     #[validate(required.message("required"), invalid = "invalid")]
     default_template: PdfTemplate,
     #[validate(required.message("required"), max_length(10).message("too_long::max"), alpha_dash.message("alpha_dash"))]
@@ -71,6 +74,7 @@ pub async fn update(Valid(form): Valid<CompanyForm>) -> laravel::Result<Redirect
         bank_details: form.bank_details,
         html_template: form.html_template.filter(|template| !template.trim().is_empty()),
         locale: form.locale,
+        brand_color: color::normalize(&form.brand_color).unwrap_or_else(|| color::DEFAULT_BRAND.to_owned()),
         default_template: form.default_template,
         proforma_prefix: form.proforma_prefix.to_uppercase(),
         invoice_prefix: form.invoice_prefix.to_uppercase(),

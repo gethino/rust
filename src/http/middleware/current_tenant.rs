@@ -4,7 +4,7 @@ use laravel::db;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
-use crate::models::{Tenant, TenantUser, User};
+use crate::models::{TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 /// Run the request against the signed-in user's current tenant database.
@@ -17,32 +17,38 @@ pub async fn resolve_tenant(
 ) -> laravel::Result<Response> {
     let session = request.session()?;
 
-    let Some(membership) = membership(user.id, session.get::<u64>("tenant_id")).await? else {
-        laravel::abort!(403, "no_tenant");
+    let memberships = TenantUser::query()
+        .with(TenantUser::tenant)
+        .filter(TenantUser::user_id.eq(user.id))
+        .order_by(TenantUser::id)
+        .get()
+        .await?;
+    let preferred = session.get::<u64>("tenant_id");
+    let active: Vec<_> = memberships
+        .iter()
+        .filter(|membership| !membership.tenant.is_disabled())
+        .collect();
+
+    let Some(membership) = active
+        .iter()
+        .find(|membership| Some(membership.tenant_id) == preferred)
+        .or(active.first())
+    else {
+        if user.is_super_admin {
+            return Ok(Redirect::to("/admin/companies").into_response());
+        }
+        if memberships.is_empty() {
+            laravel::abort!(403, "no_tenant");
+        }
+        laravel::abort!(403, "company_disabled");
     };
     session.put("tenant_id", membership.tenant_id);
 
-    let tenant = Tenant::find_or_fail(membership.tenant_id).await?;
-    let connection = databases.connect(&tenant).await?;
+    let tenant = &*membership.tenant;
+    let connection = databases.connect(tenant).await?;
 
     laravel::context::add("tenant_id", tenant.id);
     laravel::context::add("user_id", user.id);
 
     Ok(db::using_connection(&connection, next.run(request)).await)
-}
-
-async fn membership(user_id: u64, preferred: Option<u64>) -> laravel::Result<Option<TenantUser>> {
-    let memberships = TenantUser::query().filter(TenantUser::user_id.eq(user_id));
-
-    if let Some(tenant_id) = preferred
-        && let Some(membership) = memberships
-            .clone()
-            .filter(TenantUser::tenant_id.eq(tenant_id))
-            .first()
-            .await?
-    {
-        return Ok(Some(membership));
-    }
-
-    memberships.order_by(TenantUser::id).first().await
 }

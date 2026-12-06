@@ -10,6 +10,9 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+    #[default]
+    #[serde(skip)]
+    pub is_super_admin: bool,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
@@ -33,5 +36,9 @@ impl UserFactory {
 
     pub fn unverified(self) -> Self {
         self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+    }
+
+    pub fn super_admin(self) -> Self {
+        self.state(|user, _| user.is_super_admin(true))
     }
 }

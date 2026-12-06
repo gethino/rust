@@ -2,7 +2,8 @@ import { Form, router } from '@inertiajs/react';
 import { Check, ExternalLink, FileText, Paperclip, Trash2, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { AnchorButton, Button, Card, Field, Input, LinkButton, Textarea } from '@/components/ui';
+import { SuggestInput } from '@/components/Combobox';
+import { AnchorButton, Button, Card, Field, Input, LinkButton, MoneyInput, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { decimalInput, moneyInput } from '@/lib/money';
@@ -46,10 +47,8 @@ export default function ExpenseForm({ expense, categories, today }: Props) {
 
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <Field label={`${t('expenses.amount')} (${t('app.currency')})`} error={errors.amount}>
-                                    <Input
+                                    <MoneyInput
                                         name="amount"
-                                        dir="ltr"
-                                        inputMode="decimal"
                                         className="tabular-nums"
                                         defaultValue={expense ? moneyInput(expense.amount) : ''}
                                         placeholder="0.000"
@@ -69,17 +68,13 @@ export default function ExpenseForm({ expense, categories, today }: Props) {
                             </div>
 
                             <Field label={t('expenses.category')} error={errors.category}>
-                                <Input
+                                <SuggestInput
                                     name="category"
-                                    list="categories"
-                                    maxLength={60}
                                     defaultValue={expense?.category ?? ''}
+                                    suggestions={categories}
+                                    maxLength={60}
+                                    label={t('expenses.category')}
                                 />
-                                <datalist id="categories">
-                                    {categories.map((category) => (
-                                        <option key={category} value={category} />
-                                    ))}
-                                </datalist>
                             </Field>
 
                             <Field label={t('expenses.notes')} error={errors.notes}>

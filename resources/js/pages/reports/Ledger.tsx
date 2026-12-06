@@ -1,13 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowDownLeft, ArrowUpRight, BookOpen, Scale, TriangleAlert } from 'lucide-react';
 
-import { ItemCard, ItemFigures, ListView, td, th } from '@/components/ListView';
+import { ItemCard, ItemFigures, ListView, Row, td, th } from '@/components/ListView';
 import { PeriodPicker, ReportPdfButton } from '@/components/PeriodPicker';
 import { Badge, Card, EmptyState, Ltr, Money, Stat } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
-import type { PaymentMethod, Period } from '@/types';
+import type { PaymentMethod, Period, Permission } from '@/types';
 
 type LedgerEntry = {
     date: string;
@@ -39,6 +39,7 @@ interface Props {
 
 export default function Ledger({ period, entries, totals, truncated }: Props) {
     const { t } = useLocale();
+    const { permissions } = usePage().props;
     const money = (value: number) => <Money value={value} currencyClassName="text-base font-semibold" />;
     const amount = (value: number | null) => (value === null ? '—' : <Ltr>{formatMoney(value)}</Ltr>);
 
@@ -107,7 +108,7 @@ export default function Ledger({ period, entries, totals, truncated }: Props) {
                                 </thead>
                                 <tbody>
                                     {entries.map((entry) => (
-                                        <tr key={key(entry)} className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]">
+                                        <Row key={key(entry)} href={entryHref(entry, permissions)}>
                                             <td className={`${td} whitespace-nowrap text-muted`}>
                                                 <Ltr>{entry.date}</Ltr>
                                             </td>
@@ -127,13 +128,13 @@ export default function Ledger({ period, entries, totals, truncated }: Props) {
                                             <td className={`${td} text-end whitespace-nowrap`}>
                                                 {amount(entry.balance)}
                                             </td>
-                                        </tr>
+                                        </Row>
                                     ))}
                                 </tbody>
                             </table>
                         }
                         cards={entries.map((entry) => (
-                            <ItemCard key={key(entry)}>
+                            <ItemCard key={key(entry)} href={entryHref(entry, permissions)}>
                                 <div className="flex items-start justify-between gap-3">
                                     <Entry entry={entry} />
                                     <span className="text-sm whitespace-nowrap text-muted">
@@ -165,6 +166,15 @@ export default function Ledger({ period, entries, totals, truncated }: Props) {
 
 function key(entry: LedgerEntry) {
     return entry.kind === 'in' ? `in-${entry.payment_id}` : `out-${entry.expense_id}`;
+}
+
+/** Where a ledger line leads: a payment to its invoice, an expense to its edit page, when the member may open it. */
+function entryHref(entry: LedgerEntry, permissions: Permission[]): string | null {
+    if (entry.kind === 'in') {
+        return permissions.includes('invoices.view') ? `/invoices/${entry.invoice_id}` : null;
+    }
+
+    return permissions.includes('expenses.manage') ? `/expenses/${entry.expense_id}/edit` : null;
 }
 
 function Entry({ entry }: { entry: LedgerEntry }) {

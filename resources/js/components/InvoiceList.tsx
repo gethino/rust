@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { ItemCard, type ListLayout, ListView, td, th } from '@/components/ListView';
+import { ItemCard, type ListLayout, ListView, Row, td, th } from '@/components/ListView';
 import { Badge, Ltr } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
@@ -64,7 +64,7 @@ export function InvoiceList({
                             const due = balance(invoice);
 
                             return (
-                                <tr key={invoice.id} className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]">
+                                <Row key={invoice.id} href={`/invoices/${invoice.id}`}>
                                     <td className={td}>
                                         <InvoiceNumber invoice={invoice} />
                                     </td>
@@ -89,7 +89,7 @@ export function InvoiceList({
                                             </span>
                                         )}
                                     </td>
-                                </tr>
+                                </Row>
                             );
                         })}
                     </tbody>
@@ -99,7 +99,7 @@ export function InvoiceList({
                 const due = balance(invoice);
 
                 return (
-                    <ItemCard key={invoice.id}>
+                    <ItemCard key={invoice.id} href={`/invoices/${invoice.id}`}>
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                                 <InvoiceNumber invoice={invoice} />

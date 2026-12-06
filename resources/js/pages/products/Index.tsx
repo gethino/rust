@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, Package, Pencil, Plus } from 'lucide-react';
 
-import { ItemCard, LayoutSwitch, ListView, td, th, useListLayout } from '@/components/ListView';
+import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { Badge, Card, EmptyState, IconLink, LinkButton, Ltr } from '@/components/ui';
@@ -78,7 +78,7 @@ export default function ProductsIndex({ products, filters, can_manage }: Props) 
                                 </thead>
                                 <tbody>
                                     {products.data.map((product) => (
-                                        <tr key={product.id} className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]">
+                                        <Row key={product.id} href={can_manage ? `/products/${product.id}/edit` : null}>
                                             <td className={td}>
                                                 <Identity product={product} />
                                             </td>
@@ -90,13 +90,13 @@ export default function ProductsIndex({ products, filters, can_manage }: Props) 
                                                 <Price product={product} />
                                             </td>
                                             {can_manage && <td className={`${td} text-end`}>{edit(product)}</td>}
-                                        </tr>
+                                        </Row>
                                     ))}
                                 </tbody>
                             </table>
                         }
                         cards={products.data.map((product) => (
-                            <ItemCard key={product.id}>
+                            <ItemCard key={product.id} href={can_manage ? `/products/${product.id}/edit` : null}>
                                 <div className="flex items-start justify-between gap-2">
                                     <Identity product={product} />
                                     {can_manage && <div className="-my-1.5 -me-2">{edit(product)}</div>}

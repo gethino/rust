@@ -3,12 +3,13 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    company, company_logos, current_tenant, customer_archives, customers, dashboard, expense_receipts, expenses,
-    exports, invitation_acceptances, invitations, invoice_cancellations, invoice_exports, invoice_finalizations,
-    invoice_html, invoice_pdfs, invoices, locale, members, payment_reversals, payments, products, report_customers,
-    report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, sessions,
+    companies, company, company_logos, current_tenant, customer_archives, customers, dashboard, disabled_companies,
+    expense_receipts, expenses, exports, impersonations, invitation_acceptances, invitations, invoice_cancellations,
+    invoice_exports, invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, payment_reversals,
+    payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, reports,
+    roles, sessions,
 };
-use crate::http::middleware::resolve_tenant;
+use crate::http::middleware::{require_super_admin, resolve_tenant};
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -30,6 +31,15 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", sessions::destroy);
         route.put("/current-tenant", current_tenant::update);
+        route.delete("/impersonation", impersonations::destroy);
+
+        route.middleware(require_super_admin).group(|route| {
+            route.get("/admin/companies", companies::index);
+            route.post("/admin/companies", companies::store);
+            route.post("/admin/companies/{tenant}/disabled", disabled_companies::store);
+            route.delete("/admin/companies/{tenant}/disabled", disabled_companies::destroy);
+            route.post("/admin/companies/{tenant}/impersonation", impersonations::store);
+        });
 
         route.middleware(resolve_tenant).group(|route| {
             route.get("/", dashboard::show);

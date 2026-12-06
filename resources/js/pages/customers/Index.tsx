@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArchiveRestore, Mail, Pencil, Plus, Users } from 'lucide-react';
 
-import { ItemCard, LayoutSwitch, ListView, td, th, useListLayout } from '@/components/ListView';
+import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { Card, EmptyState, IconButton, IconLink, LinkButton, Ltr, WhatsApp } from '@/components/ui';
@@ -75,7 +75,7 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                                 </thead>
                                 <tbody>
                                     {customers.data.map((customer) => (
-                                        <tr key={customer.id} className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]">
+                                        <Row key={customer.id} href={`/customers/${customer.id}`}>
                                             <td className={td}>
                                                 <Identity customer={customer} />
                                             </td>
@@ -92,13 +92,13 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                                                     </div>
                                                 </td>
                                             )}
-                                        </tr>
+                                        </Row>
                                     ))}
                                 </tbody>
                             </table>
                         }
                         cards={customers.data.map((customer) => (
-                            <ItemCard key={customer.id}>
+                            <ItemCard key={customer.id} href={`/customers/${customer.id}`}>
                                 <div className="flex items-start justify-between gap-2">
                                     <Identity customer={customer} />
                                     {can_manage && (

@@ -1,0 +1,244 @@
+use app::mail::Invitation;
+use app::models::{OWNER, Tenant, User};
+use app::testing::member_of_new_tenant;
+use laravel::mail;
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+fn company<'a>(slug: &'a str, owner_email: &'a str) -> [(&'a str, &'a str); 4] {
+    [
+        ("name", "Acme"),
+        ("slug", slug),
+        ("owner_email", owner_email),
+        ("locale", "en"),
+    ]
+}
+
+#[laravel::test]
+async fn super_admins_can_create_a_company(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let mail = mail::fake();
+
+    app.post("/admin/companies")
+        .acting_as(&admin)
+        .form(company("acme", "Owner@Example.com"))
+        .await
+        .assert_redirect();
+
+    let tenant = Tenant::query().filter(Tenant::slug.eq("acme")).first_or_fail().await?;
+    app.assert_database_has(
+        "tenant_invitations",
+        json!({ "tenant_id": tenant.id, "email": "owner@example.com" }),
+    )
+    .await;
+    mail.assert_queued_where::<Invitation>(|queued| queued.has_to("owner@example.com"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn super_admins_see_every_company(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    member_of_new_tenant(OWNER).await?;
+
+    app.get("/admin/companies")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("admin/Companies");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn other_users_cannot_reach_company_administration(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get("/admin/companies").acting_as(&owner).await.assert_not_found();
+    app.post("/admin/companies")
+        .acting_as(&owner)
+        .form(company("acme", "owner@example.com"))
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_company_slug_must_be_unique_and_url_safe(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let _mail = mail::fake();
+
+    app.post("/admin/companies")
+        .acting_as(&admin)
+        .form(company("acme", "owner@example.com"))
+        .await
+        .assert_redirect();
+
+    app.post("/admin/companies")
+        .acting_as(&admin)
+        .form(company("acme", "other@example.com"))
+        .await
+        .assert_invalid_messages(&[("slug", "taken")]);
+
+    app.post("/admin/companies")
+        .acting_as(&admin)
+        .form(company("not a slug", "other@example.com"))
+        .await
+        .assert_invalid(&["slug"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_super_admin_without_a_company_lands_on_company_administration(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+
+    app.get("/")
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/companies");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admin_create_makes_a_super_admin_and_promotes_existing_users(app: Application) -> laravel::Result<()> {
+    app.command("admin:create root@example.com")
+        .await
+        .assert_successful()
+        .assert_output_contains("One-time password");
+
+    let root = User::query()
+        .filter(User::email.eq("root@example.com"))
+        .first_or_fail()
+        .await?;
+    assert!(root.is_super_admin);
+
+    let member = User::factory().create().await?;
+    let command = format!("admin:create {}", member.email);
+    app.command(&command).await.assert_successful();
+
+    assert!(User::find_or_fail(member.id).await?.is_super_admin);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn super_admins_can_disable_and_enable_a_company(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get("/").acting_as(&owner).await.assert_ok();
+
+    app.post(format!("/admin/companies/{}/disabled", tenant.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(Tenant::find_or_fail(tenant.id).await?.is_disabled());
+    app.get("/").acting_as(&owner).await.assert_forbidden();
+
+    app.delete(format!("/admin/companies/{}/disabled", tenant.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(!Tenant::find_or_fail(tenant.id).await?.is_disabled());
+    app.get("/").acting_as(&owner).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn other_users_cannot_disable_a_company(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post(format!("/admin/companies/{}/disabled", tenant.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+    assert!(!Tenant::find_or_fail(tenant.id).await?.is_disabled());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_of_a_disabled_and_an_active_company_lands_in_the_active_one(app: Application) -> laravel::Result<()> {
+    let (disabled, user) = member_of_new_tenant(OWNER).await?;
+    let (active, _) = member_of_new_tenant(OWNER).await?;
+    app::testing::join(&active, &user, OWNER).await?;
+    let mut disabled = disabled;
+    update!(disabled {
+        disabled_at: Some(laravel::now())
+    })
+    .await?;
+
+    app.get("/")
+        .acting_as(&user)
+        .with_session(json!({ "tenant_id": disabled.id }))
+        .await
+        .assert_ok()
+        .assert_session_where("tenant_id", |id: u64| id == active.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn super_admins_can_impersonate_a_company_owner(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post(format!("/admin/companies/{}/impersonation", tenant.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&owner)
+        .assert_session_where("impersonator_id", |id: u64| id == admin.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn impersonation_stops_back_into_the_super_admin(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.delete("/impersonation")
+        .acting_as(&owner)
+        .with_session(json!({ "impersonator_id": admin.id }))
+        .await
+        .assert_redirect_to("/admin/companies")
+        .assert_authenticated_as(&admin)
+        .assert_session_missing("impersonator_id");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn stopping_without_impersonating_is_not_found(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.delete("/impersonation").acting_as(&owner).await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn other_users_cannot_impersonate_and_disabled_companies_cannot_be_entered(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let url = format!("/admin/companies/{}/impersonation", tenant.id);
+
+    app.post(&url).acting_as(&owner).await.assert_not_found();
+
+    let mut tenant = tenant;
+    update!(tenant {
+        disabled_at: Some(laravel::now())
+    })
+    .await?;
+    app.post(&url).acting_as(&admin).await.assert_not_found();
+
+    Ok(())
+}

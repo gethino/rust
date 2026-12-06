@@ -105,6 +105,44 @@ async fn only_a_contact_person_keeps_a_company_name(app: Application) -> laravel
 }
 
 #[laravel::test]
+async fn a_location_is_kept_and_the_form_suggests_companies_already_on_file(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([
+            ("kind", "person_in_company"),
+            ("company_name", "Amly School"),
+            ("name", "Omar"),
+            ("phone", "0912345678"),
+            ("location", "https://maps.app.goo.gl/abc123"),
+        ])
+        .await
+        .assert_redirect();
+    app.post("/customers")
+        .acting_as(&owner)
+        .form([
+            ("kind", "company"),
+            ("name", "Sahara Supplies"),
+            ("phone", "0922345678"),
+        ])
+        .await
+        .assert_redirect();
+
+    let customers = customers_of(&tenant).await?;
+    assert_eq!(customers[0].location.as_deref(), Some("https://maps.app.goo.gl/abc123"));
+    assert_eq!(customers[1].location, None);
+
+    app.get("/customers/create")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("companies", json!(["Amly School", "Sahara Supplies"]));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn phones_must_be_reachable_numbers(app: Application) -> laravel::Result<()> {
     let (_, owner) = member_of_new_tenant(OWNER).await?;
 

@@ -28,6 +28,8 @@ pub struct Customer {
     pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// A Google Maps link or a copied address. Last, as the column was added after the others.
+    pub location: Option<String>,
 }
 
 pub struct CustomerPolicy;

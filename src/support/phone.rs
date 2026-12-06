@@ -23,6 +23,56 @@ pub fn normalize(phone: &str) -> String {
     }
 }
 
+/// The number the importer stores for customers who had none; it is never shown as a real number.
+pub const PLACEHOLDER: &str = "+218000000000";
+
+/// Country calling codes the business is likely to meet; others are grouped by threes after the plus sign.
+const COUNTRY_CODES: [&str; 30] = [
+    "1", "7", "20", "30", "31", "33", "34", "39", "44", "49", "90", "212", "213", "216", "218", "249", "252", "253",
+    "961", "962", "963", "964", "965", "966", "967", "968", "971", "972", "973", "974",
+];
+
+/// An E.164 number in groups for reading: `+218917141518` becomes `+218 91 714 1518`. Mirrors the frontend's
+/// `formatPhone`; stored numbers stay plain E.164.
+pub fn display(e164: &str) -> String {
+    let digits: String = e164.chars().filter(char::is_ascii_digit).collect();
+    let code = [3, 2, 1]
+        .into_iter()
+        .filter_map(|length| digits.get(..length))
+        .find(|candidate| COUNTRY_CODES.contains(candidate));
+    let Some(code) = code else {
+        return format!("+{}", grouped(&digits, &[3, 3, 4]));
+    };
+
+    let sizes: &[usize] = if code == "218" { &[2, 3, 4] } else { &[3, 3, 4] };
+    let national = &digits[code.len()..];
+
+    if national.is_empty() {
+        format!("+{code}")
+    } else {
+        format!("+{code} {}", grouped(national, sizes))
+    }
+}
+
+fn grouped(digits: &str, sizes: &[usize]) -> String {
+    let mut parts = Vec::new();
+    let mut rest = digits;
+
+    for size in sizes {
+        if rest.is_empty() {
+            break;
+        }
+        let (part, tail) = rest.split_at(rest.len().min(*size));
+        parts.push(part);
+        rest = tail;
+    }
+    if !rest.is_empty() {
+        parts.push(rest);
+    }
+
+    parts.join(" ")
+}
+
 /// E.164 allows at most 15 digits; anything under 8 can't be a reachable number.
 pub fn is_valid(e164: &str) -> bool {
     (8..=15).contains(&e164.trim_start_matches('+').len())
@@ -66,7 +116,14 @@ impl ValidationRule for Phone {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_valid, normalize, search_digits};
+    use super::{display, is_valid, normalize, search_digits};
+
+    #[test]
+    fn it_groups_numbers_for_reading() {
+        assert_eq!(display("+218917141518"), "+218 91 714 1518");
+        assert_eq!(display("+442079460958"), "+44 207 946 0958");
+        assert_eq!(display("+97430044160"), "+974 300 441 60");
+    }
 
     #[test]
     fn it_normalizes_to_e164() {

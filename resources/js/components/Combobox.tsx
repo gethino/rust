@@ -1,5 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { nameCase } from '@/components/ui';
+import { useLocale } from '@/lib/i18n';
 
 const limit = 50;
 
@@ -8,9 +12,47 @@ export function searchable(text: string): string {
     return text.toLowerCase().replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
 }
 
+/** Where the open list goes: under the input, or above it when the screen has no room below. */
+function useListPosition(input: React.RefObject<HTMLInputElement | null>, open: boolean) {
+    const [style, setStyle] = useState<React.CSSProperties>({});
+
+    useLayoutEffect(() => {
+        if (!open) return;
+
+        const place = () => {
+            const box = input.current?.getBoundingClientRect();
+            if (!box) return;
+
+            const below = window.innerHeight - box.bottom - 12;
+            const above = box.top - 12;
+            const flip = below < 200 && above > below;
+
+            setStyle({
+                position: 'fixed',
+                left: box.left,
+                width: box.width,
+                maxHeight: Math.min(320, flip ? above : below),
+                ...(flip ? { bottom: window.innerHeight - box.top + 4 } : { top: box.bottom + 4 }),
+            });
+        };
+
+        place();
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+
+        return () => {
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
+        };
+    }, [input, open]);
+
+    return style;
+}
+
 /**
  * A type-to-search list. `extra` is an always-available last option (such as "add as a custom line")
- * for the current query.
+ * for the current query. With `text`, it is a free-text field with suggestions: typing calls `onText`, and
+ * choosing a suggestion calls `onSelect`. The list floats above the page, so cards never clip it.
  */
 export function Combobox<T>({
     items,
@@ -26,6 +68,11 @@ export function Combobox<T>({
     empty,
     invalid = false,
     autoFocus,
+    text,
+    onText,
+    name,
+    maxLength,
+    compact = false,
 }: {
     items: T[];
     matches: (item: T, query: string) => boolean;
@@ -35,24 +82,36 @@ export function Combobox<T>({
     /** What the input shows while the user isn't typing. */
     selectedText?: string;
     extra?: (query: string) => { label: ReactNode; select: () => void } | null;
-    icon: LucideIcon;
+    icon?: LucideIcon;
     placeholder: string;
     label: string;
     empty: string;
     invalid?: boolean;
     autoFocus?: boolean;
+    /** Free-text mode: the field's text, kept by the caller. */
+    text?: string;
+    onText?: (text: string) => void;
+    name?: string;
+    maxLength?: number;
+    /** The 44px height of other fields, instead of the 48px search height. */
+    compact?: boolean;
 }) {
     const id = useId();
+    const { dir } = useLocale();
+    const input = useRef<HTMLInputElement>(null);
+    const free = text !== undefined;
     const [query, setQuery] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    const listStyle = useListPosition(input, open);
     // -1 until the user types or arrows to an option, so a bare Enter picks nothing by accident.
     const [active, setActive] = useState(-1);
 
-    const terms = searchable(query ?? '')
+    const typed = free ? text : query;
+    const terms = searchable(typed ?? '')
         .split(/\s+/)
         .filter(Boolean);
     const found = items.filter((item) => terms.every((term) => matches(item, term))).slice(0, limit);
-    const custom = query?.trim() ? (extra?.(query.trim()) ?? null) : null;
+    const custom = typed?.trim() ? (extra?.(typed.trim()) ?? null) : null;
     const options = [
         ...found.map((item) => ({ key: itemKey(item), label: renderItem(item), select: () => onSelect(item) })),
         ...(custom ? [{ key: 'extra', ...custom }] : []),
@@ -67,11 +126,16 @@ export function Combobox<T>({
 
     return (
         <div className="relative">
-            <Icon
-                aria-hidden
-                className="pointer-events-none absolute start-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted"
-            />
+            {Icon && (
+                <Icon
+                    aria-hidden
+                    className="pointer-events-none absolute start-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted"
+                />
+            )}
             <input
+                ref={input}
+                name={name}
+                maxLength={maxLength}
                 type="text"
                 role="combobox"
                 aria-label={label}
@@ -83,9 +147,9 @@ export function Combobox<T>({
                 autoComplete="off"
                 autoFocus={autoFocus}
                 placeholder={placeholder}
-                value={query ?? selectedText}
+                value={free ? text : (query ?? selectedText)}
                 onFocus={(event) => {
-                    event.target.select();
+                    if (!free) event.target.select();
                     setOpen(true);
                 }}
                 onBlur={() => {
@@ -94,8 +158,12 @@ export function Combobox<T>({
                     setActive(-1);
                 }}
                 onChange={(event) => {
-                    setQuery(event.target.value);
-                    setActive(0);
+                    if (free) {
+                        onText?.(event.target.value);
+                    } else {
+                        setQuery(event.target.value);
+                    }
+                    setActive(free ? -1 : 0);
                     setOpen(true);
                 }}
                 onKeyDown={(event) => {
@@ -119,36 +187,82 @@ export function Combobox<T>({
                         setActive(-1);
                     }
                 }}
-                className={`block min-h-12 w-full rounded-[10px] border bg-surface ps-10 pe-3.5 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15 dark:bg-white/5 ${invalid ? 'border-danger' : 'border-line'}`}
+                className={`block ${compact ? 'min-h-11' : 'min-h-12'} w-full rounded-[10px] border bg-surface ${Icon ? 'ps-10 pe-3.5' : 'px-3.5'} text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15 dark:bg-white/5 ${invalid ? 'border-danger' : 'border-line'}`}
             />
-            {open && (
-                <ul
-                    id={`${id}-list`}
-                    role="listbox"
-                    aria-label={label}
-                    className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
-                >
-                    {options.length === 0 ? (
-                        <li className="px-3 py-3 text-sm text-muted">{empty}</li>
-                    ) : (
-                        options.map((option, index) => (
-                            <li
-                                key={option.key}
-                                id={`${id}-${index}`}
-                                role="option"
-                                aria-selected={index === active}
-                                // Keep focus in the input so the list doesn't close before the click lands.
-                                onMouseDown={(event) => event.preventDefault()}
-                                onMouseEnter={() => setActive(index)}
-                                onClick={() => choose(index)}
-                                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm ${index === active ? 'bg-brand-soft text-brand-text' : ''}`}
-                            >
-                                {option.label}
-                            </li>
-                        ))
-                    )}
-                </ul>
-            )}
+            {open &&
+                !(free && options.length === 0) &&
+                createPortal(
+                    <ul
+                        id={`${id}-list`}
+                        role="listbox"
+                        aria-label={label}
+                        dir={dir}
+                        style={listStyle}
+                        className="z-50 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
+                    >
+                        {options.length === 0 ? (
+                            <li className="px-3 py-3 text-sm text-muted">{empty}</li>
+                        ) : (
+                            options.map((option, index) => (
+                                <li
+                                    key={option.key}
+                                    id={`${id}-${index}`}
+                                    role="option"
+                                    aria-selected={index === active}
+                                    // Keep focus in the input so the list doesn't close before the click lands.
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onMouseEnter={() => setActive(index)}
+                                    onClick={() => choose(index)}
+                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm ${index === active ? 'bg-brand-soft text-brand-text' : ''}`}
+                                >
+                                    {option.label}
+                                </li>
+                            ))
+                        )}
+                    </ul>,
+                    document.body,
+                )}
         </div>
+    );
+}
+
+/** A free-text field that suggests values already in use, such as categories; typing a new value is fine. */
+export function SuggestInput({
+    name,
+    defaultValue = '',
+    suggestions,
+    maxLength,
+    label,
+    placeholder = '',
+    caseNames = false,
+}: {
+    name: string;
+    defaultValue?: string;
+    suggestions: string[];
+    maxLength?: number;
+    label: string;
+    placeholder?: string;
+    /** Show English names in Sentence Case as they are typed. */
+    caseNames?: boolean;
+}) {
+    const [text, setText] = useState(defaultValue);
+    const change = (value: string) => setText(caseNames ? nameCase(value) : value);
+
+    return (
+        <Combobox
+            compact
+            items={suggestions}
+            matches={(suggestion, term) => searchable(suggestion).includes(term)}
+            itemKey={(suggestion) => suggestion}
+            renderItem={(suggestion) => <span className="truncate">{suggestion}</span>}
+            text={text}
+            onText={change}
+            onSelect={change}
+            name={name}
+            maxLength={maxLength}
+            label={label}
+            placeholder={placeholder}
+            empty=""
+        />
     );
 }

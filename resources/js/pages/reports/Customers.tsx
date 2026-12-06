@@ -2,7 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { ItemCard, ItemFigures, ListView, td, th } from '@/components/ListView';
+import { ItemCard, ItemFigures, ListView, Row, td, th } from '@/components/ListView';
 import { PeriodPicker, ReportPdfButton } from '@/components/PeriodPicker';
 import { Card, EmptyState, Ltr } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -73,9 +73,9 @@ export default function Customers({ period, rows, totals }: Props) {
                                 </thead>
                                 <tbody>
                                     {rows.map((row) => (
-                                        <tr
+                                        <Row
                                             key={row.customer_id}
-                                            className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]"
+                                            href={canOpen ? `/customers/${row.customer_id}` : null}
                                         >
                                             <td className={td}>
                                                 <Customer row={row} canOpen={canOpen} />
@@ -85,7 +85,7 @@ export default function Customers({ period, rows, totals }: Props) {
                                                     <Ltr>{value(row)}</Ltr>
                                                 </td>
                                             ))}
-                                        </tr>
+                                        </Row>
                                     ))}
                                 </tbody>
                                 <tfoot>
@@ -102,7 +102,7 @@ export default function Customers({ period, rows, totals }: Props) {
                         }
                         cards={[
                             ...rows.map((row) => (
-                                <ItemCard key={row.customer_id}>
+                                <ItemCard key={row.customer_id} href={canOpen ? `/customers/${row.customer_id}` : null}>
                                     <Customer row={row} canOpen={canOpen} />
                                     <ItemFigures items={figures(row)} />
                                 </ItemCard>

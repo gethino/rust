@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::models::{Invoice, InvoiceStatus, Locale, Scale, Tenant};
 use crate::support::money::MILLI;
+use crate::support::phone;
 
 /// The business printed on every page: its name, contacts, bank details and logo.
 pub struct Letterhead {
@@ -39,7 +40,7 @@ impl Letterhead {
             locale: tenant.locale,
             company: Company {
                 name: tenant.name.clone(),
-                phone: tenant.phone.clone(),
+                phone: tenant.phone.as_deref().map(phone::display),
                 address: tenant.address.clone(),
                 bank_details: tenant.bank_details.clone(),
             },
@@ -114,7 +115,11 @@ impl InvoiceDocument {
             customer: Customer {
                 name: customer.name.clone(),
                 company: customer.company_name.clone(),
-                phone: customer.phone.clone(),
+                phone: if customer.phone == phone::PLACEHOLDER {
+                    String::new()
+                } else {
+                    phone::display(&customer.phone)
+                },
                 address: customer.address.clone(),
             },
             items: invoice

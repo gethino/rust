@@ -66,7 +66,7 @@
   set block(spacing: 0.5em)
   block(text(weight: "semibold", customer.name))
   if customer.company != none { block(customer.company) }
-  block(lr(customer.phone))
+  if customer.phone != "" { block(lr(customer.phone)) }
   if customer.address != none { text(fill: muted, paragraphs(customer.address, alignment: alignment)) }
 }
 

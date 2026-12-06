@@ -1,8 +1,8 @@
 import { Form, router } from '@inertiajs/react';
-import { useRef, useState } from 'react';
 import { Check, FileUp, ImageUp, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 
-import { Button, Card, Field, Input, Select, Textarea } from '@/components/ui';
+import { Button, Card, Field, Input, NameInput, PhoneInput, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Locale, PdfTemplate } from '@/types';
@@ -14,6 +14,7 @@ interface Props {
         address: string | null;
         bank_details: string | null;
         locale: Locale;
+        brand_color: string;
         proforma_prefix: string;
         invoice_prefix: string;
     };
@@ -37,17 +38,21 @@ export default function Company({ company, default_template, templates, html_tem
                     {({ errors, processing }) => (
                         <>
                             <Field label={t('company.name')} error={errors.name}>
-                                <Input name="name" defaultValue={company.name} required />
-                            </Field>
-                            <Field label={t('company.phone')} error={errors.phone}>
-                                <Input
-                                    name="phone"
-                                    type="tel"
-                                    dir="ltr"
-                                    inputMode="tel"
-                                    defaultValue={company.phone ?? ''}
+                                <NameInput
+                                    name="name"
+                                    defaultValue={company.name}
+                                    placeholder={t('company.name_hint')}
+                                    required
                                 />
                             </Field>
+                            <Field label={t('company.phone')} error={errors.phone}>
+                                <PhoneInput
+                                    name="phone"
+                                    defaultValue={company.phone ?? ''}
+                                    placeholder={t('customers.phone_hint')}
+                                />
+                            </Field>
+                            <BrandColorField initial={company.brand_color} error={errors.brand_color} />
                             <Field label={t('company.address')} error={errors.address}>
                                 <Textarea name="address" defaultValue={company.address ?? ''} />
                             </Field>
@@ -252,5 +257,67 @@ function Logo({ url, companyName }: { url: string | null; companyName: string })
                 )}
             </Form>
         </Card>
+    );
+}
+
+const presets = [
+    ['green', '#22b573'],
+    ['blue', '#2f80ed'],
+    ['purple', '#7c5cfc'],
+    ['teal', '#14b8a6'],
+    ['orange', '#f97316'],
+    ['red', '#ef4444'],
+    ['pink', '#ec4899'],
+    ['slate', '#475569'],
+] as const;
+
+const hex = /^#?[0-9a-f]{6}$/i;
+
+/** The accent color: a few ready colors, or any hex code typed in. */
+function BrandColorField({ initial, error }: { initial: string; error?: string }) {
+    const { t, tMessage } = useLocale();
+    const [color, setColor] = useState(initial);
+    const valid = hex.test(color);
+    const value = valid ? `#${color.replace('#', '').toLowerCase()}` : '';
+
+    return (
+        <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 text-[13px] font-medium">{t('company.brand_color')}</legend>
+            <div className="flex flex-wrap items-center gap-2">
+                {presets.map(([name, preset]) => (
+                    <button
+                        key={name}
+                        type="button"
+                        title={t(`brand.${name}`)}
+                        aria-label={t(`brand.${name}`)}
+                        aria-pressed={value === preset}
+                        onClick={() => setColor(preset)}
+                        style={{ backgroundColor: preset }}
+                        className="flex size-8 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-surface focus-visible:ring-2 focus-visible:ring-ink aria-pressed:ring-2 aria-pressed:ring-ink [&>svg]:opacity-0 aria-pressed:[&>svg]:opacity-100"
+                    >
+                        <Check aria-hidden className="size-4" />
+                    </button>
+                ))}
+                <span
+                    aria-hidden
+                    style={{ backgroundColor: value || 'transparent' }}
+                    className="ms-2 size-8 shrink-0 rounded-full border border-line"
+                />
+                <Input
+                    name="brand_color"
+                    dir="ltr"
+                    value={color}
+                    onChange={(event) => setColor(event.target.value.trim())}
+                    onBlur={() => valid && setColor(value)}
+                    maxLength={7}
+                    placeholder="#22b573"
+                    aria-label={t('company.brand_hex')}
+                    aria-invalid={!valid || undefined}
+                    className="max-w-32 font-mono uppercase"
+                />
+            </div>
+            <p className="text-xs text-muted">{t('company.brand_color_hint')}</p>
+            {(error || !valid) && <span className="text-sm text-danger-text">{tMessage(error ?? 'invalid')}</span>}
+        </fieldset>
     );
 }

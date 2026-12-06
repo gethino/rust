@@ -6,7 +6,7 @@ use laravel::validation::invalid;
 
 use crate::actions;
 use crate::http::handlers::dashboard;
-use crate::models::{TenantInvitation, User};
+use crate::models::{Tenant, TenantInvitation, User};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -32,6 +32,9 @@ pub async fn store(
     let invitation = tenant_invitation;
     if !invitation.is_pending() {
         invalid!(password => "invitation_expired");
+    }
+    if Tenant::find_or_fail(invitation.tenant_id).await?.is_disabled() {
+        invalid!(password => "company_disabled");
     }
 
     let user = match User::query().filter(User::email.eq(&invitation.email)).first().await? {

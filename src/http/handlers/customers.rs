@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update as save};
@@ -70,6 +72,8 @@ pub struct CustomerForm {
     email: Option<String>,
     #[validate(max_length(1000).message("too_long::max"))]
     address: Option<String>,
+    #[validate(max_length(2000).message("too_long::max"))]
+    location: Option<String>,
 }
 
 impl CustomerForm {
@@ -125,7 +129,7 @@ pub async fn create() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "customers/Form",
-        props! { customer => None::<Customer> },
+        props! { customer => None::<Customer>, companies => company_names().await? },
     ))
 }
 
@@ -140,6 +144,7 @@ pub async fn store(Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect
         phone: phone::normalize(&form.phone),
         email: form.email.as_deref(),
         address: form.address.as_deref(),
+        location: form.location.as_deref(),
     })
     .await?;
 
@@ -211,7 +216,10 @@ pub async fn edit(customer: Customer) -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
     member.authorize(CustomerPolicy::update, &customer).await?;
 
-    Ok(inertia::render("customers/Form", props! { customer => Some(customer) }))
+    Ok(inertia::render(
+        "customers/Form",
+        props! { customer => Some(customer), companies => company_names().await? },
+    ))
 }
 
 pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect> {
@@ -225,12 +233,33 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
         phone: phone::normalize(&form.phone),
         email: form.email.clone(),
         address: form.address.clone(),
+        location: form.location.clone(),
     })
     .await?;
 
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(index))
+}
+
+/// Companies already on file, to suggest when entering a contact person: companies themselves and the
+/// company names written on contacts.
+async fn company_names() -> laravel::Result<Vec<String>> {
+    let mut names: BTreeSet<String> = Customer::query()
+        .filter(Customer::company_name.is_not_null())
+        .pluck(Customer::company_name)
+        .await?
+        .into_iter()
+        .flatten()
+        .collect();
+    names.extend(
+        Customer::query()
+            .filter(Customer::kind.eq(CustomerKind::Company))
+            .pluck(Customer::name)
+            .await?,
+    );
+
+    Ok(names.into_iter().collect())
 }
 
 /// The user's unexpired exports for this customer, newest first.

@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Wallet } from 'lucide-react';
 
-import { ItemCard, LayoutSwitch, ListView, td, th, useListLayout } from '@/components/ListView';
+import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { StepLink } from '@/components/PeriodPicker';
@@ -156,7 +156,7 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                                 </thead>
                                 <tbody>
                                     {expenses.data.map((expense) => (
-                                        <tr key={expense.id} className="hover:bg-canvas/60 dark:hover:bg-white/[0.03]">
+                                        <Row key={expense.id} href={can_manage ? `/expenses/${expense.id}/edit` : null}>
                                             <td className={`${td} whitespace-nowrap text-muted`}>
                                                 <Ltr>{expense.spent_at}</Ltr>
                                             </td>
@@ -174,13 +174,13 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                                                 <Ltr>{formatMoney(expense.amount)}</Ltr>
                                             </td>
                                             <td className={`${td} w-0 py-1`}>{actions(expense)}</td>
-                                        </tr>
+                                        </Row>
                                     ))}
                                 </tbody>
                             </table>
                         }
                         cards={expenses.data.map((expense) => (
-                            <ItemCard key={expense.id}>
+                            <ItemCard key={expense.id} href={can_manage ? `/expenses/${expense.id}/edit` : null}>
                                 <div className="flex items-start justify-between gap-2">
                                     <Title expense={expense} canManage={can_manage} />
                                     <div className="-my-1.5 -me-2">{actions(expense)}</div>

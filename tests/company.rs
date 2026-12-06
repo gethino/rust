@@ -25,6 +25,7 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
             ("name", "Acme Trading"),
             ("phone", "091 234 5678"),
             ("locale", "en"),
+            ("brand_color", "2F80ED"),
             ("default_template", "classic"),
             ("proforma_prefix", "pf"),
             ("invoice_prefix", "INV"),
@@ -36,6 +37,7 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
     assert_eq!(tenant.name, "Acme Trading");
     assert_eq!(tenant.phone.as_deref(), Some("+218912345678"));
     assert_eq!(tenant.locale, Locale::En);
+    assert_eq!(tenant.brand_color, "#2f80ed");
     assert_eq!(tenant.proforma_prefix, "PF");
     assert_eq!(tenant.default_template, PdfTemplate::Classic);
 
@@ -43,7 +45,8 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .equals("locale", "en");
+        .equals("locale", "en")
+        .equals("tenant.brand", "#2f80ed");
 
     Ok(())
 }
@@ -62,12 +65,20 @@ async fn company_settings_require_permission_and_valid_input(app: Application) -
             ("name", ""),
             ("phone", "123"),
             ("locale", "fr"),
+            ("brand_color", "chartreuse"),
             ("default_template", "fancy"),
             ("proforma_prefix", "P F"),
             ("invoice_prefix", "INV"),
         ])
         .await
-        .assert_invalid(&["name", "phone", "locale", "default_template", "proforma_prefix"]);
+        .assert_invalid(&[
+            "name",
+            "phone",
+            "locale",
+            "brand_color",
+            "default_template",
+            "proforma_prefix",
+        ]);
 
     Ok(())
 }

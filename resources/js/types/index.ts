@@ -31,6 +31,7 @@ export interface Customer {
     phone: string;
     email: string | null;
     address: string | null;
+    location: string | null;
     archived_at: string | null;
 }
 

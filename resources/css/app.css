@@ -55,6 +55,19 @@
     --info-text: #60a5fa;
 }
 
+/* A business picks its accent as a hex color (`--brand-hex` on <html>); the other shades are mixed from it. */
+html[data-brand='custom'] {
+    --brand: var(--brand-hex);
+    --brand-strong: color-mix(in srgb, var(--brand-hex) 78%, black);
+    --brand-soft: color-mix(in srgb, var(--brand-hex) 12%, white);
+    --brand-text: color-mix(in srgb, var(--brand-hex) 62%, black);
+}
+
+html.dark[data-brand='custom'] {
+    --brand-soft: color-mix(in srgb, var(--brand-hex) 22%, #0f172a);
+    --brand-text: color-mix(in srgb, var(--brand-hex) 55%, white);
+}
+
 @theme inline {
     --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
     --color-canvas: var(--canvas);
@@ -93,4 +106,32 @@
         outline: 2px solid var(--color-brand);
         outline-offset: 2px;
     }
+}
+
+@layer components {
+    /* The native arrow ignores the field's padding and hugs the edge, so draw our own, inset and mirrored in RTL. */
+    .select-chevron {
+        appearance: none;
+        padding-inline-end: 2.75rem;
+        background-repeat: no-repeat;
+        background-size: 1rem;
+        background-position: right 1rem center;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+
+    [dir='rtl'] .select-chevron {
+        background-position: left 1rem center;
+    }
+
+    .dark .select-chevron {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+}
+
+/* Chrome ignores text-align on date fields; push the date to the right edge, beside the calendar icon, in Arabic. */
+[dir='rtl'] input[type='date']::-webkit-datetime-edit {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    padding-inline: 0 0.5rem;
 }

@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { mapUrl } from '@/lib/phone';
+
 import { InvoiceList, statusTabs } from '@/components/InvoiceList';
 import { LayoutSwitch, useListLayout } from '@/components/ListView';
 import { Tabs } from '@/components/ListToolbar';
@@ -126,6 +128,19 @@ export default function CustomerShow({
                             <li className="flex items-start gap-2 py-2">
                                 <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
                                 <span className="whitespace-pre-line">{customer.address}</span>
+                            </li>
+                        )}
+                        {customer.location && (
+                            <li>
+                                <a
+                                    href={mapUrl(customer.location)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex min-h-11 items-center gap-2 font-medium text-brand-text hover:underline"
+                                >
+                                    <MapPin aria-hidden className="size-4 shrink-0" />
+                                    {t('customers.open_map')}
+                                </a>
                             </li>
                         )}
                     </ul>

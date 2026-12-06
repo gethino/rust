@@ -15,11 +15,15 @@ pub async fn update(
     session: Session,
     Valid(form): Valid<SwitchTenant>,
 ) -> laravel::Result<Redirect> {
-    let is_member = TenantUser::query()
+    let membership = TenantUser::query()
+        .with(TenantUser::tenant)
         .filter(TenantUser::user_id.eq(user.id) & TenantUser::tenant_id.eq(form.tenant_id))
-        .exists()
+        .first()
         .await?;
-    laravel::abort_unless(is_member, 404)?;
+    laravel::abort_unless(
+        membership.is_some_and(|membership| !membership.tenant.is_disabled()),
+        404,
+    )?;
 
     session.put("tenant_id", form.tenant_id);
 

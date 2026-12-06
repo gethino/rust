@@ -3,9 +3,22 @@ import { Check, PackagePlus, Plus, Trash2, TriangleAlert, UserRound } from 'luci
 import { type ReactNode, useRef } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
-import { Button, Card, Field, IconButton, Input, LinkButton, Ltr, Select, Textarea } from '@/components/ui';
+import {
+    Button,
+    Card,
+    Field,
+    IconButton,
+    Input,
+    LinkButton,
+    Ltr,
+    MoneyInput,
+    Phone,
+    Select,
+    Textarea,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
+import { isPlaceholderPhone } from '@/lib/phone';
 import { decimalInput, formatMoney, formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
 import type { InvoiceDetail, Scale } from '@/types';
 
@@ -109,6 +122,18 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
         }
     };
 
+    const productOption = (product: ProductOption) => (
+        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+            <span className="min-w-0">
+                <span className="block truncate font-medium">{product.name}</span>
+                {product.category && <span className="block truncate text-xs text-muted">{product.category}</span>}
+            </span>
+            <span className="text-xs whitespace-nowrap text-muted">
+                <Ltr>{formatMoney(product.default_price)}</Ltr> / {t(`scale.${product.scale}`)}
+            </span>
+        </span>
+    );
+
     const unplaced = Object.entries(errors).filter(
         ([key, message]) => message && !formFields.includes(key) && !/^items\.\d+\.\w+$/.test(key),
     );
@@ -169,7 +194,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                             )}
                                         </span>
                                         <span className="text-xs text-muted">
-                                            <Ltr>{option.phone}</Ltr>
+                                            <Phone phone={option.phone} />
                                         </span>
                                     </span>
                                 )}
@@ -182,10 +207,11 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                 invalid={Boolean(errors.customer_id)}
                                 autoFocus={!invoice && !customer}
                             />
-                            {customer && (
+                            {customer && (customer.company_name || !isPlaceholderPhone(customer.phone)) && (
                                 <span className="text-xs text-muted">
-                                    {customer.company_name && `${customer.company_name} · `}
-                                    <Ltr>{customer.phone}</Ltr>
+                                    {customer.company_name}
+                                    {customer.company_name && !isPlaceholderPhone(customer.phone) && ' · '}
+                                    {!isPlaceholderPhone(customer.phone) && <Phone phone={customer.phone} />}
                                 </span>
                             )}
                             <FieldError message={errors.customer_id} />
@@ -219,21 +245,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                 searchable(`${product.name} ${product.category ?? ''}`).includes(term)
                             }
                             itemKey={(product) => product.id}
-                            renderItem={(product) => (
-                                <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                                    <span className="min-w-0">
-                                        <span className="block truncate font-medium">{product.name}</span>
-                                        {product.category && (
-                                            <span className="block truncate text-xs text-muted">
-                                                {product.category}
-                                            </span>
-                                        )}
-                                    </span>
-                                    <span className="text-xs whitespace-nowrap text-muted">
-                                        <Ltr>{formatMoney(product.default_price)}</Ltr> / {t(`scale.${product.scale}`)}
-                                    </span>
-                                </span>
-                            )}
+                            renderItem={productOption}
                             onSelect={(product) =>
                                 addLine({
                                     product_id: product.id,
@@ -296,19 +308,47 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                                 error={error('description') ?? error('product_id')}
                                                 className="col-span-2 md:col-span-1"
                                             >
-                                                <Input
-                                                    value={line.description}
-                                                    onChange={(event) =>
-                                                        updateLine(index, { description: event.target.value })
+                                                <Combobox
+                                                    compact
+                                                    items={products}
+                                                    matches={(product, term) =>
+                                                        searchable(
+                                                            `${product.name} ${product.category ?? ''}`,
+                                                        ).includes(term)
+                                                    }
+                                                    itemKey={(product) => product.id}
+                                                    renderItem={productOption}
+                                                    text={line.description}
+                                                    onText={(description) =>
+                                                        updateLine(index, {
+                                                            description,
+                                                            product_id:
+                                                                products.find(
+                                                                    (product) => product.id === line.product_id,
+                                                                )?.name === description
+                                                                    ? line.product_id
+                                                                    : null,
+                                                        })
+                                                    }
+                                                    onSelect={(product) =>
+                                                        updateLine(index, {
+                                                            product_id: product.id,
+                                                            description: product.name,
+                                                            scale: product.scale,
+                                                            unit_price: line.unit_price.trim()
+                                                                ? line.unit_price
+                                                                : moneyInput(product.default_price),
+                                                        })
                                                     }
                                                     maxLength={255}
-                                                    aria-invalid={Boolean(error('description')) || undefined}
+                                                    label={t('invoices.description')}
+                                                    placeholder={t('invoices.description')}
+                                                    empty={t('invoices.no_products')}
+                                                    invalid={Boolean(error('description'))}
                                                 />
                                             </LineField>
                                             <LineField label="invoices.quantity" error={error('quantity')}>
-                                                <Input
-                                                    dir="ltr"
-                                                    inputMode="decimal"
+                                                <MoneyInput
                                                     value={line.quantity}
                                                     onChange={(event) =>
                                                         updateLine(index, { quantity: event.target.value })
@@ -338,9 +378,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                                 </Select>
                                             </LineField>
                                             <LineField label="invoices.unit_price" error={error('unit_price')}>
-                                                <Input
-                                                    dir="ltr"
-                                                    inputMode="decimal"
+                                                <MoneyInput
                                                     placeholder="0.000"
                                                     value={line.unit_price}
                                                     onChange={(event) =>
@@ -414,9 +452,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                 label={`${t('invoices.discount')} (${t('app.currency')})`}
                                 error={errors.discount_amount}
                             >
-                                <Input
-                                    dir="ltr"
-                                    inputMode="decimal"
+                                <MoneyInput
                                     placeholder="0.000"
                                     value={data.discount_amount}
                                     onChange={(event) => setData('discount_amount', event.target.value)}

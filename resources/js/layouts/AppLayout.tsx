@@ -31,9 +31,15 @@ interface NavItem {
     icon: LucideIcon;
     /** Shown when the member has this permission, or any of a list. */
     permission?: Permission | Permission[];
+    /** Shown only to platform super admins. */
+    superAdmin?: boolean;
 }
 
 const navigation: { label: TranslationKey; items: NavItem[] }[] = [
+    {
+        label: 'app.platform',
+        items: [{ href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true }],
+    },
     { label: 'app.overview', items: [{ href: '/', label: 'app.dashboard', icon: LayoutDashboard }] },
     {
         label: 'app.sales',
@@ -120,6 +126,7 @@ export default function AppLayout({
             )}
 
             <div className="lg:ps-65">
+                <ImpersonationBanner />
                 <Header onMenu={() => setOpen(true)} />
 
                 <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:gap-6 lg:p-6">
@@ -141,10 +148,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const groups = navigation
         .map((group) => ({
             ...group,
-            items: group.items.filter(
-                (item) =>
-                    !item.permission ||
-                    [item.permission].flat().some((permission) => props.permissions.includes(permission)),
+            items: group.items.filter((item) =>
+                item.superAdmin
+                    ? props.auth?.isSuperAdmin
+                    : !item.permission ||
+                      [item.permission].flat().some((permission) => props.permissions.includes(permission)),
             ),
         }))
         .filter((group) => group.items.length > 0);
@@ -195,7 +203,7 @@ function TenantSwitcher() {
 
     const name = (
         <span className="grid min-w-0 leading-tight">
-            <span className="truncate font-bold">{tenant?.name}</span>
+            <span className="truncate font-bold">{tenant?.name ?? t('app.platform')}</span>
             <span className="text-xs font-medium text-brand-text">{t('app.tagline')}</span>
         </span>
     );
@@ -233,11 +241,16 @@ function UserCard() {
             <Avatar name={auth?.name ?? ''} />
             <div className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm font-semibold">{auth?.name}</span>
-                <bdi dir="ltr" className="truncate text-start text-xs text-muted">
+                <bdi dir="ltr" className="truncate text-xs text-muted ltr:text-left rtl:text-right">
                     {auth?.email}
                 </bdi>
             </div>
-            <IconButton icon={LogOut} label={t('app.logout')} onClick={() => router.post('/logout')} />
+            <IconButton
+                icon={LogOut}
+                label={t('app.logout')}
+                onClick={() => router.post('/logout')}
+                className="rtl:[&>svg]:-scale-x-100"
+            />
         </div>
     );
 }
@@ -274,7 +287,7 @@ function Avatar({ name }: { name: string }) {
     return (
         <span
             aria-hidden
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white"
         >
             {initial}
         </span>
@@ -321,6 +334,31 @@ function PageHeader({
     );
 }
 
+function ImpersonationBanner() {
+    const { auth, impersonating, tenant } = usePage().props;
+    const { t } = useLocale();
+
+    if (!impersonating) {
+        return null;
+    }
+
+    return (
+        <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 bg-warning-soft px-4 py-2 text-sm font-medium text-warning-text lg:px-6"
+        >
+            <span>{t('impersonation.banner', { name: auth?.name ?? '', company: tenant?.name ?? '' })}</span>
+            <button
+                type="button"
+                onClick={() => router.delete('/impersonation')}
+                className="min-h-9 rounded-lg border border-warning-text/30 px-3 font-semibold hover:bg-warning-text/10"
+            >
+                {t('impersonation.stop')}
+            </button>
+        </div>
+    );
+}
+
 function Flash() {
     const { flash } = usePage();
     const { t } = useLocale();
@@ -342,9 +380,22 @@ function Flash() {
 
 export function useDocumentDirection() {
     const { locale, dir } = useLocale();
+    const { tenant } = usePage().props;
+    const brand = tenant?.brand ?? '';
 
     useEffect(() => {
         document.documentElement.lang = locale;
         document.documentElement.dir = dir;
     }, [locale, dir]);
+
+    useEffect(() => {
+        const root = document.documentElement;
+        if (/^#[0-9a-f]{6}$/i.test(brand) && brand.toLowerCase() !== '#22b573') {
+            root.dataset.brand = 'custom';
+            root.style.setProperty('--brand-hex', brand);
+        } else {
+            delete root.dataset.brand;
+            root.style.removeProperty('--brand-hex');
+        }
+    }, [brand]);
 }

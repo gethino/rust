@@ -28,9 +28,13 @@ import {
     Input,
     LinkButton,
     Ltr,
+    Money,
+    MoneyInput,
+    WhatsApp,
 } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { isPlaceholderPhone } from '@/lib/phone';
 import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/money';
 import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
 
@@ -254,43 +258,70 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
     const { permissions } = usePage().props;
     const { t } = useLocale();
     const { customer } = invoice;
+    const title = customer.company_name ?? customer.name;
+    const person = customer.company_name ? customer.name : null;
+    const number = invoice.invoice_number ?? invoice.proforma_number;
+    const owing = invoice.status === 'final' && invoice.balance > 0;
 
     return (
         <Card title={t('invoices.details')} icon={ReceiptText} actions={<StatusBadge status={invoice.status} />}>
-            <div className="grid gap-5 sm:grid-cols-2">
-                <div className="grid content-start gap-1 text-sm">
+            <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                <div className="grid content-start gap-0.5">
                     <p className="text-xs text-muted">{t('invoices.customer')}</p>
                     {permissions.includes('customers.view') ? (
                         <Link
                             href={`/customers/${invoice.customer_id}`}
-                            className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-text hover:underline"
+                            className="inline-flex min-h-11 items-center gap-2 text-lg font-bold text-brand-text hover:underline"
                         >
-                            <UserRound aria-hidden className="size-4" />
-                            {customer.name}
+                            <UserRound aria-hidden className="size-5 shrink-0" />
+                            {title}
                         </Link>
                     ) : (
-                        <p className="font-semibold">{customer.name}</p>
+                        <p className="text-lg font-bold">{title}</p>
                     )}
-                    {customer.company_name && <p>{customer.company_name}</p>}
-                    <p>
-                        <Ltr>{customer.phone}</Ltr>
-                    </p>
-                    {customer.address && <p className="whitespace-pre-line text-muted">{customer.address}</p>}
+                    {person && <p className="text-sm">{person}</p>}
+                    {!isPlaceholderPhone(customer.phone) && (
+                        <p className="text-sm">
+                            <WhatsApp phone={customer.phone} />
+                        </p>
+                    )}
+                    {customer.address && <p className="text-sm whitespace-pre-line text-muted">{customer.address}</p>}
                 </div>
 
-                <dl className="grid content-start gap-3 text-sm sm:grid-cols-2">
-                    <Fact label={t('invoices.proforma_number')}>
-                        <Ltr>{invoice.proforma_number}</Ltr>
-                    </Fact>
-                    <Fact label={t('invoices.invoice_number')}>
-                        {invoice.invoice_number ? <Ltr>{invoice.invoice_number}</Ltr> : '—'}
-                    </Fact>
-                    <Fact label={t('invoices.issue_date')}>
-                        <Ltr>{invoice.issue_date}</Ltr>
-                    </Fact>
-                    <Fact label={t('invoices.due_date')}>{invoice.due_date ? <Ltr>{invoice.due_date}</Ltr> : '—'}</Fact>
-                </dl>
+                <div className="rounded-xl bg-canvas p-4 sm:min-w-52 sm:text-end dark:bg-white/5">
+                    <p className="text-xs text-muted">{t('invoices.total')}</p>
+                    <p className="text-2xl font-bold">
+                        <Money value={invoice.total_amount} currencyClassName="text-sm font-semibold" />
+                    </p>
+                    {owing && (
+                        <p className="mt-1 text-sm font-semibold text-warning-text">
+                            {t('invoices.balance')}: <Money value={invoice.balance} />
+                        </p>
+                    )}
+                </div>
             </div>
+
+            <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
+                <Fact label={invoice.invoice_number ? t('invoices.invoice_number') : t('invoices.proforma_number')}>
+                    <span className="text-base">
+                        <Ltr>{number}</Ltr>
+                    </span>
+                </Fact>
+                <Fact label={t('invoices.issue_date')}>
+                    <Ltr>{invoice.issue_date}</Ltr>
+                </Fact>
+                {invoice.due_date && invoice.status !== 'paid' && (
+                    <Fact label={t('invoices.due_date')}>
+                        <Ltr>{invoice.due_date}</Ltr>
+                    </Fact>
+                )}
+            </dl>
+
+            {invoice.invoice_number && (
+                <p className="mt-3 text-xs text-muted">
+                    {t('invoices.proforma_number')}: <Ltr>{invoice.proforma_number}</Ltr>
+                </p>
+            )}
 
             {invoice.notes && (
                 <div className="mt-5 rounded-xl bg-canvas p-4 text-sm dark:bg-white/5">
@@ -440,10 +471,8 @@ function RecordPayment({
                 {({ errors, processing }) => (
                     <>
                         <Field label={`${t('payments.amount')} (${t('app.currency')})`} error={errors.amount}>
-                            <Input
+                            <MoneyInput
                                 name="amount"
-                                dir="ltr"
-                                inputMode="decimal"
                                 defaultValue={moneyInput(invoice.balance)}
                                 onFocus={(event) => event.target.select()}
                                 className="min-h-12 text-lg font-semibold tabular-nums"

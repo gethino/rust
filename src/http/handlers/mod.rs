@@ -1,12 +1,15 @@
+pub mod companies;
 pub mod company;
 pub mod company_logos;
 pub mod current_tenant;
 pub mod customer_archives;
 pub mod customers;
 pub mod dashboard;
+pub mod disabled_companies;
 pub mod expense_receipts;
 pub mod expenses;
 pub mod exports;
+pub mod impersonations;
 pub mod invitation_acceptances;
 pub mod invitations;
 pub mod invoice_cancellations;

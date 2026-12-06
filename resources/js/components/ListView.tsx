@@ -1,5 +1,6 @@
+import { router } from '@inertiajs/react';
 import { LayoutGrid, Rows3 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 
 import { useLocale } from '@/lib/i18n';
 
@@ -73,9 +74,55 @@ export const th =
     'bg-canvas px-4 py-3 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase dark:bg-white/5';
 export const td = 'border-t border-line px-4 py-3 align-middle';
 
-/** A list entry on phones (and on desktop when cards are chosen). */
-export function ItemCard({ children }: { children: ReactNode }) {
-    return <article className="grid gap-3 rounded-xl border border-line p-4">{children}</article>;
+const interactive = 'a, button, input, select, textarea, label, summary';
+
+/**
+ * Makes a whole table row or card open `href`. Real links, buttons and fields inside it keep their own clicks,
+ * and the entry's own link stays for keyboards and for opening in a new tab.
+ */
+export function rowLink(href: string | null | undefined) {
+    if (!href) {
+        return { className: '' };
+    }
+
+    return {
+        className: 'cursor-pointer',
+        onClick: (event: MouseEvent) => {
+            if ((event.target as HTMLElement).closest(interactive) || window.getSelection()?.toString()) {
+                return;
+            }
+            if (event.metaKey || event.ctrlKey) {
+                window.open(href, '_blank', 'noopener');
+            } else {
+                router.visit(href);
+            }
+        },
+    };
+}
+
+/** A table row in the template's list style; with `href` the whole row is clickable. */
+export function Row({ href, children }: { href?: string | null; children: ReactNode }) {
+    const link = rowLink(href);
+
+    return (
+        <tr onClick={link.onClick} className={`hover:bg-canvas/60 dark:hover:bg-white/[0.03] ${link.className}`}>
+            {children}
+        </tr>
+    );
+}
+
+/** A list entry on phones (and on desktop when cards are chosen); with `href` the whole card is clickable. */
+export function ItemCard({ children, href }: { children: ReactNode; href?: string | null }) {
+    const link = rowLink(href);
+
+    return (
+        <article
+            onClick={link.onClick}
+            className={`grid gap-3 rounded-xl border border-line p-4 ${href ? 'transition-shadow hover:shadow-md' : ''} ${link.className}`}
+        >
+            {children}
+        </article>
+    );
 }
 
 /** Labelled figures inside an ItemCard, two per row. */

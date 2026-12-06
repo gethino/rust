@@ -20,6 +20,7 @@ impl inertia::Middleware for HandleInertiaRequests {
                 .get()
                 .await?
                 .iter()
+                .filter(|membership| !membership.tenant.is_disabled())
                 .map(|membership| json!({ "id": membership.tenant_id, "name": membership.tenant.name }))
                 .collect(),
             None => Vec::new(),
@@ -27,8 +28,9 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
-            auth => user.map(|user| json!({ "id": user.id, "name": user.name, "email": user.email })),
+            auth => user.map(|user| json!({ "id": user.id, "name": user.name, "email": user.email, "isSuperAdmin": user.is_super_admin })),
             tenants,
+            impersonating => session.get::<u64>("impersonator_id").is_some(),
             locale => inertia::lazy({
                 let session = session.clone();
                 async move || -> laravel::Result<Locale> {
@@ -43,7 +45,7 @@ impl inertia::Middleware for HandleInertiaRequests {
                 async move || -> laravel::Result<Option<Value>> {
                     Ok(current(user_id, &session)
                         .await?
-                        .map(|member| json!({ "id": member.tenant_id, "name": member.tenant.name })))
+                        .map(|member| json!({ "id": member.tenant_id, "name": member.tenant.name, "brand": member.tenant.brand_color })))
                 }
             }),
             permissions => inertia::lazy(async move || -> laravel::Result<Vec<Permission>> {

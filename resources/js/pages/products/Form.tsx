@@ -2,7 +2,8 @@ import { Form } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
-import { Button, Card, Field, Input, LinkButton, Select } from '@/components/ui';
+import { SuggestInput } from '@/components/Combobox';
+import { Button, Card, Field, Input, LinkButton, MoneyInput, Segmented, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { moneyInput } from '@/lib/money';
@@ -34,21 +35,24 @@ export default function ProductForm({ product, categories, scales }: Props) {
 
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <Field label={t('products.category')} error={errors.category}>
-                                    <Input name="category" list="categories" defaultValue={product?.category ?? ''} />
-                                    <datalist id="categories">
-                                        {categories.map((category) => (
-                                            <option key={category} value={category} />
-                                        ))}
-                                    </datalist>
+                                    <SuggestInput
+                                        name="category"
+                                        defaultValue={product?.category ?? ''}
+                                        suggestions={categories}
+                                        maxLength={100}
+                                        label={t('products.category')}
+                                    />
                                 </Field>
                                 <Field label={t('products.type')} error={errors.product_type}>
-                                    <Select name="product_type" defaultValue={product?.product_type ?? 'product'}>
-                                        {types.map((type) => (
-                                            <option key={type} value={type}>
-                                                {t(`products.type.${type}`)}
-                                            </option>
-                                        ))}
-                                    </Select>
+                                    <Segmented
+                                        name="product_type"
+                                        label={t('products.type')}
+                                        defaultValue={product?.product_type ?? 'product'}
+                                        options={types.map((type) => ({
+                                            value: type,
+                                            label: t(`products.type.${type}`),
+                                        }))}
+                                    />
                                 </Field>
                             </div>
 
@@ -57,10 +61,8 @@ export default function ProductForm({ product, categories, scales }: Props) {
                                     label={`${t('products.price')} (${t('app.currency')})`}
                                     error={errors.default_price}
                                 >
-                                    <Input
+                                    <MoneyInput
                                         name="default_price"
-                                        dir="ltr"
-                                        inputMode="decimal"
                                         className="tabular-nums"
                                         defaultValue={product ? moneyInput(product.default_price) : ''}
                                         placeholder="0.000"

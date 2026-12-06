@@ -1,9 +1,10 @@
 import { Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
+import { formatPhone, isPlaceholderPhone, normalizePhone } from '@/lib/phone';
 
 const control =
     'block min-h-11 w-full rounded-[10px] border border-line bg-surface px-3.5 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white/5';
@@ -20,8 +21,175 @@ export function Field({ label, error, children }: { label: string; error?: strin
     );
 }
 
+/** Left-to-right content (emails, codes, dates) still sits on the right edge of an Arabic page. */
 export function Input(props: ComponentProps<'input'>) {
-    return <input {...props} className={`${control} ${props.className ?? ''}`} />;
+    const { dir } = useLocale();
+    const align = props.dir === 'ltr' && dir === 'rtl' ? 'text-right' : '';
+
+    return <input {...props} className={`${control} ${align} ${props.className ?? ''}`} />;
+}
+
+const latin = /[A-Za-z]/;
+
+/**
+ * English names read in Sentence Case: each word starts with a capital. Text typed all in capitals or all in
+ * lowercase is fully normalized (`ahmed ALI` stays mixed, `AHMED ALI` becomes `Ahmed Ali`); mixed text such as
+ * `AMLY School` keeps its capitals and only gets lowercase word starts raised. Arabic is left alone.
+ */
+export function nameCase(text: string): string {
+    if (!latin.test(text)) return text;
+
+    const letters = text.replace(/[^A-Za-z]/g, '');
+    const uniform = letters === letters.toUpperCase() || letters === letters.toLowerCase();
+    const base = uniform && letters.length > 1 ? text.toLowerCase() : text;
+
+    return base.replace(
+        /(^|[\s\-'’.(/])([a-z])/g,
+        (_match, before: string, letter: string) => before + letter.toUpperCase(),
+    );
+}
+
+/** A name field that shows English names in Sentence Case as they are typed. */
+export function NameInput({ onChange, onBlur, defaultValue, ...props }: ComponentProps<'input'>) {
+    const [value, setValue] = useState(nameCase(String(defaultValue ?? '')));
+
+    return (
+        <Input
+            autoComplete="off"
+            {...props}
+            value={props.value === undefined ? value : nameCase(String(props.value))}
+            onChange={(event) => {
+                const cased = nameCase(event.target.value);
+                const caret = event.target.selectionStart;
+                if (cased !== event.target.value) {
+                    event.target.value = cased;
+                    event.target.setSelectionRange(caret, caret);
+                }
+                setValue(cased);
+                onChange?.(event);
+            }}
+            onBlur={(event) => {
+                setValue((current) => current.trim());
+                onBlur?.(event);
+            }}
+        />
+    );
+}
+
+/** Keep digits and one decimal point: Arabic digits and `٫` become ASCII, letters and commas are dropped. */
+function numeric(text: string): string {
+    const ascii = text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf)).replace('٫', '.');
+    const [whole, ...rest] = ascii.replace(/[^\d.]/g, '').split('.');
+
+    return rest.length === 0 ? whole : `${whole}.${rest.join('').slice(0, 3)}`;
+}
+
+/** An amount or quantity: numbers only (up to three decimals), whether typed or pasted. */
+export function MoneyInput({ onChange, ...props }: Omit<ComponentProps<typeof Input>, 'type'>) {
+    return (
+        <Input
+            dir="ltr"
+            inputMode="decimal"
+            autoComplete="off"
+            {...props}
+            onChange={(event) => {
+                const cleaned = numeric(event.target.value);
+                if (cleaned !== event.target.value) {
+                    event.target.value = cleaned;
+                }
+                onChange?.(event);
+            }}
+        />
+    );
+}
+
+/** A phone number shown in groups while typing (`+218 91 714 1518`); local forms become international on blur. */
+export function PhoneInput({ defaultValue, onChange, onBlur, ...props }: ComponentProps<'input'>) {
+    const [value, setValue] = useState(formatPhone(String(defaultValue ?? '')));
+    const input = useRef<HTMLInputElement>(null);
+    const caret = useRef<number | null>(null);
+
+    useLayoutEffect(() => {
+        if (caret.current !== null && input.current && document.activeElement === input.current) {
+            input.current.setSelectionRange(caret.current, caret.current);
+        }
+        caret.current = null;
+    }, [value]);
+
+    return (
+        <Input
+            dir="ltr"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            {...props}
+            ref={input}
+            value={value}
+            onChange={(event) => {
+                const raw = event.target.value;
+                const digitsBeforeCaret = raw
+                    .slice(0, event.target.selectionStart ?? raw.length)
+                    .replace(/\D/g, '').length;
+                const formatted = formatPhone(raw);
+
+                let seen = 0;
+                let position = 0;
+                while (position < formatted.length && seen < digitsBeforeCaret) {
+                    if (/\d/.test(formatted[position])) seen += 1;
+                    position += 1;
+                }
+                caret.current = position;
+                setValue(formatted);
+                onChange?.(event);
+            }}
+            onBlur={(event) => {
+                setValue(formatPhone(normalizePhone(value)));
+                onBlur?.(event);
+            }}
+        />
+    );
+}
+
+/** One of a few choices as buttons; submits like a radio group, so it works inside an Inertia `<Form>`. */
+export function Segmented({
+    name,
+    options,
+    defaultValue,
+    value,
+    onChange,
+    label,
+}: {
+    name?: string;
+    options: { value: string; label: ReactNode }[];
+    defaultValue?: string;
+    value?: string;
+    onChange?: (value: string) => void;
+    label: string;
+}) {
+    return (
+        <div
+            role="radiogroup"
+            aria-label={label}
+            className="grid auto-cols-fr grid-flow-col rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5"
+        >
+            {options.map((option) => (
+                <label key={option.value} className="cursor-pointer">
+                    <input
+                        type="radio"
+                        name={name}
+                        value={option.value}
+                        className="peer sr-only"
+                        defaultChecked={value === undefined ? defaultValue === option.value : undefined}
+                        checked={value === undefined ? undefined : value === option.value}
+                        onChange={() => onChange?.(option.value)}
+                    />
+                    <span className="flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-muted transition-colors peer-checked:bg-surface peer-checked:text-brand-text peer-checked:shadow-sm peer-focus-visible:ring-3 peer-focus-visible:ring-brand/30 dark:peer-checked:bg-white/10">
+                        {option.label}
+                    </span>
+                </label>
+            ))}
+        </div>
+    );
 }
 
 export function Textarea(props: ComponentProps<'textarea'>) {
@@ -29,7 +197,7 @@ export function Textarea(props: ComponentProps<'textarea'>) {
 }
 
 export function Select(props: ComponentProps<'select'>) {
-    return <select {...props} className={`${control} ${props.className ?? ''}`} />;
+    return <select {...props} className={`${control} select-chevron ${props.className ?? ''}`} />;
 }
 
 const buttons = {
@@ -260,9 +428,18 @@ export function Stat({
     );
 }
 
+/** A phone number in groups, left-to-right; the importer's placeholder number shows as a dash. */
+export function Phone({ phone }: { phone: string }) {
+    return isPlaceholderPhone(phone) ? <span className="text-muted">—</span> : <Ltr>{formatPhone(phone)}</Ltr>;
+}
+
 /** A phone number that opens a WhatsApp chat. */
 export function WhatsApp({ phone }: { phone: string }) {
     const { t } = useLocale();
+
+    if (isPlaceholderPhone(phone)) {
+        return <span className="inline-flex min-h-11 items-center text-muted">—</span>;
+    }
 
     return (
         <a
@@ -272,7 +449,7 @@ export function WhatsApp({ phone }: { phone: string }) {
             className="inline-flex min-h-11 items-center font-medium text-brand-text hover:underline"
             aria-label={`${t('customers.whatsapp')} ${phone}`}
         >
-            <Ltr>{phone}</Ltr>
+            <Ltr>{formatPhone(phone)}</Ltr>
         </a>
     );
 }
