@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     company, company_logos, current_tenant, customer_archives, customers, dashboard, expense_receipts, expenses,
     exports, invitation_acceptances, invitations, invoice_cancellations, invoice_exports, invoice_finalizations,
-    invoice_pdfs, invoices, locale, members, payment_reversals, payments, products, report_customers, report_ledger,
-    report_pdfs, report_profit_loss, report_summary, reports, roles, sessions,
+    invoice_html, invoice_pdfs, invoices, locale, members, payment_reversals, payments, products, report_customers,
+    report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, sessions,
 };
 use crate::http::middleware::resolve_tenant;
 
@@ -57,6 +57,7 @@ pub fn routes(route: &mut Router) {
             route.get("/invoices/{invoice}", invoices::show);
             route.get("/invoices/{invoice}/edit", invoices::edit);
             route.get("/invoices/{invoice}/pdf", invoice_pdfs::show);
+            route.get("/invoices/{invoice}/html", invoice_html::show);
             route.put("/invoices/{invoice}", invoices::update);
             route.post("/invoices/{invoice}/finalization", invoice_finalizations::store);
             route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);

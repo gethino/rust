@@ -71,3 +71,33 @@ async fn company_settings_require_permission_and_valid_input(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_html_layout_is_saved_checked_and_cleared(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let save = async |layout: &str| {
+        app.put("/settings/company")
+            .acting_as(&owner)
+            .form([
+                ("name", "Acme"),
+                ("locale", "ar"),
+                ("default_template", "minimal"),
+                ("proforma_prefix", "PRO"),
+                ("invoice_prefix", "INV"),
+                ("html_template", layout),
+            ])
+            .await
+    };
+
+    save("<p>{{ invoice.number }}").await.assert_redirect();
+    assert_eq!(
+        Tenant::find_or_fail(tenant.id).await?.html_template.as_deref(),
+        Some("<p>{{ invoice.number }}")
+    );
+
+    save("<p>{% if %}</p>").await.assert_invalid(&["html_template"]);
+    save("  ").await.assert_redirect();
+    assert_eq!(Tenant::find_or_fail(tenant.id).await?.html_template, None);
+
+    Ok(())
+}

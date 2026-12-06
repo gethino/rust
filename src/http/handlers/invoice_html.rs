@@ -1,0 +1,29 @@
+use laravel::prelude::*;
+
+use crate::models::{Invoice, InvoiceItem, InvoicePolicy, TenantUser};
+use crate::pdf::{InvoiceDocument, Letterhead, html};
+
+/// The invoice in the company's own HTML layout. The layout is uploaded by a member, so the page runs in a CSP
+/// sandbox: no scripts, forms or network, only inline styles and the inlined logo and fonts.
+pub async fn show(mut invoice: Invoice) -> laravel::Result<Response> {
+    let member = TenantUser::current().await?;
+    member.authorize(InvoicePolicy::view, &invoice).await?;
+
+    let tenant = &member.tenant;
+    let Some(template) = tenant.html_template.as_deref() else {
+        return Err(laravel::abort(404));
+    };
+    invoice
+        .load(Invoice::items.query(|items| items.order_by(InvoiceItem::position)))
+        .await?;
+    let document = InvoiceDocument::new(&invoice, tenant.locale);
+    let page = html::render(template, &Letterhead::of(tenant).await?, &document)?;
+
+    Ok(page.into_bytes().with_headers([
+        ("content-type", "text/html; charset=utf-8".to_owned()),
+        (
+            "content-security-policy",
+            "sandbox; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'".to_owned(),
+        ),
+    ]))
+}

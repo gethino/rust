@@ -4,7 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::company_logos;
 use crate::models::{Locale, TenantPolicy, TenantUser};
-use crate::pdf::PdfTemplate;
+use crate::pdf::{PdfTemplate, html};
+use crate::rules::HtmlTemplate;
 use crate::support::phone::{self, Phone};
 
 #[laravel::input]
@@ -18,6 +19,8 @@ pub struct CompanyForm {
     address: Option<String>,
     #[validate(max_length(2000).message("too_long::max"))]
     bank_details: Option<String>,
+    #[validate(max_length(200000).message("too_long::max"), HtmlTemplate)]
+    html_template: Option<String>,
     locale: Locale,
     #[validate(required.message("required"), invalid = "invalid")]
     default_template: PdfTemplate,
@@ -49,6 +52,8 @@ pub async fn edit() -> laravel::Result<Page> {
             company => tenant,
             default_template => tenant.default_template,
             templates => PdfTemplate::ALL,
+            html_template => tenant.html_template.clone(),
+            html_sample => html::SAMPLE,
             logo_url,
         },
     ))
@@ -64,6 +69,7 @@ pub async fn update(Valid(form): Valid<CompanyForm>) -> laravel::Result<Redirect
         phone: form.phone.as_deref().map(phone::normalize),
         address: form.address,
         bank_details: form.bank_details,
+        html_template: form.html_template.filter(|template| !template.trim().is_empty()),
         locale: form.locale,
         default_template: form.default_template,
         proforma_prefix: form.proforma_prefix.to_uppercase(),

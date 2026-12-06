@@ -13,6 +13,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table
                 .enumeration("default_template", ["minimal", "classic", "receipt"])
                 .default("minimal");
+            table.text("html_template").nullable();
             table.string("proforma_prefix").default("PRO");
             table.string("invoice_prefix").default("INV");
             table.enumeration("locale", ["ar", "en"]).default("ar");

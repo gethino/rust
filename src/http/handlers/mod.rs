@@ -12,6 +12,7 @@ pub mod invitations;
 pub mod invoice_cancellations;
 pub mod invoice_exports;
 pub mod invoice_finalizations;
+pub mod invoice_html;
 pub mod invoice_pdfs;
 pub mod invoices;
 pub mod locale;

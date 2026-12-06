@@ -26,6 +26,8 @@ pub struct Tenant {
     pub bank_details: Option<String>,
     #[default]
     pub default_template: PdfTemplate,
+    #[serde(skip)]
+    pub html_template: Option<String>,
     #[default]
     pub proforma_prefix: String,
     #[default]

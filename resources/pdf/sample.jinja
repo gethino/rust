@@ -1,0 +1,84 @@
+{#
+  Your own invoice layout. Plain HTML + CSS (put styles in <style>); scripts and external files are blocked.
+  Print it from the browser to get a PDF.
+
+  invoice:  title, number, proforma_number, mark, issue_date, due_date, subtotal, discount, total, paid, balance, notes
+            customer.name / company / phone / address
+            items (repeat with a loop): description, quantity, unit, unit_price, amount
+  company:  name, phone, address, bank_details        logo: image to use as <img src="{{ logo }}"> (may be empty)
+  labels:   every caption in the company's language: bill_to, issue_date, description, quantity, total, balance, ...
+  lang, dir: "ar"/"en" and "rtl"/"ltr" for <html>
+  Optional values are empty when missing: wrap them in {% if invoice.discount %}...{% endif %}.
+#}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<title>{{ invoice.number }}</title>
+<style>
+  @page { size: A4; margin: 18mm; }
+  body { font: 14px/1.5 system-ui, "Segoe UI", Tahoma, sans-serif; color: #1a1a1a; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  header img { max-height: 64px; }
+  h1 { margin: 0; color: #22b573; font-size: 26px; }
+  table { width: 100%; border-collapse: collapse; margin: 24px 0; }
+  th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: start; }
+  th { background: #f3faf6; }
+  .num { text-align: end; white-space: nowrap; }
+  .totals { margin-inline-start: auto; width: 280px; }
+  .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .mark { color: #c0392b; font-weight: 700; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    {% if logo %}<img src="{{ logo }}" alt="">{% else %}<strong>{{ company.name }}</strong>{% endif %}
+    <div>{{ company.address }}</div>
+    <div dir="ltr">{{ company.phone }}</div>
+  </div>
+  <div>
+    <h1>{{ invoice.title }}</h1>
+    <div>{{ labels.number }}: <bdi>{{ invoice.number }}</bdi></div>
+    <div>{{ labels.issue_date }}: <bdi>{{ invoice.issue_date }}</bdi></div>
+    {% if invoice.due_date %}<div>{{ labels.due_date }}: <bdi>{{ invoice.due_date }}</bdi></div>{% endif %}
+    {% if invoice.mark %}<div class="mark">{{ invoice.mark }}</div>{% endif %}
+  </div>
+</header>
+
+<p>
+  <strong>{{ labels.bill_to }}</strong><br>
+  {{ invoice.customer.name }}{% if invoice.customer.company %} · {{ invoice.customer.company }}{% endif %}<br>
+  <bdi dir="ltr">{{ invoice.customer.phone }}</bdi><br>
+  {{ invoice.customer.address }}
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>{{ labels.item }}</th><th>{{ labels.description }}</th><th class="num">{{ labels.quantity }}</th>
+      <th>{{ labels.unit }}</th><th class="num">{{ labels.unit_price }}</th><th class="num">{{ labels.amount }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in invoice.items %}
+    <tr>
+      <td>{{ loop.index }}</td><td>{{ item.description }}</td><td class="num">{{ item.quantity }}</td>
+      <td>{{ item.unit }}</td><td class="num">{{ item.unit_price }}</td><td class="num">{{ item.amount }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="totals">
+  <div><span>{{ labels.subtotal }}</span><span>{{ invoice.subtotal }}</span></div>
+  {% if invoice.discount %}<div><span>{{ labels.discount }}</span><span>{{ invoice.discount }}</span></div>{% endif %}
+  <div><strong>{{ labels.total }}</strong><strong>{{ invoice.total }} {{ labels.currency }}</strong></div>
+  {% if invoice.paid %}<div><span>{{ labels.paid }}</span><span>{{ invoice.paid }}</span></div>{% endif %}
+  {% if invoice.balance %}<div><span>{{ labels.balance }}</span><span>{{ invoice.balance }}</span></div>{% endif %}
+</div>
+
+{% if invoice.notes %}<p><strong>{{ labels.notes }}</strong><br>{{ invoice.notes }}</p>{% endif %}
+{% if company.bank_details %}<p><strong>{{ labels.bank_details }}</strong><br>{{ company.bank_details }}</p>{% endif %}
+</body>
+</html>

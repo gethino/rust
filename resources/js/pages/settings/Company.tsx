@@ -1,5 +1,6 @@
 import { Form, router } from '@inertiajs/react';
-import { Check, ImageUp, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Check, FileUp, ImageUp, Trash2 } from 'lucide-react';
 
 import { Button, Card, Field, Input, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -18,12 +19,14 @@ interface Props {
     };
     default_template: PdfTemplate;
     templates: PdfTemplate[];
+    html_template: string | null;
+    html_sample: string;
     logo_url: string | null;
 }
 
 const maxLogoBytes = 1024 * 1024;
 
-export default function Company({ company, default_template, templates, logo_url }: Props) {
+export default function Company({ company, default_template, templates, html_template, html_sample, logo_url }: Props) {
     const { t } = useLocale();
 
     return (
@@ -103,6 +106,7 @@ export default function Company({ company, default_template, templates, logo_url
                                 </div>
                                 {errors.default_template && <FieldError message={errors.default_template} />}
                             </fieldset>
+                            <HtmlTemplate initial={html_template} sample={html_sample} error={errors.html_template} />
                             <div>
                                 <Button icon={Check} disabled={processing}>
                                     {t('app.save')}
@@ -113,6 +117,53 @@ export default function Company({ company, default_template, templates, logo_url
                 </Form>
             </Card>
         </AppLayout>
+    );
+}
+
+function HtmlTemplate({ initial, sample, error }: { initial: string | null; sample: string; error?: string }) {
+    const { t } = useLocale();
+    const [value, setValue] = useState(initial ?? '');
+    const file = useRef<HTMLInputElement>(null);
+    const replace = (text: string) =>
+        (!value.trim() || confirm(t('company.html_template_replace_confirm'))) && setValue(text);
+
+    return (
+        <Field label={t('company.html_template')} error={error}>
+            <div className="grid gap-2">
+                <p className="text-sm text-muted">{t('company.html_template_hint')}</p>
+                <Textarea
+                    name="html_template"
+                    dir="ltr"
+                    rows={10}
+                    spellCheck={false}
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    className="font-mono text-xs"
+                />
+                <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="secondary" icon={FileUp} onClick={() => file.current?.click()}>
+                        {t('company.html_template_upload')}
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={() => replace(sample)}>
+                        {t('company.html_template_sample')}
+                    </Button>
+                    <input
+                        ref={file}
+                        type="file"
+                        accept=".html,.htm,text/html"
+                        className="sr-only"
+                        tabIndex={-1}
+                        onChange={async (event) => {
+                            const picked = event.target.files?.[0];
+                            event.target.value = '';
+                            if (picked) {
+                                replace(await picked.text());
+                            }
+                        }}
+                    />
+                </div>
+            </div>
+        </Field>
     );
 }
 

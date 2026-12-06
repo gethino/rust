@@ -7,6 +7,7 @@ import {
     ChevronDown,
     FileDown,
     History,
+    LayoutTemplate,
     Pencil,
     ReceiptText,
     Undo2,
@@ -16,7 +17,18 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, us
 
 import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
-import { Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Ltr } from '@/components/ui';
+import {
+    AnchorButton,
+    Badge,
+    Button,
+    Card,
+    EmptyState,
+    Field,
+    IconButton,
+    Input,
+    LinkButton,
+    Ltr,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/money';
@@ -30,6 +42,8 @@ interface Props {
     payment_methods: PaymentMethod[];
     today: string;
     pdf_url: string;
+    /** Null until the company uploads its own HTML layout. */
+    html_url: string | null;
     default_template: PdfTemplate;
     templates: PdfTemplate[];
 }
@@ -41,6 +55,7 @@ export default function InvoiceShow({
     payment_methods,
     today,
     pdf_url,
+    html_url,
     default_template,
     templates,
 }: Props) {
@@ -56,6 +71,17 @@ export default function InvoiceShow({
             actions={
                 <>
                     <PdfButton url={pdf_url} templates={templates} defaultTemplate={default_template} />
+                    {html_url && (
+                        <AnchorButton
+                            href={html_url}
+                            target="_blank"
+                            rel="noopener"
+                            variant="secondary"
+                            icon={LayoutTemplate}
+                        >
+                            {t('pdf.html')}
+                        </AnchorButton>
+                    )}
                     {can.update && (
                         <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
                             {t('app.edit')}

@@ -6,7 +6,7 @@ use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::Serialize;
 
 use crate::actions::invoices::{self, Draft, Line};
-use crate::http::handlers::invoice_pdfs;
+use crate::http::handlers::{invoice_html, invoice_pdfs};
 use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
     PaymentPolicy, Permission, Product, Scale, StatusFilter, TenantUser,
@@ -342,11 +342,16 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
     };
     load_items(&mut invoice).await?;
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
+    let html_url = match member.tenant.html_template {
+        Some(_) => Some(route!(invoice_html::show, &invoice)?),
+        None => None,
+    };
 
     Ok(inertia::render(
         "invoices/Show",
         props! {
             pdf_url,
+            html_url,
             default_template => member.tenant.default_template,
             templates => PdfTemplate::ALL,
             invoice => InvoiceDetail::from(invoice),

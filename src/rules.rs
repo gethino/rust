@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use crate::pdf::html;
 use image::ImageReader;
 use laravel::validation::{Field, InputValue, RuleError, ValidationRule};
 
@@ -14,6 +15,18 @@ impl ValidationRule for Rejected {
 
     fn implicit(&self) -> bool {
         true
+    }
+}
+
+/// Rejects a company HTML layout whose placeholders don't parse, with its line in `template:{line}`.
+pub struct HtmlTemplate;
+
+impl ValidationRule for HtmlTemplate {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        match field.value.and_then(InputValue::as_str).map(html::check) {
+            Some(Err(error)) => Err(field.reject(format!("template:{}", error.line().unwrap_or(1)))),
+            _ => Ok(()),
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 //! Invoice PDFs, typeset natively with Typst from the templates in `resources/pdf/`.
 
 mod document;
+pub mod html;
 mod report;
 mod world;
 
