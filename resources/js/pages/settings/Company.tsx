@@ -1,4 +1,4 @@
-import { Form, router } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 import { Check, Copy, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -22,6 +22,7 @@ interface Props {
     default_template: PdfTemplate;
     templates: PdfTemplate[];
     html_template: string | null;
+    can_manage_units: boolean;
     html_sample: string;
     html_ai_instructions: string;
     logo_url: string | null;
@@ -34,6 +35,7 @@ export default function Company({
     default_template,
     templates,
     html_template,
+    can_manage_units,
     html_sample,
     html_ai_instructions,
     logo_url,
@@ -63,6 +65,11 @@ export default function Company({
                                 />
                             </Field>
                             <BrandColorField initial={company.brand_color} error={errors.brand_color} />
+                            {can_manage_units && (
+                                <Link href="/settings/units" className="text-sm font-medium text-brand-text">
+                                    {t('units.title')}
+                                </Link>
+                            )}
                             <Field label={t('company.address')} error={errors.address}>
                                 <Textarea name="address" defaultValue={company.address ?? ''} />
                             </Field>

@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Package, Pencil, Plus } from 'lucide-react';
+import { BriefcaseBusiness, Package, Pencil, Plus, Ruler } from 'lucide-react';
 
 import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
@@ -34,9 +34,14 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
             subtitle={t('products.subtitle')}
             actions={
                 can_manage && (
-                    <LinkButton href="/products/create" icon={Plus}>
-                        {t('products.new')}
-                    </LinkButton>
+                    <>
+                        <LinkButton href="/settings/units" icon={Ruler} variant="secondary">
+                            {t('units.title')}
+                        </LinkButton>
+                        <LinkButton href="/products/create" icon={Plus}>
+                            {t('products.new')}
+                        </LinkButton>
+                    </>
                 )
             }
         >

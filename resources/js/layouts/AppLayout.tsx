@@ -5,7 +5,6 @@ import {
     ChevronLeft,
     ChevronsUpDown,
     History,
-    Ruler,
     KeyRound,
     LayoutDashboard,
     LogOut,
@@ -78,7 +77,6 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
                 icon: UserCog,
                 permission: 'tenant.manage_members_roles',
             },
-            { href: '/settings/units', label: 'units.title', icon: Ruler, permission: 'products.manage' },
             { href: '/settings/activity', label: 'app.activity', icon: History, permission: 'tenant.manage_settings' },
             {
                 href: '/settings/roles',

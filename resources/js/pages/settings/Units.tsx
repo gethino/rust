@@ -1,7 +1,7 @@
 import { Form, router } from '@inertiajs/react';
-import { Plus, Ruler, Trash2 } from 'lucide-react';
+import { Package, Plus, Ruler, Trash2 } from 'lucide-react';
 
-import { Button, Card, Field, Input } from '@/components/ui';
+import { Button, Card, Field, Input, LinkButton } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Unit } from '@/types';
@@ -15,7 +15,15 @@ export default function Units({ units }: { units: UnitRow[] }) {
     const { t, unitName } = useLocale();
 
     return (
-        <AppLayout title={t('units.title')} subtitle={t('units.subtitle')}>
+        <AppLayout
+            title={t('units.title')}
+            subtitle={t('units.subtitle')}
+            actions={
+                <LinkButton href="/products" icon={Package} variant="secondary">
+                    {t('app.products')}
+                </LinkButton>
+            }
+        >
             <Card title={t('units.add')} icon={Plus}>
                 <Form
                     action="/settings/units"

@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
@@ -80,6 +80,12 @@ export default function ProductForm({ activity, product, categories, units }: Pr
                                             </option>
                                         ))}
                                     </Select>
+                                    <Link
+                                        href="/settings/units"
+                                        className="mt-1.5 inline-block text-sm text-brand-text"
+                                    >
+                                        {t('units.title')}
+                                    </Link>
                                 </Field>
                             </div>
 

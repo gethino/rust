@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::activity;
 use crate::http::handlers::company_logos;
-use crate::models::{Locale, TenantPolicy, TenantUser};
+use crate::models::{Locale, Permission, TenantPolicy, TenantUser};
 use crate::pdf::{PdfTemplate, html};
 use crate::rules::HtmlTemplate;
 use crate::support::color::{self, HexColor};
@@ -57,6 +57,7 @@ pub async fn edit() -> laravel::Result<Page> {
             default_template => tenant.default_template,
             templates => PdfTemplate::ALL,
             html_template => tenant.html_template.clone(),
+            can_manage_units => member.can_do(Permission::ProductsManage),
             html_sample => html::SAMPLE,
             html_ai_instructions => html::ai_instructions(),
             logo_url,
