@@ -8,7 +8,11 @@ export default function Password() {
     const { t } = useLocale();
 
     return (
-        <AppLayout title={t('account.password')} subtitle={t('account.password_subtitle')}>
+        <AppLayout
+            title={t('account.password')}
+            subtitle={t('account.password_subtitle')}
+            parent={{ label: t('account.profile'), href: '/account/profile' }}
+        >
             <div className="max-w-lg">
                 <Card>
                     <Form

@@ -165,7 +165,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                     {invitation.pending ? t('members.expires', { date: expires }) : t('members.expired')}
                 </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
                 {invitation.pending && (
                     <Button
                         type="button"
@@ -176,6 +176,16 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                         {copied ? t('members.copied') : t('members.copy_link')}
                     </Button>
                 )}
+                <Button
+                    type="button"
+                    variant="secondary"
+                    icon={Send}
+                    onClick={() =>
+                        router.post(`/settings/invitations/${invitation.id}/resend`, {}, { preserveScroll: true })
+                    }
+                >
+                    {t('members.resend')}
+                </Button>
                 <Button
                     type="button"
                     variant="danger"

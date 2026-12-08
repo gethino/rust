@@ -242,3 +242,68 @@ async fn other_users_cannot_impersonate_and_disabled_companies_cannot_be_entered
 
     Ok(())
 }
+
+#[laravel::test]
+async fn super_admins_can_view_and_edit_a_company(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get(format!("/admin/companies/{}", tenant.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("admin/Company")
+        .equals("members.0.email", owner.email.as_str());
+
+    app.put(format!("/admin/companies/{}", tenant.id))
+        .acting_as(&admin)
+        .form([("name", "Renamed"), ("locale", "en")])
+        .await
+        .assert_redirect();
+    assert_eq!(Tenant::find_or_fail(tenant.id).await?.name, "Renamed");
+
+    app.put(format!("/admin/companies/{}", tenant.id))
+        .acting_as(&admin)
+        .form([("name", ""), ("locale", "en")])
+        .await
+        .assert_invalid(&["name"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn super_admins_can_invite_another_owner(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, _) = member_of_new_tenant(OWNER).await?;
+    let mail = mail::fake();
+
+    app.post(format!("/admin/companies/{}/invitations", tenant.id))
+        .acting_as(&admin)
+        .form([("email", "Second@Example.com")])
+        .await
+        .assert_redirect();
+
+    mail.assert_queued_where::<Invitation>(|queued| {
+        queued.has_to("second@example.com") && queued.mailable().role_en == "Owner"
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn other_users_cannot_manage_a_company(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get(format!("/admin/companies/{}", tenant.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+    app.put(format!("/admin/companies/{}", tenant.id))
+        .acting_as(&owner)
+        .form([("name", "Mine"), ("locale", "en")])
+        .await
+        .assert_not_found();
+
+    Ok(())
+}

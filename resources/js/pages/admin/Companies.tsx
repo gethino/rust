@@ -1,8 +1,8 @@
-import { Form, router, usePage } from '@inertiajs/react';
-import { Ban, Building2, Copy, LogIn, Plus, Power } from 'lucide-react';
-import { useState } from 'react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
+import { Ban, Building2, LogIn, Plus, Power } from 'lucide-react';
 
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
+import InvitationLink from '@/components/InvitationLink';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Locale } from '@/types';
@@ -69,7 +69,12 @@ export default function Companies({ companies }: { companies: Company[] }) {
                         >
                             <div className="min-w-0">
                                 <p className="flex flex-wrap items-center gap-2 font-medium">
-                                    <span className="truncate">{company.name}</span>
+                                    <Link
+                                        href={`/admin/companies/${company.id}`}
+                                        className="truncate hover:text-brand-text"
+                                    >
+                                        {company.name}
+                                    </Link>
                                     <Badge tone={company.disabledAt ? 'danger' : 'success'}>
                                         {company.disabledAt
                                             ? t('companies.status_disabled')
@@ -128,28 +133,5 @@ export default function Companies({ companies }: { companies: Company[] }) {
                 </ul>
             </Card>
         </AppLayout>
-    );
-}
-
-function InvitationLink({ url }: { url: string }) {
-    const { t } = useLocale();
-    const [copied, setCopied] = useState(false);
-
-    return (
-        <Card title={t('companies.invitation')}>
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                <p className="min-w-0 text-sm break-all">
-                    <Ltr>{url}</Ltr>
-                </p>
-                <Button
-                    type="button"
-                    variant="secondary"
-                    icon={Copy}
-                    onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}
-                >
-                    {copied ? t('members.copied') : t('members.copy_link')}
-                </Button>
-            </div>
-        </Card>
     );
 }

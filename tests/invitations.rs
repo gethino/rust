@@ -2,7 +2,7 @@ use app::mail::Invitation;
 use app::models::{OWNER, Role, Tenant, TenantInvitation, TenantUser, User};
 use app::testing::member_of_new_tenant;
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::url;
 
@@ -212,6 +212,65 @@ async fn expired_invitations_cannot_be_accepted(app: Application) -> laravel::Re
     app.travel(8.days());
 
     app.post(&accept_url).form([("name", "Sara")]).await.assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn owners_can_resend_an_invitation(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let mut invitation = invitation(&tenant, "new@example.com", "Staff").await?;
+    update!(invitation {
+        expires_at: laravel::now() - 1.days()
+    })
+    .await?;
+    let mail = mail::fake();
+
+    app.post(format!("/settings/invitations/{}/resend", invitation.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    assert!(TenantInvitation::find_or_fail(invitation.id).await?.is_pending());
+    mail.assert_queued_where::<Invitation>(|queued| queued.has_to("new@example.com"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invitations_of_other_tenants_or_accepted_ones_cannot_be_resent(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let (other, _) = member_of_new_tenant(OWNER).await?;
+    let foreign = invitation(&other, "new@example.com", "Staff").await?;
+    let mut accepted = invitation(&tenant, "done@example.com", "Staff").await?;
+    update!(accepted {
+        accepted_at: laravel::now()
+    })
+    .await?;
+    let mail = mail::fake();
+
+    app.post(format!("/settings/invitations/{}/resend", foreign.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+    app.post(format!("/settings/invitations/{}/resend", accepted.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+    mail.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn staff_cannot_resend_invitations(app: Application) -> laravel::Result<()> {
+    let (tenant, staff) = member_of_new_tenant("Staff").await?;
+    let invitation = invitation(&tenant, "new@example.com", "Staff").await?;
+
+    app.post(format!("/settings/invitations/{}/resend", invitation.id))
+        .acting_as(&staff)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }

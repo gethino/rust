@@ -1,9 +1,10 @@
 use laravel::inertia::{self, Page, props};
+use laravel::model::update;
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::actions;
-use crate::models::{Locale, OWNER, Role, Tenant};
+use crate::models::{Locale, OWNER, Role, Tenant, TenantInvitation, TenantUser};
 use crate::services::tenant_databases::TenantDatabases;
 
 #[laravel::input]
@@ -46,6 +47,88 @@ pub async fn index() -> laravel::Result<Page> {
         .collect();
 
     Ok(inertia::render("admin/Companies", props! { companies }))
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct EditCompany {
+    #[validate(required.message("required"), max_length(255).message("too_long::max"))]
+    name: String,
+    #[validate(required.message("required"), invalid = "invalid")]
+    locale: Locale,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct InviteOwner {
+    #[transform(lowercase)]
+    #[validate(required.message("required"), email.message("email"), max_length(255).message("too_long::max"))]
+    pub email: String,
+}
+
+pub async fn show(tenant: Tenant) -> laravel::Result<Page> {
+    let members: Vec<_> = TenantUser::query()
+        .with((TenantUser::user, TenantUser::role))
+        .filter(TenantUser::tenant_id.eq(tenant.id))
+        .order_by(TenantUser::id)
+        .get()
+        .await?
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "name": row.user.name,
+                "email": row.user.email,
+                "roleName": row.role.name,
+            })
+        })
+        .collect();
+
+    let mut invitations = Vec::new();
+    for invitation in TenantInvitation::query()
+        .with(TenantInvitation::role)
+        .filter(TenantInvitation::tenant_id.eq(tenant.id) & TenantInvitation::accepted_at.is_null())
+        .order_by(TenantInvitation::id.desc())
+        .get()
+        .await?
+    {
+        invitations.push(json!({
+            "id": invitation.id,
+            "email": invitation.email,
+            "roleName": invitation.role.name,
+            "expiresAt": invitation.expires_at,
+            "pending": invitation.is_pending(),
+            "url": invitation.url()?,
+        }));
+    }
+
+    Ok(inertia::render(
+        "admin/Company",
+        props! {
+            company => json!({
+                "id": tenant.id,
+                "name": tenant.name,
+                "slug": tenant.slug,
+                "locale": tenant.locale,
+                "disabledAt": tenant.disabled_at,
+                "createdAt": tenant.created_at,
+            }),
+            members,
+            invitations,
+        },
+    ))
+}
+
+pub async fn update(mut tenant: Tenant, Valid(form): Valid<EditCompany>) -> laravel::Result<Redirect> {
+    update!(tenant {
+        name: form.name,
+        locale: form.locale,
+    })
+    .await?;
+
+    inertia::flash("status", "saved")?;
+
+    Ok(Redirect::back())
 }
 
 pub async fn store(databases: Inject<TenantDatabases>, Valid(form): Valid<NewCompany>) -> laravel::Result<Redirect> {

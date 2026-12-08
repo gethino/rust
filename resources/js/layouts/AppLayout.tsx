@@ -239,13 +239,19 @@ function UserCard() {
 
     return (
         <div className="flex shrink-0 items-center gap-3 border-t border-line p-3">
-            <Avatar name={auth?.name ?? ''} />
-            <div className="grid min-w-0 flex-1 leading-tight">
-                <span className="truncate text-sm font-semibold">{auth?.name}</span>
-                <bdi dir="ltr" className="truncate text-xs text-muted ltr:text-left rtl:text-right">
-                    {auth?.email}
-                </bdi>
-            </div>
+            <Link
+                href="/account/profile"
+                className="flex min-w-0 flex-1 items-center gap-3"
+                title={t('account.profile')}
+            >
+                <Avatar name={auth?.name ?? ''} />
+                <div className="grid min-w-0 flex-1 leading-tight">
+                    <span className="truncate text-sm font-semibold">{auth?.name}</span>
+                    <bdi dir="ltr" className="truncate text-xs text-muted ltr:text-left rtl:text-right">
+                        {auth?.email}
+                    </bdi>
+                </div>
+            </Link>
             <IconLink icon={KeyRound} label={t('account.password')} href="/account/password" />
             <IconButton
                 icon={LogOut}
@@ -361,7 +367,7 @@ function ImpersonationBanner() {
     );
 }
 
-function Flash() {
+export function Flash() {
     const { flash } = usePage();
     const { t } = useLocale();
 
