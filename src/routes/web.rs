@@ -3,12 +3,12 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    companies, company, company_invitations, company_logos, current_tenant, customer_archives, customers, dashboard,
-    disabled_companies, expense_receipts, expenses, exports, impersonations, invitation_acceptances,
-    invitation_resends, invitations, invoice_cancellations, invoice_exports, invoice_finalizations, invoice_html,
-    invoice_pdfs, invoices, locale, members, new_passwords, password_resets, payment_reversals, payments, products,
-    report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, sessions,
-    user_passwords, user_profiles,
+    companies, company, company_invitations, company_logos, company_members, current_tenant, customer_archives,
+    customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
+    invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
+    invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, new_passwords, password_resets,
+    payment_reversals, payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss,
+    report_summary, reports, roles, sessions, user_passwords, user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -48,6 +48,7 @@ pub fn routes(route: &mut Router) {
             route.get("/admin/companies/{tenant}", companies::show);
             route.put("/admin/companies/{tenant}", companies::update);
             route.post("/admin/companies/{tenant}/invitations", company_invitations::store);
+            route.post("/admin/companies/{tenant}/members", company_members::store);
             route.post("/admin/companies/{tenant}/disabled", disabled_companies::store);
             route.delete("/admin/companies/{tenant}/disabled", disabled_companies::destroy);
             route.post("/admin/companies/{tenant}/impersonation", impersonations::store);

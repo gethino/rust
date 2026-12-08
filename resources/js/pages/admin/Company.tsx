@@ -1,7 +1,8 @@
 import { Form, router, usePage } from '@inertiajs/react';
-import { Copy, LogIn, MailPlus, Users } from 'lucide-react';
+import { Copy, LogIn, MailPlus, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 
+import GeneratedPassword from '@/components/GeneratedPassword';
 import InvitationLink from '@/components/InvitationLink';
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -18,10 +19,11 @@ interface Props {
         createdAt: string;
     };
     members: { id: number; name: string; email: string; roleName: string }[];
+    roles: { id: number; name: string }[];
     invitations: { id: number; email: string; roleName: string; expiresAt: string; pending: boolean; url: string }[];
 }
 
-export default function Company({ company, members, invitations }: Props) {
+export default function Company({ company, members, invitations, roles }: Props) {
     const { locale, t, tRole } = useLocale();
     const { flash } = usePage();
     const date = (value: string) => new Date(value).toLocaleDateString(locale === 'ar' ? 'ar-LY' : 'en-GB');
@@ -45,6 +47,9 @@ export default function Company({ company, members, invitations }: Props) {
             }
         >
             {typeof flash.invitation_url === 'string' && <InvitationLink url={flash.invitation_url} />}
+            {typeof flash.generated_password === 'string' && (
+                <GeneratedPassword email={flash.account_email} password={flash.generated_password} />
+            )}
 
             <Card title={t('companies.details')}>
                 <Form
@@ -92,6 +97,45 @@ export default function Company({ company, members, invitations }: Props) {
                         </li>
                     ))}
                 </ul>
+            </Card>
+
+            <Card title={t('companies.add_member')} icon={UserPlus}>
+                <Form
+                    action={`/admin/companies/${company.id}/members`}
+                    method="post"
+                    resetOnSuccess
+                    options={{ preserveScroll: true }}
+                    className="grid gap-4 sm:grid-cols-2"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label={t('auth.name')} error={errors.name}>
+                                <NameInput name="name" autoComplete="off" required />
+                            </Field>
+                            <Field label={t('auth.email')} error={errors.email}>
+                                <Input type="email" name="email" dir="ltr" autoComplete="off" required />
+                            </Field>
+                            <Field label={t('members.role')} error={errors.role_id}>
+                                <Select name="role_id" defaultValue={roles.at(-1)?.id}>
+                                    {roles.map((role) => (
+                                        <option key={role.id} value={role.id}>
+                                            {tRole(role.name)}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Field label={t('companies.password_optional')} error={errors.password}>
+                                <Input type="password" name="password" dir="ltr" autoComplete="new-password" />
+                            </Field>
+                            <p className="text-sm text-muted sm:col-span-2">{t('companies.add_member_hint')}</p>
+                            <div className="sm:col-span-2">
+                                <Button icon={UserPlus} disabled={processing}>
+                                    {t('companies.add_member')}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
             </Card>
 
             <Card title={t('companies.invite_owner')} icon={MailPlus}>

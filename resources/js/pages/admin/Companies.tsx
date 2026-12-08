@@ -1,7 +1,9 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { Ban, Building2, LogIn, Plus, Power } from 'lucide-react';
+import { useState } from 'react';
 
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
+import GeneratedPassword from '@/components/GeneratedPassword';
 import InvitationLink from '@/components/InvitationLink';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
@@ -19,11 +21,15 @@ interface Company {
 export default function Companies({ companies }: { companies: Company[] }) {
     const { locale, t } = useLocale();
     const { flash } = usePage();
+    const [ownerMode, setOwnerMode] = useState('invite');
     const date = (value: string) => new Date(value).toLocaleDateString(locale === 'ar' ? 'ar-LY' : 'en-GB');
 
     return (
         <AppLayout title={t('companies.title')} subtitle={t('companies.subtitle')}>
             {typeof flash.invitation_url === 'string' && <InvitationLink url={flash.invitation_url} />}
+            {typeof flash.generated_password === 'string' && (
+                <GeneratedPassword email={flash.account_email} password={flash.generated_password} />
+            )}
 
             <Card title={t('companies.new')} icon={Plus}>
                 <Form
@@ -50,6 +56,31 @@ export default function Companies({ companies }: { companies: Company[] }) {
                                     <option value="en">English</option>
                                 </Select>
                             </Field>
+                            <Field label={t('companies.owner_mode')} error={errors.owner_mode}>
+                                <Select
+                                    name="owner_mode"
+                                    value={ownerMode}
+                                    onChange={(event) => setOwnerMode(event.target.value)}
+                                >
+                                    <option value="invite">{t('companies.owner_invite')}</option>
+                                    <option value="account">{t('companies.owner_account')}</option>
+                                </Select>
+                            </Field>
+                            {ownerMode === 'account' && (
+                                <>
+                                    <Field label={t('auth.name')} error={errors.owner_name}>
+                                        <NameInput name="owner_name" autoComplete="off" required />
+                                    </Field>
+                                    <Field label={t('companies.password_optional')} error={errors.owner_password}>
+                                        <Input
+                                            type="password"
+                                            name="owner_password"
+                                            dir="ltr"
+                                            autoComplete="new-password"
+                                        />
+                                    </Field>
+                                </>
+                            )}
                             <div className="sm:col-span-2">
                                 <Button icon={Plus} disabled={processing}>
                                     {t('companies.create')}

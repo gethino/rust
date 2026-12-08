@@ -2,6 +2,7 @@ pub mod companies;
 pub mod company;
 pub mod company_invitations;
 pub mod company_logos;
+pub mod company_members;
 pub mod current_tenant;
 pub mod customer_archives;
 pub mod customers;

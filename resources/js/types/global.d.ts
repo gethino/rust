@@ -5,6 +5,8 @@ declare module '@inertiajs/core' {
         flashDataType: {
             status?: string;
             invitation_url?: string;
+            account_email?: string;
+            generated_password?: string;
         };
         sharedPageProps: {
             name: string;

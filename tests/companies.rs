@@ -1,5 +1,5 @@
 use app::mail::Invitation;
-use app::models::{OWNER, Tenant, User};
+use app::models::{OWNER, Role, Tenant, User};
 use app::testing::member_of_new_tenant;
 use laravel::mail;
 use laravel::model::update;
@@ -302,6 +302,177 @@ async fn other_users_cannot_manage_a_company(app: Application) -> laravel::Resul
     app.put(format!("/admin/companies/{}", tenant.id))
         .acting_as(&owner)
         .form([("name", "Mine"), ("locale", "en")])
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn super_admins_can_create_a_company_with_the_owner_account_directly(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let mail = mail::fake();
+
+    app.post("/admin/companies")
+        .acting_as(&admin)
+        .form([
+            ("name", "Acme"),
+            ("slug", "acme"),
+            ("owner_email", "Owner@Example.com"),
+            ("locale", "en"),
+            ("owner_mode", "account"),
+            ("owner_name", "Owner One"),
+            ("owner_password", "a-chosen-password"),
+        ])
+        .await
+        .assert_redirect();
+
+    mail.assert_nothing_sent();
+    let owner = User::query()
+        .filter(User::email.eq("owner@example.com"))
+        .first_or_fail()
+        .await?;
+    app.assert_database_has("tenant_users", json!({ "user_id": owner.id }))
+        .await;
+
+    app.post("/login")
+        .form([("email", "owner@example.com"), ("password", "a-chosen-password")])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&owner);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_direct_owner_needs_a_name(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+
+    app.post("/admin/companies")
+        .acting_as(&admin)
+        .form([
+            ("name", "Acme"),
+            ("slug", "acme"),
+            ("owner_email", "owner@example.com"),
+            ("locale", "en"),
+            ("owner_mode", "account"),
+            ("owner_name", ""),
+        ])
+        .await
+        .assert_invalid(&["owner_name"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn super_admins_can_add_members_without_invitations(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let staff = Role::query()
+        .filter(Role::tenant_id.eq(tenant.id) & Role::name.eq("Staff"))
+        .first_or_fail()
+        .await?;
+    let mail = mail::fake();
+
+    // A new account with a generated password.
+    app.post(format!("/admin/companies/{}/members", tenant.id))
+        .acting_as(&admin)
+        .form([
+            ("name", "Sara".to_owned()),
+            ("email", "Sara@Example.com".to_owned()),
+            ("role_id", staff.id.to_string()),
+        ])
+        .await
+        .assert_redirect();
+    let sara = User::query()
+        .filter(User::email.eq("sara@example.com"))
+        .first_or_fail()
+        .await?;
+    app.assert_database_has(
+        "tenant_users",
+        json!({ "tenant_id": tenant.id, "user_id": sara.id, "role_id": staff.id }),
+    )
+    .await;
+
+    // An existing account is attached to another company and keeps its password.
+    let (other, _) = member_of_new_tenant(OWNER).await?;
+    let other_staff = Role::query()
+        .filter(Role::tenant_id.eq(other.id) & Role::name.eq("Staff"))
+        .first_or_fail()
+        .await?;
+    app.post(format!("/admin/companies/{}/members", other.id))
+        .acting_as(&admin)
+        .form([
+            ("name", "Ignored".to_owned()),
+            ("email", owner.email.clone()),
+            ("role_id", other_staff.id.to_string()),
+        ])
+        .await
+        .assert_redirect();
+    app.post("/login")
+        .form([("email", owner.email.as_str()), ("password", "password")])
+        .await
+        .assert_redirect_to("/");
+
+    mail.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_cannot_be_added_twice_or_with_another_companys_role(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let (other, _) = member_of_new_tenant(OWNER).await?;
+    let own_staff = Role::query()
+        .filter(Role::tenant_id.eq(tenant.id) & Role::name.eq("Staff"))
+        .first_or_fail()
+        .await?;
+    let foreign_staff = Role::query()
+        .filter(Role::tenant_id.eq(other.id) & Role::name.eq("Staff"))
+        .first_or_fail()
+        .await?;
+    let url = format!("/admin/companies/{}/members", tenant.id);
+
+    app.post(&url)
+        .acting_as(&admin)
+        .form([
+            ("name", "Again".to_owned()),
+            ("email", owner.email.clone()),
+            ("role_id", own_staff.id.to_string()),
+        ])
+        .await
+        .assert_invalid(&["email"]);
+    app.post(&url)
+        .acting_as(&admin)
+        .form([
+            ("name", "Sara".to_owned()),
+            ("email", "sara@example.com".to_owned()),
+            ("role_id", foreign_staff.id.to_string()),
+        ])
+        .await
+        .assert_invalid(&["role_id"]);
+    app.post(&url)
+        .acting_as(&admin)
+        .form([
+            ("name", "Sara".to_owned()),
+            ("email", "sara@example.com".to_owned()),
+            ("role_id", own_staff.id.to_string()),
+            ("password", "short".to_owned()),
+        ])
+        .await
+        .assert_invalid(&["password"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_super_admins_can_add_members_directly(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post(format!("/admin/companies/{}/members", tenant.id))
+        .acting_as(&owner)
+        .form([("name", "Sara"), ("email", "sara@example.com"), ("role_id", "1")])
         .await
         .assert_not_found();
 

@@ -1,3 +1,4 @@
+use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
@@ -26,6 +27,12 @@ pub struct NewCompany {
     owner_email: String,
     #[validate(required.message("required"), invalid = "invalid")]
     locale: Locale,
+    /// `account` creates the owner's account now; anything else emails an invitation.
+    owner_mode: Option<String>,
+    #[validate(required_if(owner_mode, "account").message("required"), max_length(255).message("too_long::max"))]
+    owner_name: Option<String>,
+    #[validate(password.message("weak_password"))]
+    owner_password: Option<Password>,
 }
 
 pub async fn index() -> laravel::Result<Page> {
@@ -102,6 +109,15 @@ pub async fn show(tenant: Tenant) -> laravel::Result<Page> {
         }));
     }
 
+    let roles: Vec<_> = Role::query()
+        .filter(Role::tenant_id.eq(tenant.id))
+        .order_by(Role::id)
+        .get()
+        .await?
+        .into_iter()
+        .map(|role| json!({ "id": role.id, "name": role.name }))
+        .collect();
+
     Ok(inertia::render(
         "admin/Company",
         props! {
@@ -115,6 +131,7 @@ pub async fn show(tenant: Tenant) -> laravel::Result<Page> {
             }),
             members,
             invitations,
+            roles,
         },
     ))
 }
@@ -137,10 +154,22 @@ pub async fn store(databases: Inject<TenantDatabases>, Valid(form): Valid<NewCom
         .filter(Role::tenant_id.eq(tenant.id) & Role::name.eq(OWNER))
         .first_or_fail()
         .await?;
-    let invitation = actions::tenants::invite(&tenant, &owner, &form.owner_email, None).await?;
-
     inertia::flash("status", "company_created")?;
-    inertia::flash("invitation_url", invitation.url()?)?;
+
+    if form.owner_mode.as_deref() == Some("account") {
+        let name = form.owner_name.as_deref().unwrap_or_default();
+        let (_, generated) =
+            actions::tenants::add_member(&tenant, &owner, name, &form.owner_email, form.owner_password.as_ref())
+                .await?;
+
+        if let Some(password) = generated {
+            inertia::flash("account_email", form.owner_email)?;
+            inertia::flash("generated_password", password)?;
+        }
+    } else {
+        let invitation = actions::tenants::invite(&tenant, &owner, &form.owner_email, None).await?;
+        inertia::flash("invitation_url", invitation.url()?)?;
+    }
 
     Ok(Redirect::back())
 }

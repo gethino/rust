@@ -1,4 +1,5 @@
 use laravel::db::{self, Json};
+use laravel::hash::Password;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -76,6 +77,58 @@ async fn send_invitation(tenant: &Tenant, role: &Role, invitation: &TenantInvita
             role_ar: role.label(Locale::Ar).to_owned(),
             role_en: role.label(Locale::En).to_owned(),
             url: invitation.url()?,
+        })
+        .await
+}
+
+/// Add a user to a company without an invitation. A new account gets `password`, or a generated one
+/// that is returned so the admin can pass it on; an existing account keeps its own password.
+pub async fn add_member(
+    tenant: &Tenant,
+    role: &Role,
+    name: &str,
+    email: &str,
+    password: Option<&Password>,
+) -> laravel::Result<(User, Option<String>)> {
+    db::connection("central")?
+        .transaction(async |_| {
+            let (user, generated) = match User::query().filter(User::email.eq(email)).first().await? {
+                Some(user) => (user, None),
+                None => match password {
+                    Some(password) => {
+                        let user = create!(User {
+                            name,
+                            email,
+                            email_verified_at: laravel::now(),
+                            password,
+                        })
+                        .await?;
+
+                        (user, None)
+                    }
+                    None => {
+                        let generated = laravel::str::random(16);
+                        let user = create!(User {
+                            name,
+                            email,
+                            email_verified_at: laravel::now(),
+                            password: &generated,
+                        })
+                        .await?;
+
+                        (user, Some(generated))
+                    }
+                },
+            };
+
+            create!(TenantUser {
+                tenant_id: tenant.id,
+                user_id: user.id,
+                role_id: role.id,
+            })
+            .await?;
+
+            Ok((user, generated))
         })
         .await
 }
