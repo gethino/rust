@@ -400,6 +400,11 @@ const en = {
     'company.html_template_hint':
         'Paste or upload an HTML file with {{ placeholders }} and {% for item in invoice.items %} loops. The sample lists every placeholder. Leave empty to use the templates above.',
     'company.html_template_upload': 'Upload an HTML file',
+    'company.html_template_copy': 'Copy AI instructions',
+    'company.html_template_copy_hint':
+        'Paste them into an AI assistant, describe the design you want (or attach your current invoice), and upload the HTML it gives you.',
+    'company.html_template_copied': 'Copied. Paste it into your AI assistant.',
+    'company.html_template_copy_failed': 'Could not copy. Allow clipboard access and try again.',
     'company.html_template_sample': 'Insert the sample',
     'company.html_template_download': 'Download the sample',
     'company.html_template_replace_confirm': 'Replace the current layout?',
@@ -980,6 +985,11 @@ const ar: Record<keyof typeof en, string> = {
     'company.html_template_hint':
         'الصق ملف HTML أو ارفعه، مع متغيرات مثل {{ invoice.number }} وحلقات مثل {% for item in invoice.items %}. يعرض النموذج كل المتغيرات. اتركه فارغًا لاستخدام القوالب أعلاه.',
     'company.html_template_upload': 'رفع ملف HTML',
+    'company.html_template_copy': 'نسخ تعليمات الذكاء الاصطناعي',
+    'company.html_template_copy_hint':
+        'الصقها في مساعد ذكاء اصطناعي، ثم صف التصميم الذي تريده (أو أرفق فاتورتك الحالية)، وارفع ملف HTML الذي يعطيك إياه.',
+    'company.html_template_copied': 'تم النسخ. الصقها في مساعد الذكاء الاصطناعي.',
+    'company.html_template_copy_failed': 'تعذّر النسخ. اسمح بالوصول إلى الحافظة وحاول مجددًا.',
     'company.html_template_sample': 'إدراج النموذج',
     'company.html_template_download': 'تنزيل النموذج',
     'company.html_template_replace_confirm': 'استبدال التصميم الحالي؟',

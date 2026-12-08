@@ -188,3 +188,37 @@ async fn many_mixed_language_lines_render_in_arabic_and_english_layouts(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_ai_instructions_list_every_field_and_label_a_layout_can_use(app: Application) -> laravel::Result<()> {
+    let text = html::ai_instructions();
+
+    for field in [
+        "proforma_number",
+        "mark",
+        "due_date",
+        "subtotal",
+        "discount",
+        "balance",
+        "notes",
+        "customer",
+    ] {
+        assert!(text.contains(&format!("`{field}`")), "missing invoice field {field}");
+    }
+    for label in ["bill_to", "unit_price", "bank_details", "cancelled_mark", "thanks"] {
+        assert!(text.contains(&format!("`labels.{label}`")), "missing label {label}");
+    }
+    assert!(text.contains("<!doctype html>"), "the sample is included");
+    for marker in ["{{INVOICE_FIELDS}}", "{{LABELS}}", "{{SAMPLE}}"] {
+        assert!(!text.contains(marker), "{marker} was not filled in");
+    }
+
+    let (_tenant, owner) = member_of_new_tenant(OWNER).await?;
+    app.get("/settings/company")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .satisfies("html_ai_instructions", |value: String| value.contains("Hard rules"));
+
+    Ok(())
+}

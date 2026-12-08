@@ -87,6 +87,32 @@ struct Item {
 }
 
 impl InvoiceDocument {
+    /// An empty document, only for listing the fields a template can use.
+    pub fn example() -> Self {
+        Self {
+            title: "",
+            number: String::new(),
+            proforma_number: None,
+            status: InvoiceStatus::Proforma,
+            mark: None,
+            issue_date: String::new(),
+            due_date: None,
+            customer: Customer {
+                name: String::new(),
+                company: None,
+                phone: String::new(),
+                address: None,
+            },
+            items: Vec::new(),
+            subtotal: String::new(),
+            discount: None,
+            total: String::new(),
+            paid: None,
+            balance: None,
+            notes: None,
+        }
+    }
+
     /// The invoice must have its items loaded, in order.
     pub fn new(invoice: &Invoice, locale: Locale) -> Self {
         let labels = Labels::of(locale);

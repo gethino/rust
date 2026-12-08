@@ -1,6 +1,7 @@
 import { Form, router } from '@inertiajs/react';
-import { Check, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button, Card, Field, Input, NameInput, PhoneInput, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -22,12 +23,21 @@ interface Props {
     templates: PdfTemplate[];
     html_template: string | null;
     html_sample: string;
+    html_ai_instructions: string;
     logo_url: string | null;
 }
 
 const maxLogoBytes = 1024 * 1024;
 
-export default function Company({ company, default_template, templates, html_template, html_sample, logo_url }: Props) {
+export default function Company({
+    company,
+    default_template,
+    templates,
+    html_template,
+    html_sample,
+    html_ai_instructions,
+    logo_url,
+}: Props) {
     const { t } = useLocale();
 
     return (
@@ -111,7 +121,12 @@ export default function Company({ company, default_template, templates, html_tem
                                 </div>
                                 {errors.default_template && <FieldError message={errors.default_template} />}
                             </fieldset>
-                            <HtmlTemplate initial={html_template} sample={html_sample} error={errors.html_template} />
+                            <HtmlTemplate
+                                initial={html_template}
+                                sample={html_sample}
+                                instructions={html_ai_instructions}
+                                error={errors.html_template}
+                            />
                             <div>
                                 <Button icon={Check} disabled={processing}>
                                     {t('app.save')}
@@ -125,7 +140,17 @@ export default function Company({ company, default_template, templates, html_tem
     );
 }
 
-function HtmlTemplate({ initial, sample, error }: { initial: string | null; sample: string; error?: string }) {
+function HtmlTemplate({
+    initial,
+    sample,
+    instructions,
+    error,
+}: {
+    initial: string | null;
+    sample: string;
+    instructions: string;
+    error?: string;
+}) {
     const { t } = useLocale();
     const [value, setValue] = useState(initial ?? '');
     const file = useRef<HTMLInputElement>(null);
@@ -155,6 +180,19 @@ function HtmlTemplate({ initial, sample, error }: { initial: string | null; samp
                     <Button type="button" variant="secondary" icon={Download} onClick={() => download(sample)}>
                         {t('company.html_template_download')}
                     </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon={Copy}
+                        onClick={() =>
+                            navigator.clipboard
+                                .writeText(instructions)
+                                .then(() => toast.success(t('company.html_template_copied')))
+                                .catch(() => toast.error(t('company.html_template_copy_failed')))
+                        }
+                    >
+                        {t('company.html_template_copy')}
+                    </Button>
                     <input
                         ref={file}
                         type="file"
@@ -170,6 +208,7 @@ function HtmlTemplate({ initial, sample, error }: { initial: string | null; samp
                         }}
                     />
                 </div>
+                <p className="text-sm text-muted">{t('company.html_template_copy_hint')}</p>
             </div>
         </Field>
     );

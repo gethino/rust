@@ -58,6 +58,7 @@ pub async fn edit() -> laravel::Result<Page> {
             templates => PdfTemplate::ALL,
             html_template => tenant.html_template.clone(),
             html_sample => html::SAMPLE,
+            html_ai_instructions => html::ai_instructions(),
             logo_url,
         },
     ))
