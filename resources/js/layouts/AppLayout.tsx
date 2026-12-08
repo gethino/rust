@@ -13,9 +13,8 @@ import {
     Moon,
     Package,
     ReceiptText,
-    ShieldCheck,
+    Settings,
     Sun,
-    UserCog,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -68,21 +67,13 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
         ],
     },
     {
-        label: 'app.settings',
+        label: 'app.company',
         items: [
-            { href: '/settings/company', label: 'app.company', icon: Building2, permission: 'tenant.manage_settings' },
             {
-                href: '/settings/members',
-                label: 'app.members',
-                icon: UserCog,
-                permission: 'tenant.manage_members_roles',
-            },
-            { href: '/settings/activity', label: 'app.activity', icon: History, permission: 'tenant.manage_settings' },
-            {
-                href: '/settings/roles',
-                label: 'app.roles',
-                icon: ShieldCheck,
-                permission: 'tenant.manage_members_roles',
+                href: '/settings',
+                label: 'app.settings',
+                icon: Settings,
+                permission: ['tenant.manage_settings', 'tenant.manage_members_roles', 'products.manage'],
             },
         ],
     },

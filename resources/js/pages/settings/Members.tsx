@@ -3,7 +3,7 @@ import { Copy, MailPlus, Send, Trash2, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button, Card, Field, Input, Ltr, Select } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Role } from '@/types';
 
@@ -38,7 +38,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
     const assignable = roles.filter((role) => canManageOwners || !(role.is_system && role.name === 'Owner'));
 
     return (
-        <AppLayout title={t('members.title')} subtitle={t('members.subtitle')}>
+        <SettingsLayout title={t('members.title')} subtitle={t('members.subtitle')}>
             <Card>
                 <ul className="divide-y divide-line">
                     {members.map((member) => {
@@ -145,7 +145,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                     </ul>
                 </Card>
             )}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

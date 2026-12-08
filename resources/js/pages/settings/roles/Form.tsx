@@ -3,7 +3,7 @@ import { Check, ShieldCheck } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
 import { Button, Card, Field, Input, LinkButton } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import type { Permission, Role } from '@/types';
 
@@ -12,7 +12,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
     const groups = Map.groupBy(permissions, (permission) => permission.split('.')[0]);
 
     return (
-        <AppLayout
+        <SettingsLayout
             title={role ? tRole(role.name) : t('roles.new')}
             parent={{ label: t('roles.title'), href: '/settings/roles' }}
         >
@@ -67,6 +67,6 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                     </>
                 )}
             </Form>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

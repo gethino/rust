@@ -1,10 +1,10 @@
-import { Form, Link, router } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 import { Check, Copy, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button, Card, Field, Input, NameInput, PhoneInput, Select, Textarea } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Locale, PdfTemplate } from '@/types';
 
@@ -22,7 +22,6 @@ interface Props {
     default_template: PdfTemplate;
     templates: PdfTemplate[];
     html_template: string | null;
-    can_manage_units: boolean;
     html_sample: string;
     html_ai_instructions: string;
     logo_url: string | null;
@@ -35,7 +34,6 @@ export default function Company({
     default_template,
     templates,
     html_template,
-    can_manage_units,
     html_sample,
     html_ai_instructions,
     logo_url,
@@ -43,7 +41,7 @@ export default function Company({
     const { t } = useLocale();
 
     return (
-        <AppLayout title={t('company.title')} subtitle={t('company.subtitle')}>
+        <SettingsLayout title={t('company.title')} subtitle={t('company.subtitle')}>
             <Logo url={logo_url} companyName={company.name} />
             <Card>
                 <Form action="/settings/company" method="put" options={{ preserveScroll: true }} className="grid gap-4">
@@ -65,11 +63,6 @@ export default function Company({
                                 />
                             </Field>
                             <BrandColorField initial={company.brand_color} error={errors.brand_color} />
-                            {can_manage_units && (
-                                <Link href="/settings/units" className="text-sm font-medium text-brand-text">
-                                    {t('units.title')}
-                                </Link>
-                            )}
                             <Field label={t('company.address')} error={errors.address}>
                                 <Textarea name="address" defaultValue={company.address ?? ''} />
                             </Field>
@@ -143,7 +136,7 @@ export default function Company({
                     )}
                 </Form>
             </Card>
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

@@ -8,7 +8,7 @@ use crate::http::handlers::{
     invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
     invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, new_passwords, password_resets,
     payment_reversals, payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss,
-    report_summary, reports, roles, sessions, units, user_passwords, user_profiles,
+    report_summary, reports, roles, sessions, settings, units, user_passwords, user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -102,6 +102,8 @@ pub fn routes(route: &mut Router) {
             route.get("/reports/ledger", report_ledger::show);
             route.get("/reports/profit-loss", report_profit_loss::show);
             route.get("/reports/{report}/pdf", report_pdfs::show);
+
+            route.get("/settings", settings::show);
 
             route.prefix("/settings").group(|route| {
                 route.get("/company", company::edit);
