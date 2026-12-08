@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::mail;
 use laravel::prelude::*;
 
+use crate::activity;
 use crate::http::handlers::{new_passwords, sessions};
 use crate::mail::ResetPassword;
 use crate::models::User;
@@ -28,6 +29,7 @@ pub async fn store(passwords: Passwords<User>, Valid(form): Valid<ForgotPassword
         })
         .await?;
 
+    activity::log_for(None, None, "password.reset_requested", None, Some(&form.email)).await;
     inertia::flash("status", "reset_link_sent")?;
 
     Ok(redirect!(sessions::create))

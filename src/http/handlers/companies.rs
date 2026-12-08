@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::actions;
+use crate::activity;
 use crate::models::{Locale, OWNER, Role, Tenant, TenantInvitation, TenantUser};
 use crate::services::tenant_databases::TenantDatabases;
 
@@ -142,6 +143,13 @@ pub async fn update(mut tenant: Tenant, Valid(form): Valid<EditCompany>) -> lara
         locale: form.locale,
     })
     .await?;
+    activity::log_in(
+        tenant.id,
+        "company.updated",
+        Some(("company", tenant.id, &tenant.name)),
+        None,
+    )
+    .await;
 
     inertia::flash("status", "saved")?;
 
@@ -154,6 +162,13 @@ pub async fn store(databases: Inject<TenantDatabases>, Valid(form): Valid<NewCom
         .filter(Role::tenant_id.eq(tenant.id) & Role::name.eq(OWNER))
         .first_or_fail()
         .await?;
+    activity::log_in(
+        tenant.id,
+        "company.created",
+        Some(("company", tenant.id, &tenant.name)),
+        None,
+    )
+    .await;
     inertia::flash("status", "company_created")?;
 
     if form.owner_mode.as_deref() == Some("account") {

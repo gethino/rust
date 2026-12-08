@@ -11,6 +11,7 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
+use crate::activity;
 use crate::http::handlers::expense_receipts;
 use crate::models::{Expense, ExpensePolicy, Permission, TenantUser};
 use crate::rules::MaxPixels;
@@ -154,7 +155,7 @@ pub async fn store(Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect>
     member.authorize(ExpensePolicy::create, ()).await?;
 
     // The receipt is named after the expense's id, so the row comes first and rolls back if the file can't be written.
-    db::transaction(async |_| {
+    let expense = db::transaction(async |_| {
         let mut expense = create!(Expense {
             title: &form.title,
             category: form.category.as_deref(),
@@ -172,10 +173,11 @@ pub async fn store(Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect>
             .await?;
         }
 
-        Ok(())
+        Ok(expense)
     })
     .await?;
 
+    activity::log("expense.created", Some(("expense", expense.id, &expense.title)), None).await;
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(index))
@@ -214,6 +216,7 @@ pub async fn update(mut expense: Expense, Valid(form): Valid<ExpenseForm>) -> la
         storage::delete(&previous).await?;
     }
 
+    activity::log("expense.updated", Some(("expense", expense.id, &expense.title)), None).await;
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(index))
@@ -224,10 +227,12 @@ pub async fn destroy(expense: Expense) -> laravel::Result<Redirect> {
     member.authorize(ExpensePolicy::delete, &expense).await?;
 
     let receipt = expense.receipt_path.clone();
+    let (id, title) = (expense.id, expense.title.clone());
     expense.delete().await?;
     if let Some(path) = receipt {
         storage::delete(&path).await?;
     }
+    activity::log("expense.deleted", Some(("expense", id, &title)), None).await;
 
     inertia::flash("status", "expense_deleted")?;
 

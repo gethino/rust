@@ -4,6 +4,7 @@ use laravel::model::{create, update as save};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
+use crate::activity;
 use crate::models::{Permission, Role, RolePolicy, TenantUser};
 
 #[laravel::input]
@@ -46,12 +47,13 @@ pub async fn store(Valid(form): Valid<RoleForm>) -> laravel::Result<Redirect> {
         invalid!(name => "taken");
     }
 
-    create!(Role {
+    let role = create!(Role {
         tenant_id: member.tenant_id,
         name: &form.name,
         permissions: Json(dedupe(form.permissions)),
     })
     .await?;
+    activity::log("role.created", Some(("role", role.id, &role.name)), None).await;
 
     Ok(redirect!(index))
 }
@@ -80,6 +82,7 @@ pub async fn update(mut role: Role, Valid(form): Valid<RoleForm>) -> laravel::Re
         permissions: Json(dedupe(form.permissions))
     })
     .await?;
+    activity::log("role.updated", Some(("role", role.id, &role.name)), None).await;
 
     Ok(redirect!(index))
 }
@@ -88,7 +91,9 @@ pub async fn destroy(role: Role) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
     member.authorize(RolePolicy::delete, &role).await?;
 
+    let (id, name) = (role.id, role.name.clone());
     role.delete().await?;
+    activity::log("role.deleted", Some(("role", id, &name)), None).await;
 
     Ok(redirect!(index))
 }

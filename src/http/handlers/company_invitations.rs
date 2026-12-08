@@ -2,6 +2,7 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::actions;
+use crate::activity;
 use crate::http::handlers::companies::InviteOwner;
 use crate::models::{OWNER, Role, Tenant};
 
@@ -13,6 +14,13 @@ pub async fn store(tenant: Tenant, Valid(form): Valid<InviteOwner>) -> laravel::
         .await?;
     let invitation = actions::tenants::invite(&tenant, &owner, &form.email, None).await?;
 
+    activity::log_in(
+        tenant.id,
+        "invitation.sent",
+        Some(("invitation", invitation.id, &invitation.email)),
+        Some(OWNER),
+    )
+    .await;
     inertia::flash("status", "invitation_sent")?;
     inertia::flash("invitation_url", invitation.url()?)?;
 

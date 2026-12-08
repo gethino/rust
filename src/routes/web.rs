@@ -3,8 +3,8 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    companies, company, company_invitations, company_logos, company_members, current_tenant, customer_archives,
-    customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
+    activities, companies, company, company_invitations, company_logos, company_members, current_tenant,
+    customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
     invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
     invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, new_passwords, password_resets,
     payment_reversals, payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss,
@@ -43,6 +43,7 @@ pub fn routes(route: &mut Router) {
         route.put("/account/profile", user_profiles::update);
 
         route.middleware(require_super_admin).group(|route| {
+            route.get("/admin/activity", activities::platform);
             route.get("/admin/companies", companies::index);
             route.post("/admin/companies", companies::store);
             route.get("/admin/companies/{tenant}", companies::show);
@@ -109,6 +110,7 @@ pub fn routes(route: &mut Router) {
                 route.post("/company/logo", company_logos::store);
                 route.delete("/company/logo", company_logos::destroy);
 
+                route.get("/activity", activities::index);
                 route.get("/members", members::index);
                 route.put("/members/{tenant_user}", members::update);
                 route.delete("/members/{tenant_user}", members::destroy);

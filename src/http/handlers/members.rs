@@ -4,7 +4,8 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
-use crate::models::{MemberPolicy, Role, TenantInvitation, TenantUser};
+use crate::activity;
+use crate::models::{MemberPolicy, Role, TenantInvitation, TenantUser, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -88,6 +89,13 @@ pub async fn update(mut tenant_user: TenantUser, Valid(form): Valid<ChangeRole>)
     }
 
     save!(tenant_user { role_id: role.id }).await?;
+    let user = User::find_or_fail(target.user_id).await?;
+    activity::log(
+        "member.role_changed",
+        Some(("member", user.id, &user.email)),
+        Some(&format!("{} → {}", target.role.name, role.name)),
+    )
+    .await;
 
     Ok(Redirect::back())
 }
@@ -101,6 +109,8 @@ pub async fn destroy(tenant_user: TenantUser) -> laravel::Result<Redirect> {
     member.authorize(MemberPolicy::delete, &target).await?;
 
     tenant_user.delete().await?;
+    let user = User::find_or_fail(target.user_id).await?;
+    activity::log("member.removed", Some(("member", user.id, &user.email)), None).await;
 
     Ok(Redirect::back())
 }

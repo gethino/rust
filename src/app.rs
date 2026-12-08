@@ -1,7 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::HandleInertiaRequests;
+use crate::http::middleware::{HandleInertiaRequests, record_ip};
 use crate::models::User;
 use crate::routes;
 
@@ -24,6 +24,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.trust_proxies(["*"]);
             middleware.web(|web| {
+                web.append(record_ip);
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
         })

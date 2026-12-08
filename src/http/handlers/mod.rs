@@ -1,3 +1,4 @@
+pub mod activities;
 pub mod companies;
 pub mod company;
 pub mod company_invitations;

@@ -3,6 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
+use crate::activity;
 use crate::http::handlers::dashboard;
 use crate::models::User;
 
@@ -43,6 +44,7 @@ pub async fn store(
     let user = passwords.reset(&form.email, &form.token, &form.password).await?;
 
     auth.login(&user).await?;
+    activity::log_for(Some(user.id), None, "password.reset", None, None).await;
 
     Ok(redirect!(dashboard::show))
 }

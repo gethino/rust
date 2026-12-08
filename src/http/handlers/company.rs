@@ -2,6 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update as save;
 use laravel::prelude::*;
 
+use crate::activity;
 use crate::http::handlers::company_logos;
 use crate::models::{Locale, TenantPolicy, TenantUser};
 use crate::pdf::{PdfTemplate, html};
@@ -80,6 +81,7 @@ pub async fn update(Valid(form): Valid<CompanyForm>) -> laravel::Result<Redirect
         invoice_prefix: form.invoice_prefix.to_uppercase(),
     })
     .await?;
+    activity::log("company.settings_updated", None, None).await;
 
     inertia::flash("status", "saved")?;
 

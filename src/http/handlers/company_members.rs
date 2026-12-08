@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::actions;
+use crate::activity;
 use crate::models::{Role, Tenant, TenantUser, User};
 
 #[laravel::input]
@@ -37,8 +38,15 @@ pub async fn store(tenant: Tenant, Valid(form): Valid<AddMember>) -> laravel::Re
         invalid!(email => "already_member");
     }
 
-    let (_, generated) =
+    let (user, generated) =
         actions::tenants::add_member(&tenant, &role, &form.name, &form.email, form.password.as_ref()).await?;
+    activity::log_in(
+        tenant.id,
+        "member.added",
+        Some(("member", user.id, &user.email)),
+        Some(&role.name),
+    )
+    .await;
 
     inertia::flash("status", "member_added")?;
     if let Some(password) = generated {

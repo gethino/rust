@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update as save;
 use laravel::prelude::*;
 
+use crate::activity;
 use crate::http::handlers::user_profiles;
 use crate::models::User;
 
@@ -33,11 +34,20 @@ pub async fn edit(user: Authenticated<User>) -> Page {
 
 pub async fn update(user: Authenticated<User>, Valid(form): Valid<Profile>) -> laravel::Result<Redirect> {
     let mut user = (*user).clone();
+    let changed_email = user.email != form.email;
     save!(user {
         name: form.name,
-        email: form.email,
+        email: &form.email,
     })
     .await?;
+    activity::log_for(
+        Some(user.id),
+        None,
+        "profile.updated",
+        None,
+        changed_email.then_some(form.email.as_str()),
+    )
+    .await;
 
     inertia::flash("status", "saved")?;
 

@@ -3,6 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
+use crate::activity;
 use crate::http::handlers::user_passwords;
 use crate::models::User;
 
@@ -21,6 +22,7 @@ pub async fn edit() -> Page {
 
 pub async fn update(auth: Auth<User>, Valid(form): Valid<NewPassword>) -> laravel::Result<Redirect> {
     auth.update_password(&form.password).await?;
+    activity::log_for(auth.id().await?, None, "password.changed", None, None).await;
 
     inertia::flash("status", "password_changed")?;
 

@@ -5,6 +5,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::actions;
+use crate::activity;
 use crate::http::handlers::invitation_acceptances;
 use crate::models::{InvitationPolicy, Role, Tenant, TenantInvitation, TenantUser, User};
 
@@ -56,7 +57,13 @@ pub async fn store(Valid(form): Valid<InviteMember>) -> laravel::Result<Redirect
         invalid!(email => "already_member");
     }
 
-    actions::tenants::invite(&member.tenant, &role, &form.email, Some(member.user_id)).await?;
+    let invitation = actions::tenants::invite(&member.tenant, &role, &form.email, Some(member.user_id)).await?;
+    activity::log(
+        "invitation.sent",
+        Some(("invitation", invitation.id, &invitation.email)),
+        Some(&role.name),
+    )
+    .await;
 
     inertia::flash("status", "invitation_sent")?;
 
@@ -67,7 +74,9 @@ pub async fn destroy(tenant_invitation: TenantInvitation) -> laravel::Result<Red
     let member = TenantUser::current().await?;
     member.authorize(InvitationPolicy::delete, &tenant_invitation).await?;
 
+    let (id, email) = (tenant_invitation.id, tenant_invitation.email.clone());
     tenant_invitation.delete().await?;
+    activity::log("invitation.revoked", Some(("invitation", id, &email)), None).await;
 
     Ok(Redirect::back())
 }

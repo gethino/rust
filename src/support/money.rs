@@ -26,6 +26,11 @@ pub fn line_total(quantity: i64, unit_price: i64) -> Option<i64> {
     i64::try_from(rounded).ok()
 }
 
+/// Thousandths as plain text, e.g. 12500 -> "12.500".
+pub fn plain(milli: i64) -> String {
+    format!("{}.{:03}", milli / MILLI, milli % MILLI)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

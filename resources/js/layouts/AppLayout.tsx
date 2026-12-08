@@ -5,6 +5,7 @@ import {
     ChevronLeft,
     ChevronsUpDown,
     CircleCheck,
+    History,
     KeyRound,
     LayoutDashboard,
     LogOut,
@@ -39,7 +40,10 @@ interface NavItem {
 const navigation: { label: TranslationKey; items: NavItem[] }[] = [
     {
         label: 'app.platform',
-        items: [{ href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true }],
+        items: [
+            { href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true },
+            { href: '/admin/activity', label: 'app.activity', icon: History, superAdmin: true },
+        ],
     },
     { label: 'app.overview', items: [{ href: '/', label: 'app.dashboard', icon: LayoutDashboard }] },
     {
@@ -72,6 +76,7 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
                 icon: UserCog,
                 permission: 'tenant.manage_members_roles',
             },
+            { href: '/settings/activity', label: 'app.activity', icon: History, permission: 'tenant.manage_settings' },
             {
                 href: '/settings/roles',
                 label: 'app.roles',

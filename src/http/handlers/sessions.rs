@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
+use crate::activity;
 use crate::http::handlers::dashboard;
 use crate::models::User;
 
@@ -37,10 +38,14 @@ pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
         .await
     {
         rate_limit::hit(&key, limit).await?;
+        activity::log_for(None, None, "login.failed", None, Some(&login.email)).await;
         return Err(error);
     }
 
     rate_limit::clear(&key).await?;
+    if let Some(user) = auth.user().await? {
+        activity::log_for(Some(user.id), None, "login", None, None).await;
+    }
 
     Ok(Redirect::intended(dashboard::show, ()))
 }

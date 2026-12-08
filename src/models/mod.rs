@@ -1,3 +1,4 @@
+mod activity;
 mod customer;
 mod expense;
 mod export;
@@ -10,6 +11,7 @@ mod tenant_invitation;
 mod tenant_user;
 mod user;
 
+pub use activity::Activity;
 pub use customer::{Customer, CustomerFactory, CustomerKind, CustomerPolicy};
 pub use expense::{Expense, ExpenseFactory, ExpensePolicy};
 pub use export::{Export, ExportFormat, ExportPolicy, ExportStatus};
