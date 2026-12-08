@@ -9,6 +9,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("phone").nullable();
             table.text("address").nullable();
             table.string("logo_path").nullable();
+            table.string("brand_logo_path").nullable();
             table.text("bank_details").nullable();
             table
                 .enumeration("default_template", ["minimal", "classic", "receipt"])

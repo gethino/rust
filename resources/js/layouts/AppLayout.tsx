@@ -160,9 +160,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return (
         <div className="flex min-h-0 w-full flex-col">
             <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
-                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
-                    <ReceiptText aria-hidden className="size-5" />
-                </span>
+                <CompanyMark />
                 <TenantSwitcher />
             </div>
 
@@ -194,6 +192,22 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
             <UserCard />
         </div>
+    );
+}
+
+function CompanyMark() {
+    const { tenant } = usePage().props;
+
+    return tenant?.logo ? (
+        <img
+            src={tenant.logo}
+            alt=""
+            className="size-10 shrink-0 rounded-xl border border-line bg-paper object-contain p-1"
+        />
+    ) : (
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
+            <ReceiptText aria-hidden className="size-5" />
+        </span>
     );
 }
 

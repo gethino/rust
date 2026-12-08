@@ -171,3 +171,43 @@ async fn only_settings_managers_change_the_logo(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_company_logo_is_separate_from_the_invoice_logo(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.post("/settings/company/brand-logo")
+        .acting_as(&owner)
+        .attach("logo", Attachment::fake_image("mark.png", 120, 120))
+        .await
+        .assert_redirect();
+
+    let path = format!("files/{}/brand.png", tenant.id);
+    disk.assert_exists(&path).await;
+    let stored = Tenant::find_or_fail(tenant.id).await?;
+    assert_eq!(stored.brand_logo_path.as_deref(), Some(path.as_str()));
+    assert_eq!(stored.logo_path, None);
+
+    app.get("/settings/company/brand-logo")
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/png");
+
+    let invoice = final_invoice(&stored, &owner, 5_000).await?;
+    let response = app
+        .get(format!("/invoices/{}/pdf?template=classic", invoice.id))
+        .acting_as(&owner)
+        .await;
+    assert!(!has_image(response.text().as_bytes()));
+
+    app.delete("/settings/company/brand-logo")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    assert_eq!(Tenant::find_or_fail(tenant.id).await?.brand_logo_path, None);
+    disk.assert_missing(&path).await;
+
+    Ok(())
+}

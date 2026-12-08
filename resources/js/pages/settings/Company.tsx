@@ -25,6 +25,7 @@ interface Props {
     html_sample: string;
     html_ai_instructions: string;
     logo_url: string | null;
+    brand_logo_url: string | null;
 }
 
 const maxLogoBytes = 1024 * 1024;
@@ -37,12 +38,14 @@ export default function Company({
     html_sample,
     html_ai_instructions,
     logo_url,
+    brand_logo_url,
 }: Props) {
     const { t } = useLocale();
 
     return (
         <SettingsLayout title={t('company.title')} subtitle={t('company.subtitle')}>
-            <Logo url={logo_url} companyName={company.name} />
+            <Logo kind="brand" url={brand_logo_url} companyName={company.name} />
+            <Logo kind="invoice" url={logo_url} companyName={company.name} />
             <Card>
                 <Form action="/settings/company" method="put" options={{ preserveScroll: true }} className="grid gap-4">
                     {({ errors, processing }) => (
@@ -227,13 +230,14 @@ function FieldError({ message }: { message: string }) {
     return <span className="text-sm text-danger-text">{tMessage(message)}</span>;
 }
 
-function Logo({ url, companyName }: { url: string | null; companyName: string }) {
+function Logo({ kind, url, companyName }: { kind: 'brand' | 'invoice'; url: string | null; companyName: string }) {
     const { t } = useLocale();
+    const endpoint = kind === 'brand' ? '/settings/company/brand-logo' : '/settings/company/logo';
 
     return (
-        <Card title={t('company.logo')} icon={ImageUp}>
+        <Card title={t(kind === 'brand' ? 'company.brand_logo' : 'company.logo')} icon={ImageUp}>
             <Form
-                action="/settings/company/logo"
+                action={endpoint}
                 method="post"
                 options={{ preserveScroll: true }}
                 resetOnSuccess
@@ -252,7 +256,11 @@ function Logo({ url, companyName }: { url: string | null; companyName: string })
                         </div>
                         <div className="grid min-w-0 flex-1 basis-60 gap-2">
                             <p className="text-sm text-muted">
-                                {url ? t('company.logo_hint') : `${t('company.logo_none')} ${t('company.logo_hint')}`}
+                                {kind === 'brand'
+                                    ? t('company.brand_logo_hint')
+                                    : url
+                                      ? t('company.logo_hint')
+                                      : `${t('company.logo_none')} ${t('company.logo_hint')}`}
                             </p>
                             <div className="flex flex-wrap gap-2">
                                 <label
@@ -293,7 +301,7 @@ function Logo({ url, companyName }: { url: string | null; companyName: string })
                                         disabled={processing}
                                         onClick={() =>
                                             confirm(t('company.logo_remove_confirm')) &&
-                                            router.delete('/settings/company/logo', { preserveScroll: true })
+                                            router.delete(endpoint, { preserveScroll: true })
                                         }
                                     >
                                         {t('company.logo_remove')}

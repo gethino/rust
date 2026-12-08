@@ -23,6 +23,7 @@ pub struct Tenant {
     pub phone: Option<String>,
     pub address: Option<String>,
     pub logo_path: Option<String>,
+    pub brand_logo_path: Option<String>,
     pub bank_details: Option<String>,
     #[default]
     pub default_template: PdfTemplate,

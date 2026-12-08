@@ -45,7 +45,14 @@ impl inertia::Middleware for HandleInertiaRequests {
                 async move || -> laravel::Result<Option<Value>> {
                     Ok(current(user_id, &session)
                         .await?
-                        .map(|member| json!({ "id": member.tenant_id, "name": member.tenant.name, "brand": member.tenant.brand_color })))
+                        .map(|member| {
+                            let tenant = &member.tenant;
+                            let logo = tenant.brand_logo_path.is_some().then(|| {
+                                format!("/settings/company/brand-logo?v={}", tenant.updated_at.as_second())
+                            });
+
+                            json!({ "id": member.tenant_id, "name": tenant.name, "brand": tenant.brand_color, "logo": logo })
+                        }))
                 }
             }),
             permissions => inertia::lazy(async move || -> laravel::Result<Vec<Permission>> {

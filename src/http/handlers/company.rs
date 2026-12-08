@@ -39,16 +39,15 @@ pub async fn edit() -> laravel::Result<Page> {
     member.authorize(TenantPolicy::update, &*member.tenant).await?;
 
     let tenant = &*member.tenant;
-    let logo_url = if tenant.logo_path.is_some() {
-        // The version busts the browser's cache when a new logo replaces the old one at the same URL...
-        Some(format!(
-            "{}?v={}",
-            route!(company_logos::show)?,
-            tenant.updated_at.as_second()
-        ))
-    } else {
-        None
+    // The version busts the browser's cache when a new logo replaces the old one at the same URL.
+    let versioned = |has_logo: bool, url: laravel::Result<String>| -> laravel::Result<Option<String>> {
+        Ok(match has_logo {
+            true => Some(format!("{}?v={}", url?, tenant.updated_at.as_second())),
+            false => None,
+        })
     };
+    let logo_url = versioned(tenant.logo_path.is_some(), route!(company_logos::show))?;
+    let brand_logo_url = versioned(tenant.brand_logo_path.is_some(), route!(company_logos::show_brand))?;
 
     Ok(inertia::render(
         "settings/Company",
@@ -60,6 +59,7 @@ pub async fn edit() -> laravel::Result<Page> {
             html_sample => html::SAMPLE,
             html_ai_instructions => html::ai_instructions(),
             logo_url,
+            brand_logo_url,
         },
     ))
 }

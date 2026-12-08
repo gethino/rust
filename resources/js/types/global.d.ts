@@ -12,7 +12,7 @@ declare module '@inertiajs/core' {
             name: string;
             locale: Locale;
             auth: { id: number; name: string; email: string; isSuperAdmin: boolean } | null;
-            tenant: { id: number; name: string; brand: string } | null;
+            tenant: { id: number; name: string; brand: string; logo: string | null } | null;
             tenants: { id: number; name: string }[];
             impersonating: boolean;
             permissions: Permission[];

@@ -111,6 +111,9 @@ pub fn routes(route: &mut Router) {
                 route.get("/company/logo", company_logos::show);
                 route.post("/company/logo", company_logos::store);
                 route.delete("/company/logo", company_logos::destroy);
+                route.get("/company/brand-logo", company_logos::show_brand);
+                route.post("/company/brand-logo", company_logos::store_brand);
+                route.delete("/company/brand-logo", company_logos::destroy_brand);
 
                 route.get("/activity", activities::index);
                 route.get("/units", units::index);
