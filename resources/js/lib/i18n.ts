@@ -415,6 +415,11 @@ const en = {
     'company.logo_remove_confirm': 'Remove the logo from your invoices?',
 
     'flash.saved': 'Saved.',
+    'flash.password_changed': 'Password changed. Your other devices were signed out.',
+    'account.password': 'Change password',
+    'account.password_subtitle': 'Choose a new password. Your other devices will be signed out.',
+    'account.current_password': 'Current password',
+    'account.new_password': 'New password',
     'flash.invitation_sent': 'Invitation sent.',
     'flash.archived': 'Customer archived.',
     'flash.restored': 'Customer restored.',
@@ -894,6 +899,11 @@ const ar: Record<keyof typeof en, string> = {
     'company.logo_remove_confirm': 'إزالة الشعار من فواتيرك؟',
 
     'flash.saved': 'تم الحفظ.',
+    'flash.password_changed': 'تم تغيير كلمة المرور. تم تسجيل الخروج من أجهزتك الأخرى.',
+    'account.password': 'تغيير كلمة المرور',
+    'account.password_subtitle': 'اختر كلمة مرور جديدة. سيتم تسجيل الخروج من أجهزتك الأخرى.',
+    'account.current_password': 'كلمة المرور الحالية',
+    'account.new_password': 'كلمة المرور الجديدة',
     'flash.invitation_sent': 'تم إرسال الدعوة.',
     'flash.archived': 'تمت أرشفة العميل.',
     'flash.restored': 'تمت استعادة العميل.',

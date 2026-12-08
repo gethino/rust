@@ -37,3 +37,25 @@ async fn create_admin(
 
     Ok(())
 }
+
+/// Set a new one-time password for an existing user.
+#[command("admin:password")]
+async fn reset_password(
+    /// The email address of the user.
+    email: String,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let email = email.to_lowercase();
+
+    let Some(mut user) = User::query().filter(User::email.eq(&email)).first().await? else {
+        return Err(laravel::Error::msg(format!("No user has the email {email}.")));
+    };
+
+    let password = laravel::str::random(16);
+    update!(user { password: &password }).await?;
+
+    console.success(format!("Reset the password for {email}."));
+    console.line(format!("One-time password: {password}"));
+
+    Ok(())
+}

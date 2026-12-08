@@ -31,3 +31,4 @@ pub mod report_summary;
 pub mod reports;
 pub mod roles;
 pub mod sessions;
+pub mod user_passwords;

@@ -5,6 +5,7 @@ import {
     ChevronLeft,
     ChevronsUpDown,
     CircleCheck,
+    KeyRound,
     LayoutDashboard,
     LogOut,
     type LucideIcon,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { IconButton } from '@/components/ui';
+import { IconButton, IconLink } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import type { Permission } from '@/types';
@@ -245,6 +246,7 @@ function UserCard() {
                     {auth?.email}
                 </bdi>
             </div>
+            <IconLink icon={KeyRound} label={t('account.password')} href="/account/password" />
             <IconButton
                 icon={LogOut}
                 label={t('app.logout')}
