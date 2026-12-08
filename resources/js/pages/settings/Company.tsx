@@ -1,9 +1,10 @@
 import { Form, router } from '@inertiajs/react';
-import { Check, FileUp, ImageUp, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button, Card, Field, Input, NameInput, PhoneInput, Select, Textarea } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Locale, PdfTemplate } from '@/types';
 
@@ -22,17 +23,29 @@ interface Props {
     templates: PdfTemplate[];
     html_template: string | null;
     html_sample: string;
+    html_ai_instructions: string;
     logo_url: string | null;
+    brand_logo_url: string | null;
 }
 
 const maxLogoBytes = 1024 * 1024;
 
-export default function Company({ company, default_template, templates, html_template, html_sample, logo_url }: Props) {
+export default function Company({
+    company,
+    default_template,
+    templates,
+    html_template,
+    html_sample,
+    html_ai_instructions,
+    logo_url,
+    brand_logo_url,
+}: Props) {
     const { t } = useLocale();
 
     return (
-        <AppLayout title={t('company.title')} subtitle={t('company.subtitle')}>
-            <Logo url={logo_url} companyName={company.name} />
+        <SettingsLayout title={t('company.title')} subtitle={t('company.subtitle')}>
+            <Logo kind="brand" url={brand_logo_url} companyName={company.name} />
+            <Logo kind="invoice" url={logo_url} companyName={company.name} />
             <Card>
                 <Form action="/settings/company" method="put" options={{ preserveScroll: true }} className="grid gap-4">
                     {({ errors, processing }) => (
@@ -111,7 +124,12 @@ export default function Company({ company, default_template, templates, html_tem
                                 </div>
                                 {errors.default_template && <FieldError message={errors.default_template} />}
                             </fieldset>
-                            <HtmlTemplate initial={html_template} sample={html_sample} error={errors.html_template} />
+                            <HtmlTemplate
+                                initial={html_template}
+                                sample={html_sample}
+                                instructions={html_ai_instructions}
+                                error={errors.html_template}
+                            />
                             <div>
                                 <Button icon={Check} disabled={processing}>
                                     {t('app.save')}
@@ -121,11 +139,21 @@ export default function Company({ company, default_template, templates, html_tem
                     )}
                 </Form>
             </Card>
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 
-function HtmlTemplate({ initial, sample, error }: { initial: string | null; sample: string; error?: string }) {
+function HtmlTemplate({
+    initial,
+    sample,
+    instructions,
+    error,
+}: {
+    initial: string | null;
+    sample: string;
+    instructions: string;
+    error?: string;
+}) {
     const { t } = useLocale();
     const [value, setValue] = useState(initial ?? '');
     const file = useRef<HTMLInputElement>(null);
@@ -152,6 +180,22 @@ function HtmlTemplate({ initial, sample, error }: { initial: string | null; samp
                     <Button type="button" variant="secondary" onClick={() => replace(sample)}>
                         {t('company.html_template_sample')}
                     </Button>
+                    <Button type="button" variant="secondary" icon={Download} onClick={() => download(sample)}>
+                        {t('company.html_template_download')}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon={Copy}
+                        onClick={() =>
+                            navigator.clipboard
+                                .writeText(instructions)
+                                .then(() => toast.success(t('company.html_template_copied')))
+                                .catch(() => toast.error(t('company.html_template_copy_failed')))
+                        }
+                    >
+                        {t('company.html_template_copy')}
+                    </Button>
                     <input
                         ref={file}
                         type="file"
@@ -167,9 +211,17 @@ function HtmlTemplate({ initial, sample, error }: { initial: string | null; samp
                         }}
                     />
                 </div>
+                <p className="text-sm text-muted">{t('company.html_template_copy_hint')}</p>
             </div>
         </Field>
     );
+}
+
+function download(text: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/html;charset=utf-8' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'invoice-sample.html' });
+    link.click();
+    URL.revokeObjectURL(url);
 }
 
 function FieldError({ message }: { message: string }) {
@@ -178,13 +230,14 @@ function FieldError({ message }: { message: string }) {
     return <span className="text-sm text-danger-text">{tMessage(message)}</span>;
 }
 
-function Logo({ url, companyName }: { url: string | null; companyName: string }) {
+function Logo({ kind, url, companyName }: { kind: 'brand' | 'invoice'; url: string | null; companyName: string }) {
     const { t } = useLocale();
+    const endpoint = kind === 'brand' ? '/settings/company/brand-logo' : '/settings/company/logo';
 
     return (
-        <Card title={t('company.logo')} icon={ImageUp}>
+        <Card title={t(kind === 'brand' ? 'company.brand_logo' : 'company.logo')} icon={ImageUp}>
             <Form
-                action="/settings/company/logo"
+                action={endpoint}
                 method="post"
                 options={{ preserveScroll: true }}
                 resetOnSuccess
@@ -203,7 +256,11 @@ function Logo({ url, companyName }: { url: string | null; companyName: string })
                         </div>
                         <div className="grid min-w-0 flex-1 basis-60 gap-2">
                             <p className="text-sm text-muted">
-                                {url ? t('company.logo_hint') : `${t('company.logo_none')} ${t('company.logo_hint')}`}
+                                {kind === 'brand'
+                                    ? t('company.brand_logo_hint')
+                                    : url
+                                      ? t('company.logo_hint')
+                                      : `${t('company.logo_none')} ${t('company.logo_hint')}`}
                             </p>
                             <div className="flex flex-wrap gap-2">
                                 <label
@@ -244,7 +301,7 @@ function Logo({ url, companyName }: { url: string | null; companyName: string })
                                         disabled={processing}
                                         onClick={() =>
                                             confirm(t('company.logo_remove_confirm')) &&
-                                            router.delete('/settings/company/logo', { preserveScroll: true })
+                                            router.delete(endpoint, { preserveScroll: true })
                                         }
                                     >
                                         {t('company.logo_remove')}

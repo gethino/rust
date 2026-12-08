@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Package, Pencil, Plus } from 'lucide-react';
+import { BriefcaseBusiness, Package, Pencil, Plus, Ruler } from 'lucide-react';
 
 import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
@@ -7,16 +7,22 @@ import { Badge, Card, EmptyState, IconLink, LinkButton, Ltr } from '@/components
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
-import type { Paginator, Product } from '@/types';
+import type { Paginator, Product, Unit } from '@/types';
 
 interface Props {
     products: Paginator<Product>;
     filters: { q: string; inactive: boolean };
+    units: Unit[];
     can_manage: boolean;
 }
 
-export default function ProductsIndex({ products, filters, can_manage }: Props) {
-    const { t } = useLocale();
+export default function ProductsIndex({ products, filters, units, can_manage }: Props) {
+    const { t, unitName } = useLocale();
+    const unit = (product: Product) => {
+        const found = units.find((candidate) => candidate.id === product.unit_id);
+
+        return found ? unitName(found) : '';
+    };
     const [layout, setLayout] = useListLayout();
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
     const edit = (product: Product) =>
@@ -28,9 +34,14 @@ export default function ProductsIndex({ products, filters, can_manage }: Props) 
             subtitle={t('products.subtitle')}
             actions={
                 can_manage && (
-                    <LinkButton href="/products/create" icon={Plus}>
-                        {t('products.new')}
-                    </LinkButton>
+                    <>
+                        <LinkButton href="/settings/units" icon={Ruler} variant="secondary">
+                            {t('units.title')}
+                        </LinkButton>
+                        <LinkButton href="/products/create" icon={Plus}>
+                            {t('products.new')}
+                        </LinkButton>
+                    </>
                 )
             }
         >
@@ -57,7 +68,20 @@ export default function ProductsIndex({ products, filters, can_manage }: Props) 
                 </ListToolbar>
 
                 {products.data.length === 0 ? (
-                    <EmptyState icon={Package}>{filters.q ? t('app.no_results') : t('app.empty')}</EmptyState>
+                    <EmptyState
+                        icon={Package}
+                        action={
+                            !filters.q &&
+                            !filters.inactive &&
+                            can_manage && (
+                                <LinkButton href="/products/create" icon={Plus}>
+                                    {t('products.new')}
+                                </LinkButton>
+                            )
+                        }
+                    >
+                        {filters.q || filters.inactive ? t('app.no_results') : t('products.empty')}
+                    </EmptyState>
                 ) : (
                     <ListView
                         layout={layout}
@@ -85,7 +109,7 @@ export default function ProductsIndex({ products, filters, can_manage }: Props) 
                                             <td className={td}>
                                                 <TypeBadge product={product} />
                                             </td>
-                                            <td className={`${td} text-muted`}>{t(`scale.${product.scale}`)}</td>
+                                            <td className={`${td} text-muted`}>{unit(product)}</td>
                                             <td className={`${td} text-end font-semibold whitespace-nowrap`}>
                                                 <Price product={product} />
                                             </td>
@@ -108,7 +132,7 @@ export default function ProductsIndex({ products, filters, can_manage }: Props) 
                                             <Price product={product} />
                                         </span>
                                         <span className="block text-xs text-muted">
-                                            {t('products.per', { scale: t(`scale.${product.scale}`) })}
+                                            {t('products.per', { scale: unit(product) })}
                                         </span>
                                     </p>
                                 </div>

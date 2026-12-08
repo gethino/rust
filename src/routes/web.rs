@@ -3,11 +3,12 @@ use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    companies, company, company_logos, current_tenant, customer_archives, customers, dashboard, disabled_companies,
-    expense_receipts, expenses, exports, impersonations, invitation_acceptances, invitations, invoice_cancellations,
-    invoice_exports, invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, payment_reversals,
-    payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, reports,
-    roles, sessions,
+    activities, companies, company, company_invitations, company_logos, company_members, current_tenant,
+    customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
+    invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
+    invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, new_passwords, password_resets,
+    payment_reversals, payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss,
+    report_summary, reports, roles, sessions, settings, units, user_passwords, user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -15,6 +16,10 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", sessions::create);
         route.post("/login", sessions::store);
+        route.get("/forgot-password", password_resets::create);
+        route.post("/forgot-password", password_resets::store);
+        route.get("/reset-password/{token}", new_passwords::create);
+        route.post("/reset-password", new_passwords::store);
     });
 
     route
@@ -32,10 +37,19 @@ pub fn routes(route: &mut Router) {
         route.post("/logout", sessions::destroy);
         route.put("/current-tenant", current_tenant::update);
         route.delete("/impersonation", impersonations::destroy);
+        route.get("/account/password", user_passwords::edit);
+        route.put("/account/password", user_passwords::update);
+        route.get("/account/profile", user_profiles::edit);
+        route.put("/account/profile", user_profiles::update);
 
         route.middleware(require_super_admin).group(|route| {
+            route.get("/admin/activity", activities::platform);
             route.get("/admin/companies", companies::index);
             route.post("/admin/companies", companies::store);
+            route.get("/admin/companies/{tenant}", companies::show);
+            route.put("/admin/companies/{tenant}", companies::update);
+            route.post("/admin/companies/{tenant}/invitations", company_invitations::store);
+            route.post("/admin/companies/{tenant}/members", company_members::store);
             route.post("/admin/companies/{tenant}/disabled", disabled_companies::store);
             route.delete("/admin/companies/{tenant}/disabled", disabled_companies::destroy);
             route.post("/admin/companies/{tenant}/impersonation", impersonations::store);
@@ -89,18 +103,29 @@ pub fn routes(route: &mut Router) {
             route.get("/reports/profit-loss", report_profit_loss::show);
             route.get("/reports/{report}/pdf", report_pdfs::show);
 
+            route.get("/settings", settings::show);
+
             route.prefix("/settings").group(|route| {
                 route.get("/company", company::edit);
                 route.put("/company", company::update);
                 route.get("/company/logo", company_logos::show);
                 route.post("/company/logo", company_logos::store);
                 route.delete("/company/logo", company_logos::destroy);
+                route.get("/company/brand-logo", company_logos::show_brand);
+                route.post("/company/brand-logo", company_logos::store_brand);
+                route.delete("/company/brand-logo", company_logos::destroy_brand);
 
+                route.get("/activity", activities::index);
+                route.get("/units", units::index);
+                route.post("/units", units::store);
+                route.put("/units/{unit}", units::update);
+                route.delete("/units/{unit}", units::destroy);
                 route.get("/members", members::index);
                 route.put("/members/{tenant_user}", members::update);
                 route.delete("/members/{tenant_user}", members::destroy);
                 route.post("/invitations", invitations::store);
                 route.delete("/invitations/{tenant_invitation}", invitations::destroy);
+                route.post("/invitations/{tenant_invitation}/resend", invitation_resends::store);
 
                 route.get("/roles", roles::index);
                 route.get("/roles/create", roles::create);

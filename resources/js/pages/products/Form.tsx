@@ -1,24 +1,27 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
 import { SuggestInput } from '@/components/Combobox';
 import { Button, Card, Field, Input, LinkButton, MoneyInput, Segmented, Select } from '@/components/ui';
+import ActivityToggle from '@/components/ActivityToggle';
+import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { moneyInput } from '@/lib/money';
-import type { Product, ProductType, Scale } from '@/types';
+import type { Product, ProductType, Unit } from '@/types';
 
 interface Props {
+    activity?: ActivityRow[];
     product: Product | null;
     categories: string[];
-    scales: Scale[];
+    units: Unit[];
 }
 
 const types: ProductType[] = ['product', 'service'];
 
-export default function ProductForm({ product, categories, scales }: Props) {
-    const { t } = useLocale();
+export default function ProductForm({ activity, product, categories, units }: Props) {
+    const { t, unitName } = useLocale();
 
     return (
         <AppLayout
@@ -69,14 +72,20 @@ export default function ProductForm({ product, categories, scales }: Props) {
                                         required
                                     />
                                 </Field>
-                                <Field label={t('products.scale')} error={errors.scale}>
-                                    <Select name="scale" defaultValue={product?.scale ?? 'piece'}>
-                                        {scales.map((scale) => (
-                                            <option key={scale} value={scale}>
-                                                {t(`scale.${scale}`)}
+                                <Field label={t('products.scale')} error={errors.unit_id}>
+                                    <Select name="unit_id" defaultValue={product?.unit_id ?? units[0]?.id}>
+                                        {units.map((unit) => (
+                                            <option key={unit.id} value={unit.id}>
+                                                {unitName(unit)}
                                             </option>
                                         ))}
                                     </Select>
+                                    <Link
+                                        href="/settings/units"
+                                        className="mt-1.5 inline-block text-sm text-brand-text"
+                                    >
+                                        {t('units.title')}
+                                    </Link>
                                 </Field>
                             </div>
 
@@ -99,6 +108,8 @@ export default function ProductForm({ product, categories, scales }: Props) {
                     </Card>
                 )}
             </Form>
+
+            {product && <ActivityToggle rows={activity} />}
         </AppLayout>
     );
 }

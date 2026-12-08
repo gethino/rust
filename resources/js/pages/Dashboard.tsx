@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 import { StatusBadge } from '@/components/InvoiceList';
-import { Card, EmptyState, Ltr, Money, Stat } from '@/components/ui';
+import { Card, EmptyState, LinkButton, Ltr, Money, Stat } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMonth } from '@/lib/dates';
@@ -191,7 +191,18 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                         }
                     >
                         {invoices.recent.length === 0 ? (
-                            <EmptyState icon={ReceiptText}>{t('dashboard.no_invoices')}</EmptyState>
+                            <EmptyState
+                                icon={ReceiptText}
+                                action={
+                                    permissions.includes('invoices.create_edit') && (
+                                        <LinkButton href="/invoices/create" icon={Plus}>
+                                            {t('invoices.new')}
+                                        </LinkButton>
+                                    )
+                                }
+                            >
+                                {t('dashboard.no_invoices')}
+                            </EmptyState>
                         ) : (
                             <ul className="-my-1 grid">
                                 {invoices.recent.map((invoice) => (

@@ -47,7 +47,20 @@ export default function InvoicesIndex({ invoices, filters, can_create }: Props) 
                 </ListToolbar>
 
                 {invoices.data.length === 0 ? (
-                    <EmptyState icon={ReceiptText}>{filters.q ? t('app.no_results') : t('app.empty')}</EmptyState>
+                    <EmptyState
+                        icon={ReceiptText}
+                        action={
+                            !filters.q &&
+                            filters.status === 'all' &&
+                            can_create && (
+                                <LinkButton href="/invoices/create" icon={Plus}>
+                                    {t('invoices.new')}
+                                </LinkButton>
+                            )
+                        }
+                    >
+                        {filters.q || filters.status !== 'all' ? t('app.no_results') : t('invoices.empty')}
+                    </EmptyState>
                 ) : (
                     <InvoiceList invoices={invoices.data} layout={layout} showStatus={filters.status === 'all'} />
                 )}

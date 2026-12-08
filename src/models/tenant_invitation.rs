@@ -45,6 +45,10 @@ impl InvitationPolicy {
         Access::from(member.can_do(Permission::TenantManageMembersRoles))
     }
 
+    pub fn update(member: &TenantUser, invitation: &TenantInvitation) -> Access {
+        Self::delete(member, invitation)
+    }
+
     pub fn delete(member: &TenantUser, invitation: &TenantInvitation) -> Access {
         if member.tenant_id != invitation.tenant_id {
             return Access::deny_as_not_found();

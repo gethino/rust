@@ -8,3 +8,10 @@ pub struct Invitation {
     pub role_en: String,
     pub url: String,
 }
+
+#[derive(Mailable)]
+#[mail(subject = "إعادة تعيين كلمة المرور — Reset your password")]
+pub struct ResetPassword {
+    pub token: String,
+    pub url: String,
+}

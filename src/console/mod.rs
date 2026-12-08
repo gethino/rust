@@ -14,8 +14,13 @@ use crate::services::tenant_databases::TenantDatabases;
 fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
     schedule.call(prune_exports).hourly();
+    schedule.call(prune_activities).daily_at("01:15");
     // Libya keeps UTC+2 all year, so 00:30 UTC is 02:30 in Tripoli...
     schedule.call(back_up).daily_at("00:30");
+}
+
+async fn prune_activities() -> laravel::Result<()> {
+    crate::activity::prune().await.map(|_| ())
 }
 
 async fn prune_exports(databases: Inject<TenantDatabases>) -> laravel::Result<()> {

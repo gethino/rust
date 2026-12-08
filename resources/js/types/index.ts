@@ -37,14 +37,19 @@ export interface Customer {
 
 export type ProductType = 'product' | 'service';
 
-export type Scale = 'piece' | 'box' | 'kg' | 'ton' | 'meter' | 'm2' | 'm3' | 'liter' | 'hour' | 'day' | 'month';
+/** A unit of measure a company sells by, named in both languages. */
+export interface Unit {
+    id: number;
+    name_ar: string;
+    name_en: string;
+}
 
 export interface Product {
     id: number;
     name: string;
     category: string | null;
     product_type: ProductType;
-    scale: Scale;
+    unit_id: number;
     /** Dirhams: 1.000 LYD = 1000. */
     default_price: number;
     is_active: boolean;
@@ -81,7 +86,10 @@ export interface InvoiceItem {
     id: number;
     product_id: number | null;
     description: string;
-    scale: Scale;
+    unit_id: number;
+    /** The unit's names when the line was written. */
+    unit_ar: string;
+    unit_en: string;
     /** Thousandths: 1.5 kg = 1500. */
     quantity: number;
     unit_price: number;

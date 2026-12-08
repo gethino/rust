@@ -2,6 +2,7 @@ use laravel::auth::{Auth, Authenticated};
 use laravel::inertia;
 use laravel::prelude::*;
 
+use crate::activity;
 use crate::http::handlers::{companies, dashboard};
 use crate::models::{OWNER, Role, Tenant, TenantUser, User};
 
@@ -35,6 +36,14 @@ pub async fn store(
     session.put("impersonator_id", admin.id);
     session.put("tenant_id", tenant.id);
 
+    activity::log_for(
+        Some(admin.id),
+        Some(tenant.id),
+        "impersonation.started",
+        Some(("member", owner.user.id, &owner.user.email)),
+        None,
+    )
+    .await;
     tracing::info!(
         admin_id = admin.id,
         user_id = owner.user_id,
@@ -53,9 +62,11 @@ pub async fn destroy(auth: Auth<User>, session: Session) -> laravel::Result<Redi
     let admin = User::find_or_fail(admin_id).await?;
     laravel::abort_unless(admin.is_super_admin, 404)?;
 
+    let tenant_id = session.get::<u64>("tenant_id");
     auth.login(&admin).await?;
     session.forget("impersonator_id");
     session.forget("tenant_id");
+    activity::log_for(Some(admin.id), tenant_id, "impersonation.stopped", None, None).await;
 
     Ok(redirect!(companies::index))
 }

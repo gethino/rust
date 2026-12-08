@@ -55,7 +55,20 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                 </ListToolbar>
 
                 {customers.data.length === 0 ? (
-                    <EmptyState icon={Users}>{filters.q ? t('app.no_results') : t('app.empty')}</EmptyState>
+                    <EmptyState
+                        icon={Users}
+                        action={
+                            !filters.q &&
+                            !filters.archived &&
+                            can_manage && (
+                                <LinkButton href="/customers/create" icon={Plus}>
+                                    {t('customers.new')}
+                                </LinkButton>
+                            )
+                        }
+                    >
+                        {filters.q || filters.archived ? t('app.no_results') : t('customers.empty')}
+                    </EmptyState>
                 ) : (
                     <ListView
                         layout={layout}

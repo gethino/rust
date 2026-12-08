@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { LogIn } from 'lucide-react';
 
 import { Button, Field, Input } from '@/components/ui';
@@ -26,6 +26,9 @@ export default function Login() {
                         <Button icon={LogIn} disabled={processing}>
                             {t('auth.login')}
                         </Button>
+                        <Link href="/forgot-password" className="text-center text-sm text-brand-text hover:underline">
+                            {t('auth.forgot')}
+                        </Link>
                     </>
                 )}
             </Form>

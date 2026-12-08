@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 
 import { Badge, Card, IconButton, IconLink, LinkButton } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Role } from '@/types';
 
@@ -11,7 +11,7 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
     const isOwner = (role: Role) => role.is_system && role.name === 'Owner';
 
     return (
-        <AppLayout
+        <SettingsLayout
             title={t('roles.title')}
             subtitle={t('roles.subtitle')}
             actions={
@@ -60,6 +60,6 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
                     ))}
                 </ul>
             </Card>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

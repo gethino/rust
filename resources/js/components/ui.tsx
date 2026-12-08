@@ -350,13 +350,23 @@ export function Badge({ tone = 'gray', children }: { tone?: keyof typeof badges;
     );
 }
 
-export function EmptyState({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+/** Nothing to show yet; `action` is the one obvious next step, such as a button that creates the first record. */
+export function EmptyState({
+    icon: Icon,
+    children,
+    action,
+}: {
+    icon: LucideIcon;
+    children: ReactNode;
+    action?: ReactNode;
+}) {
     return (
         <div className="grid justify-items-center gap-3 px-4 py-10 text-center text-muted">
             <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-canvas dark:bg-white/5">
                 <Icon aria-hidden className="size-6" />
             </span>
             <p>{children}</p>
+            {action}
         </div>
     );
 }

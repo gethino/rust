@@ -35,6 +35,8 @@ import {
     Select,
     WhatsApp,
 } from '@/components/ui';
+import ActivityToggle from '@/components/ActivityToggle';
+import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
@@ -50,6 +52,7 @@ import type {
 } from '@/types';
 
 interface Props {
+    activity?: ActivityRow[];
     customer: Customer;
     /** Null when the member may not view invoices. */
     invoices: Paginator<InvoiceRow> | null;
@@ -67,6 +70,7 @@ const pdfTemplates: PdfTemplate[] = ['minimal', 'classic', 'receipt'];
 const exportFormats: ExportFormat[] = ['zip', 'pdf'];
 
 export default function CustomerShow({
+    activity,
     customer,
     invoices,
     filters,
@@ -209,7 +213,20 @@ export default function CustomerShow({
                     )}
 
                     {invoices.data.length === 0 ? (
-                        <EmptyState icon={ReceiptText}>{t('app.empty')}</EmptyState>
+                        <EmptyState
+                            icon={ReceiptText}
+                            action={
+                                can_create_invoice &&
+                                !customer.archived_at &&
+                                filters.status === 'all' && (
+                                    <LinkButton href={`/invoices/create?customer_id=${customer.id}`} icon={Plus}>
+                                        {t('invoices.new')}
+                                    </LinkButton>
+                                )
+                            }
+                        >
+                            {filters.status === 'all' ? t('invoices.empty') : t('app.no_results')}
+                        </EmptyState>
                     ) : (
                         <InvoiceList
                             invoices={invoices.data}
@@ -222,6 +239,8 @@ export default function CustomerShow({
                     <Pagination page={invoices} />
                 </Card>
             )}
+
+            <ActivityToggle rows={activity} />
         </AppLayout>
     );
 }

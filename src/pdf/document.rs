@@ -2,7 +2,7 @@ use laravel::storage;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
-use crate::models::{Invoice, InvoiceStatus, Locale, Scale, Tenant};
+use crate::models::{Invoice, InvoiceStatus, Locale, Tenant};
 use crate::support::money::MILLI;
 use crate::support::phone;
 
@@ -81,12 +81,38 @@ struct Customer {
 struct Item {
     description: String,
     quantity: String,
-    unit: &'static str,
+    unit: String,
     unit_price: String,
     amount: String,
 }
 
 impl InvoiceDocument {
+    /// An empty document, only for listing the fields a template can use.
+    pub fn example() -> Self {
+        Self {
+            title: "",
+            number: String::new(),
+            proforma_number: None,
+            status: InvoiceStatus::Proforma,
+            mark: None,
+            issue_date: String::new(),
+            due_date: None,
+            customer: Customer {
+                name: String::new(),
+                company: None,
+                phone: String::new(),
+                address: None,
+            },
+            items: Vec::new(),
+            subtotal: String::new(),
+            discount: None,
+            total: String::new(),
+            paid: None,
+            balance: None,
+            notes: None,
+        }
+    }
+
     /// The invoice must have its items loaded, in order.
     pub fn new(invoice: &Invoice, locale: Locale) -> Self {
         let labels = Labels::of(locale);
@@ -128,7 +154,7 @@ impl InvoiceDocument {
                 .map(|item| Item {
                     description: item.description.clone(),
                     quantity: quantity(item.quantity),
-                    unit: scale(item.scale, locale),
+                    unit: item.unit(locale).to_owned(),
                     unit_price: money(item.unit_price),
                     amount: money(item.line_total),
                 })
@@ -282,27 +308,6 @@ pub fn quantity(thousandths: i64) -> String {
 
 pub fn date(date: Date) -> String {
     format!("{:02}/{:02}/{}", date.day(), date.month(), date.year())
-}
-
-fn scale(scale: Scale, locale: Locale) -> &'static str {
-    let (ar, en) = match scale {
-        Scale::Piece => ("قطعة", "pc"),
-        Scale::Box => ("صندوق", "box"),
-        Scale::Kg => ("كجم", "kg"),
-        Scale::Ton => ("طن", "t"),
-        Scale::Meter => ("متر", "m"),
-        Scale::M2 => ("م²", "m²"),
-        Scale::M3 => ("م³", "m³"),
-        Scale::Liter => ("لتر", "L"),
-        Scale::Hour => ("ساعة", "hr"),
-        Scale::Day => ("يوم", "day"),
-        Scale::Month => ("شهر", "month"),
-    };
-
-    match locale {
-        Locale::Ar => ar,
-        Locale::En => en,
-    }
 }
 
 #[cfg(test)]

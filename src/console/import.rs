@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::models::{
-    Customer, CustomerKind, CustomerSnapshot, Invoice, InvoiceStatus, PaymentMethod, Product, Scale, Tenant, User,
+    Customer, CustomerKind, CustomerSnapshot, Invoice, InvoiceStatus, PaymentMethod, Product, Tenant, Unit, User,
 };
 use crate::services::tenant_databases::TenantDatabases;
 use crate::support::phone;
@@ -88,14 +88,14 @@ struct NewCustomer {
 struct NewProduct {
     source_id: u64,
     name: String,
-    scale: Scale,
+    unit: &'static str,
     price: i64,
 }
 
 struct NewLine {
     product_source_id: Option<u64>,
     description: String,
-    scale: Scale,
+    unit: &'static str,
     quantity: i64,
     unit_price: i64,
     line_total: i64,
@@ -242,11 +242,12 @@ async fn write(plan: &Plan, user_id: u64) -> laravel::Result<()> {
             customers.insert(source.source_id, customer);
         }
 
+        let units = Unit::query().get().await?;
         let mut products = HashMap::new();
         for source in &plan.products {
             let product = create!(Product {
                 name: &source.name,
-                scale: source.scale,
+                unit_id: unit_id(&units, source.unit),
                 default_price: source.price,
             })
             .await?;
@@ -282,7 +283,9 @@ async fn write(plan: &Plan, user_id: u64) -> laravel::Result<()> {
                     invoice_id: invoice.id,
                     product_id: line.product_source_id.and_then(|id| products.get(&id).copied()),
                     description: &line.description,
-                    scale: line.scale,
+                    unit_id: unit_id(&units, line.unit),
+                    unit_ar: unit_of(&units, line.unit).name_ar.as_str(),
+                    unit_en: unit_of(&units, line.unit).name_en.as_str(),
                     quantity: line.quantity,
                     unit_price: line.unit_price,
                     line_total: line.line_total,
@@ -364,7 +367,7 @@ fn plan(
         plan.products.push(NewProduct {
             source_id: source.id,
             name: tidy(&source.name),
-            scale: scale_for(source.unit.as_deref()),
+            unit: unit_name(source.unit.as_deref()),
             price: source.price,
         });
     }
@@ -438,7 +441,7 @@ fn plan(
             new_lines.push(NewLine {
                 product_source_id: line.item_id.filter(|id| product_ids.contains(id)),
                 description,
-                scale: scale_for(line.unit.as_deref()),
+                unit: unit_name(line.unit.as_deref()),
                 quantity,
                 unit_price: line.price,
                 line_total,
@@ -578,12 +581,21 @@ fn thousandths(quantity: &str) -> Option<i64> {
         .checked_add(fraction[..3].parse().ok()?)
 }
 
-fn scale_for(unit: Option<&str>) -> Scale {
+/// InvoiceShelf's unit names mapped to the company's default units by English name.
+fn unit_name(unit: Option<&str>) -> &'static str {
     match unit {
-        Some("box") => Scale::Box,
-        Some("meter") => Scale::Meter,
-        _ => Scale::Piece,
+        Some("box") => "Box",
+        Some("meter") => "Meter",
+        _ => "Piece",
     }
+}
+
+fn unit_of<'a>(units: &'a [Unit], name: &str) -> &'a Unit {
+    units.iter().find(|unit| unit.name_en == name).unwrap_or(&units[0])
+}
+
+fn unit_id(units: &[Unit], name: &str) -> u64 {
+    unit_of(units, name).id
 }
 
 #[cfg(test)]

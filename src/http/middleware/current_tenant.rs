@@ -49,6 +49,9 @@ pub async fn resolve_tenant(
 
     laravel::context::add("tenant_id", tenant.id);
     laravel::context::add("user_id", user.id);
+    if let Some(admin_id) = session.get::<u64>("impersonator_id") {
+        laravel::context::add("impersonator_id", admin_id);
+    }
 
     Ok(db::using_connection(&connection, next.run(request)).await)
 }

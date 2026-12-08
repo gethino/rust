@@ -1,3 +1,4 @@
+mod activity;
 mod customer;
 mod expense;
 mod export;
@@ -8,16 +9,19 @@ mod role;
 mod tenant;
 mod tenant_invitation;
 mod tenant_user;
+mod unit;
 mod user;
 
+pub use activity::Activity;
 pub use customer::{Customer, CustomerFactory, CustomerKind, CustomerPolicy};
 pub use expense::{Expense, ExpenseFactory, ExpensePolicy};
 pub use export::{Export, ExportFormat, ExportPolicy, ExportStatus};
 pub use invoice::{CustomerSnapshot, Invoice, InvoiceFactory, InvoiceItem, InvoicePolicy, InvoiceStatus, StatusFilter};
 pub use payment::{Payment, PaymentMethod, PaymentPolicy};
-pub use product::{Product, ProductFactory, ProductPolicy, ProductType, Scale};
+pub use product::{Product, ProductFactory, ProductPolicy, ProductType};
 pub use role::{OWNER, Permission, Role, RoleFactory, RolePolicy};
 pub use tenant::{Locale, Tenant, TenantFactory, TenantPolicy};
 pub use tenant_invitation::{InvitationPolicy, TenantInvitation, TenantInvitationFactory};
 pub use tenant_user::{MemberPolicy, TenantUser, TenantUserFactory};
+pub use unit::{Unit, UnitPolicy};
 pub use user::{User, UserFactory};

@@ -4,7 +4,8 @@ import {
     ChartPie,
     ChevronLeft,
     ChevronsUpDown,
-    CircleCheck,
+    History,
+    KeyRound,
     LayoutDashboard,
     LogOut,
     type LucideIcon,
@@ -12,15 +13,16 @@ import {
     Moon,
     Package,
     ReceiptText,
-    ShieldCheck,
+    Settings,
     Sun,
-    UserCog,
     Users,
     Wallet,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { IconButton } from '@/components/ui';
+import InstallPrompt from '@/components/InstallPrompt';
+import Toasts from '@/components/Toasts';
+import { IconButton, IconLink } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import type { Permission } from '@/types';
@@ -38,7 +40,10 @@ interface NavItem {
 const navigation: { label: TranslationKey; items: NavItem[] }[] = [
     {
         label: 'app.platform',
-        items: [{ href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true }],
+        items: [
+            { href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true },
+            { href: '/admin/activity', label: 'app.activity', icon: History, superAdmin: true },
+        ],
     },
     { label: 'app.overview', items: [{ href: '/', label: 'app.dashboard', icon: LayoutDashboard }] },
     {
@@ -62,20 +67,13 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
         ],
     },
     {
-        label: 'app.settings',
+        label: 'app.company',
         items: [
-            { href: '/settings/company', label: 'app.company', icon: Building2, permission: 'tenant.manage_settings' },
             {
-                href: '/settings/members',
-                label: 'app.members',
-                icon: UserCog,
-                permission: 'tenant.manage_members_roles',
-            },
-            {
-                href: '/settings/roles',
-                label: 'app.roles',
-                icon: ShieldCheck,
-                permission: 'tenant.manage_members_roles',
+                href: '/settings',
+                label: 'app.settings',
+                icon: Settings,
+                permission: ['tenant.manage_settings', 'tenant.manage_members_roles', 'products.manage'],
             },
         ],
     },
@@ -129,9 +127,11 @@ export default function AppLayout({
                 <ImpersonationBanner />
                 <Header onMenu={() => setOpen(true)} />
 
+                <Toasts />
+
                 <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:gap-6 lg:p-6">
+                    <InstallPrompt />
                     {!headerless && <PageHeader title={title} subtitle={subtitle} parent={parent} actions={actions} />}
-                    <Flash />
                     {children}
                 </main>
             </div>
@@ -160,9 +160,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return (
         <div className="flex min-h-0 w-full flex-col">
             <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
-                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
-                    <ReceiptText aria-hidden className="size-5" />
-                </span>
+                <CompanyMark />
                 <TenantSwitcher />
             </div>
 
@@ -194,6 +192,22 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
             <UserCard />
         </div>
+    );
+}
+
+function CompanyMark() {
+    const { tenant } = usePage().props;
+
+    return tenant?.logo ? (
+        <img
+            src={tenant.logo}
+            alt=""
+            className="size-10 shrink-0 rounded-xl border border-line bg-paper object-contain p-1"
+        />
+    ) : (
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
+            <ReceiptText aria-hidden className="size-5" />
+        </span>
     );
 }
 
@@ -238,13 +252,20 @@ function UserCard() {
 
     return (
         <div className="flex shrink-0 items-center gap-3 border-t border-line p-3">
-            <Avatar name={auth?.name ?? ''} />
-            <div className="grid min-w-0 flex-1 leading-tight">
-                <span className="truncate text-sm font-semibold">{auth?.name}</span>
-                <bdi dir="ltr" className="truncate text-xs text-muted ltr:text-left rtl:text-right">
-                    {auth?.email}
-                </bdi>
-            </div>
+            <Link
+                href="/account/profile"
+                className="flex min-w-0 flex-1 items-center gap-3"
+                title={t('account.profile')}
+            >
+                <Avatar name={auth?.name ?? ''} />
+                <div className="grid min-w-0 flex-1 leading-tight">
+                    <span className="truncate text-sm font-semibold">{auth?.name}</span>
+                    <bdi dir="ltr" className="truncate text-xs text-muted ltr:text-left rtl:text-right">
+                        {auth?.email}
+                    </bdi>
+                </div>
+            </Link>
+            <IconLink icon={KeyRound} label={t('account.password')} href="/account/password" />
             <IconButton
                 icon={LogOut}
                 label={t('app.logout')}
@@ -356,25 +377,6 @@ function ImpersonationBanner() {
                 {t('impersonation.stop')}
             </button>
         </div>
-    );
-}
-
-function Flash() {
-    const { flash } = usePage();
-    const { t } = useLocale();
-
-    if (typeof flash.status !== 'string') {
-        return null;
-    }
-
-    return (
-        <p
-            role="status"
-            className="flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand-soft px-4 py-3 text-sm font-medium text-brand-text"
-        >
-            <CircleCheck aria-hidden className="size-5 shrink-0" />
-            {t(`flash.${flash.status}` as TranslationKey)}
-        </p>
     );
 }
 

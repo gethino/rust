@@ -11,6 +11,44 @@ use crate::models::Locale;
 /// What a company starts from; its leading comment lists every placeholder.
 pub const SAMPLE: &str = include_str!("../../resources/pdf/sample.jinja");
 
+const AI_INSTRUCTIONS: &str = include_str!("../../resources/pdf/ai-instructions.md");
+
+/// A prompt a company can give an AI model to write or change a layout that this renderer accepts. The field and label
+/// lists come from the real structs, so they can't drift from what a template can use.
+pub fn ai_instructions() -> String {
+    let fields = |value: serde_json::Value| {
+        value
+            .as_object()
+            .map(|object| {
+                object
+                    .keys()
+                    .map(|key| format!("`{key}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .unwrap_or_default()
+    };
+    let labels = serde_json::to_value(Labels::of(Locale::En))
+        .ok()
+        .and_then(|value| value.as_object().cloned())
+        .map(|object| {
+            object
+                .iter()
+                .map(|(key, value)| format!("- `labels.{key}`: {}", value.as_str().unwrap_or_default()))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default();
+
+    AI_INSTRUCTIONS
+        .replace(
+            "{{INVOICE_FIELDS}}",
+            &fields(serde_json::to_value(InvoiceDocument::example()).unwrap_or_default()),
+        )
+        .replace("{{LABELS}}", &labels)
+        .replace("{{SAMPLE}}", SAMPLE.trim())
+}
+
 fn environment() -> Environment<'static> {
     let mut environment = Environment::new();
     environment.set_undefined_behavior(UndefinedBehavior::Chainable);
@@ -37,6 +75,24 @@ pub fn render(source: &str, letterhead: &Letterhead, invoice: &InvoiceDocument) 
         "invoice": invoice,
     });
 
+    let data = without_nulls(data);
+
     // The `.html` name turns on auto-escaping, so customer-typed text can't inject markup.
     Ok(environment().render_named_str("invoice.html", source, Value::from_serialize(&data))?)
+}
+
+/// A missing value must print as nothing, but minijinja prints JSON `null` as "None".
+fn without_nulls(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+
+    match value {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .filter(|(_, value)| !value.is_null())
+                .map(|(key, value)| (key, without_nulls(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(without_nulls).collect()),
+        other => other,
+    }
 }

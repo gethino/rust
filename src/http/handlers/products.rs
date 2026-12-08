@@ -7,7 +7,9 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::models::{Permission, Product, ProductPolicy, ProductType, Scale, TenantUser};
+use crate::activity;
+use crate::http::handlers::activities;
+use crate::models::{Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
 use crate::support::money;
 
 #[laravel::query]
@@ -28,7 +30,8 @@ pub struct ProductForm {
     #[validate(max_length(100).message("too_long::max"))]
     category: Option<String>,
     product_type: ProductType,
-    scale: Scale,
+    #[validate(exists(Unit::id).message("unit"))]
+    unit_id: u64,
     #[validate(
         required.message("required"),
         decimal(0, 3).message("money"),
@@ -69,6 +72,7 @@ pub async fn index(Query(filters): Query<ProductFilters>) -> laravel::Result<Pag
         props! {
             products,
             filters,
+            units => Unit::query().order_by(Unit::id).get().await?,
             can_manage => member.can_do(Permission::ProductsManage),
         },
     ))
@@ -85,15 +89,16 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
     let member = TenantUser::current().await?;
     member.authorize(ProductPolicy::create, ()).await?;
 
-    create!(Product {
+    let product = create!(Product {
         name: &form.name,
         category: form.category.as_deref(),
         product_type: form.product_type,
-        scale: form.scale,
+        unit_id: form.unit_id,
         default_price: form.price()?,
         is_active: form.is_active,
     })
     .await?;
+    activity::log("product.created", Some(("product", product.id, &product.name)), None).await;
 
     inertia::flash("status", "saved")?;
 
@@ -115,11 +120,12 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
         name: form.name.clone(),
         category: form.category.clone(),
         product_type: form.product_type,
-        scale: form.scale,
+        unit_id: form.unit_id,
         default_price: form.price()?,
         is_active: form.is_active,
     })
     .await?;
+    activity::log("product.updated", Some(("product", product.id, &product.name)), None).await;
 
     inertia::flash("status", "saved")?;
 
@@ -127,6 +133,8 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
 }
 
 async fn form_page(product: Option<Product>) -> laravel::Result<Page> {
+    let id = product.as_ref().map_or(0, |product| product.id);
+    let tenant_id: u64 = laravel::context::get("tenant_id").unwrap_or_default();
     let categories: BTreeSet<String> = Product::query()
         .filter(Product::category.is_not_null())
         .pluck(Product::category)
@@ -137,6 +145,11 @@ async fn form_page(product: Option<Product>) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "products/Form",
-        props! { product, categories, scales => Scale::ALL },
+        props! {
+            product,
+            activity => inertia::optional(async move || activities::of(tenant_id, "product", id).await),
+            categories,
+            units => Unit::query().order_by(Unit::id).get().await?,
+        },
     ))
 }

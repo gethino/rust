@@ -1,5 +1,5 @@
 use app::actions::invoices::{self as actions, Draft, Line};
-use app::models::{Customer, Invoice, InvoiceItem, InvoiceStatus, OWNER, Permission, Product, Scale, Tenant};
+use app::models::{Customer, Invoice, InvoiceItem, InvoiceStatus, OWNER, Permission, Product, Tenant};
 use app::testing::{final_invoice, in_tenant, member, member_of_new_tenant, member_with, proforma};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -15,7 +15,7 @@ fn form(customer: &Customer, items: Value) -> Value {
 }
 
 fn tiles() -> Value {
-    json!([{ "description": "Tiles", "scale": "m2", "quantity": "1.5", "unit_price": "12.5" }])
+    json!([{ "description": "Tiles", "unit_id": 6, "quantity": "1.5", "unit_price": "12.5" }])
 }
 
 async fn invoice_items(tenant: &Tenant, invoice: &Invoice) -> laravel::Result<Vec<InvoiceItem>> {
@@ -45,8 +45,8 @@ async fn a_new_invoice_is_a_numbered_proforma_with_integer_totals(app: Applicati
     let mut body = form(
         &customer,
         json!([
-            { "product_id": product.id, "description": "Tiles", "scale": "m2", "quantity": "1.5", "unit_price": "12.5" },
-            { "description": "Labour", "scale": "hour", "quantity": "2", "unit_price": "0.333" },
+            { "product_id": product.id, "description": "Tiles", "unit_id": 6, "quantity": "1.5", "unit_price": "12.5" },
+            { "description": "Labour", "unit_id": 9, "quantity": "2", "unit_price": "0.333" },
         ]),
     );
     body["discount_amount"] = json!("1.25");
@@ -76,7 +76,7 @@ async fn a_new_invoice_is_a_numbered_proforma_with_integer_totals(app: Applicati
         (tiles.quantity, tiles.unit_price, tiles.line_total),
         (1_500, 12_500, 18_750)
     );
-    assert_eq!(tiles.scale, Scale::M2);
+    assert_eq!(tiles.unit_id, 6);
     assert_eq!(
         (labour.quantity, labour.unit_price, labour.line_total),
         (2_000, 333, 666)
@@ -127,9 +127,9 @@ async fn invoice_input_is_validated_field_by_field(app: Application) -> laravel:
     let mut body = form(
         &customer,
         json!([
-            { "description": "", "scale": "kg", "quantity": "0", "unit_price": "-1" },
-            { "description": "Sand", "scale": "kg", "quantity": "1.2345", "unit_price": "1" },
-            { "product_id": 999_999, "description": "Gone", "scale": "kg", "quantity": "1", "unit_price": "1" },
+            { "description": "", "unit_id": 3, "quantity": "0", "unit_price": "-1" },
+            { "description": "Sand", "unit_id": 3, "quantity": "1.2345", "unit_price": "1" },
+            { "product_id": 999_999, "description": "Gone", "unit_id": 3, "quantity": "1", "unit_price": "1" },
         ]),
     );
     body["due_date"] = json!("2026-11-30");
@@ -195,7 +195,7 @@ async fn totals_are_checked_together_with_the_other_fields(app: Application) -> 
         .acting_as(&owner)
         .json(form(
             &customer,
-            json!([{ "description": "Free sample", "scale": "piece", "quantity": "1", "unit_price": "0" }]),
+            json!([{ "description": "Free sample", "unit_id": 1, "quantity": "1", "unit_price": "0" }]),
         ))
         .await
         .assert_invalid_messages(&[("items", "zero_total")]);
@@ -245,7 +245,7 @@ async fn the_form_offers_active_customers_and_products(app: Application) -> lara
         .equals("invoice", Value::Null)
         .has_count("customers", 1)
         .has_count("products", 1)
-        .has_count("scales", Scale::ALL.len())
+        .has_count("units", 11)
         .equals("customer_id", customer.id)
         .equals("today", app::support::dates::today().to_string());
 
@@ -286,8 +286,8 @@ async fn a_proforma_is_edited_with_its_lines_replaced(app: Application) -> larav
         .json(form(
             &new_customer,
             json!([
-                { "description": "Sand", "scale": "ton", "quantity": "2", "unit_price": "40" },
-                { "description": "Cement", "scale": "box", "quantity": "3", "unit_price": "5" },
+                { "description": "Sand", "unit_id": 4, "quantity": "2", "unit_price": "40" },
+                { "description": "Cement", "unit_id": 2, "quantity": "3", "unit_price": "5" },
             ]),
         ))
         .await
@@ -313,8 +313,7 @@ async fn an_unpaid_final_invoice_stays_editable_down_to_what_is_paid(app: Applic
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
     let invoice = final_invoice(&tenant, &owner, 100_000).await?;
     let customer = in_tenant(&tenant, || Customer::find_or_fail(invoice.customer_id)).await?;
-    let lines =
-        |price: &str| json!([{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": price }]);
+    let lines = |price: &str| json!([{ "description": "Goods", "unit_id": 1, "quantity": "1", "unit_price": price }]);
 
     app.put(format!("/invoices/{}", invoice.id))
         .acting_as(&owner)
@@ -631,7 +630,7 @@ async fn edits_below_what_is_paid_fail_with_the_other_errors(app: Application) -
 
     let mut body = form(
         &customer,
-        json!([{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": "40" }]),
+        json!([{ "description": "Goods", "unit_id": 1, "quantity": "1", "unit_price": "40" }]),
     );
     body["notes"] = json!("x".repeat(2001));
     app.put(format!("/invoices/{}", invoice.id))
@@ -663,7 +662,7 @@ async fn an_edit_rechecks_payments_that_landed_after_it_loaded(app: Application)
         lines: vec![Line {
             product_id: None,
             description: "Goods".to_owned(),
-            scale: Scale::Piece,
+            unit_id: 1,
             quantity: 1000,
             unit_price: 50_000,
         }],
@@ -733,7 +732,7 @@ async fn a_bad_amount_is_reported_on_its_own_line_only(app: Application) -> lara
             .acting_as(&owner)
             .json(form(
                 &customer,
-                json!([{ "description": "Goods", "scale": "piece", "quantity": quantity, "unit_price": price }]),
+                json!([{ "description": "Goods", "unit_id": 1, "quantity": quantity, "unit_price": price }]),
             ))
             .await
             .assert_invalid(&[field])
@@ -747,7 +746,7 @@ async fn a_bad_amount_is_reported_on_its_own_line_only(app: Application) -> lara
 async fn totals_a_browser_cannot_add_exactly_are_too_large(app: Application) -> laravel::Result<()> {
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
     let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
-    let line = json!({ "description": "Bulk", "scale": "ton", "quantity": "1000000", "unit_price": "1000000" });
+    let line = json!({ "description": "Bulk", "unit_id": 4, "quantity": "1000000", "unit_price": "1000000" });
 
     app.post("/invoices")
         .acting_as(&owner)
@@ -775,7 +774,7 @@ async fn members_who_may_not_edit_get_no_hints_from_validation(app: Application)
         .await
         .assert_redirect();
 
-    let below_paid = json!([{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": "1" }]);
+    let below_paid = json!([{ "description": "Goods", "unit_id": 1, "quantity": "1", "unit_price": "1" }]);
     app.put(format!("/invoices/{}", invoice.id))
         .acting_as(&viewer)
         .json(form(&archived, below_paid))
@@ -786,6 +785,28 @@ async fn members_who_may_not_edit_get_no_hints_from_validation(app: Application)
         .json(form(&archived, tiles()))
         .await
         .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn lines_are_kept_in_the_order_they_are_sent(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = proforma(&tenant, &owner, 1_000).await?;
+    let customer = in_tenant(&tenant, || Customer::find_or_fail(invoice.customer_id)).await?;
+    let line = |name: &str| json!({ "description": name, "unit_id": 1, "quantity": "1", "unit_price": "1" });
+
+    for order in [["A", "B", "C"], ["C", "A", "B"]] {
+        app.put(format!("/invoices/{}", invoice.id))
+            .acting_as(&owner)
+            .json(form(&customer, json!(order.map(line))))
+            .await
+            .assert_redirect();
+        let saved = invoice_items(&tenant, &invoice).await?;
+        let names: Vec<_> = saved.iter().map(|item| item.description.as_str()).collect();
+        assert_eq!(names, order);
+        assert_eq!(saved.iter().map(|item| item.position).collect::<Vec<_>>(), [0, 1, 2]);
+    }
 
     Ok(())
 }

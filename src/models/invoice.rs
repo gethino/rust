@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Customer, Payment, Permission, Scale, TenantUser};
+use crate::models::{Customer, Locale, Payment, Permission, TenantUser};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -160,14 +160,26 @@ pub struct InvoiceItem {
     pub invoice_id: u64,
     pub product_id: Option<u64>,
     pub description: String,
-    pub scale: Scale,
-    /// Thousandths of the scale: 1.5 kg is 1500.
+    pub unit_id: u64,
+    /// The unit's names when the line was written, so renaming a unit never rewrites an issued invoice.
+    pub unit_ar: String,
+    pub unit_en: String,
+    /// Thousandths of the unit: 1.5 kg is 1500.
     pub quantity: i64,
     pub unit_price: i64,
     pub line_total: i64,
     pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+impl InvoiceItem {
+    pub fn unit(&self, locale: Locale) -> &str {
+        match locale {
+            Locale::Ar => &self.unit_ar,
+            Locale::En => &self.unit_en,
+        }
+    }
 }
 
 pub struct InvoicePolicy;
