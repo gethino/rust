@@ -135,8 +135,19 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                 </ListToolbar>
 
                 {expenses.data.length === 0 ? (
-                    <EmptyState icon={Wallet}>
-                        {filters.q || filters.category ? t('app.no_results') : t('app.empty')}
+                    <EmptyState
+                        icon={Wallet}
+                        action={
+                            !filters.q &&
+                            !filters.category &&
+                            can_manage && (
+                                <LinkButton href="/expenses/create" icon={Plus}>
+                                    {t('expenses.new')}
+                                </LinkButton>
+                            )
+                        }
+                    >
+                        {filters.q || filters.category ? t('app.no_results') : t('expenses.empty')}
                     </EmptyState>
                 ) : (
                     <ListView

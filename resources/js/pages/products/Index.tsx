@@ -68,7 +68,20 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                 </ListToolbar>
 
                 {products.data.length === 0 ? (
-                    <EmptyState icon={Package}>{filters.q ? t('app.no_results') : t('app.empty')}</EmptyState>
+                    <EmptyState
+                        icon={Package}
+                        action={
+                            !filters.q &&
+                            !filters.inactive &&
+                            can_manage && (
+                                <LinkButton href="/products/create" icon={Plus}>
+                                    {t('products.new')}
+                                </LinkButton>
+                            )
+                        }
+                    >
+                        {filters.q || filters.inactive ? t('app.no_results') : t('products.empty')}
+                    </EmptyState>
                 ) : (
                     <ListView
                         layout={layout}

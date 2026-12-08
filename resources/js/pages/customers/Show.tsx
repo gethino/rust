@@ -213,7 +213,20 @@ export default function CustomerShow({
                     )}
 
                     {invoices.data.length === 0 ? (
-                        <EmptyState icon={ReceiptText}>{t('app.empty')}</EmptyState>
+                        <EmptyState
+                            icon={ReceiptText}
+                            action={
+                                can_create_invoice &&
+                                !customer.archived_at &&
+                                filters.status === 'all' && (
+                                    <LinkButton href={`/invoices/create?customer_id=${customer.id}`} icon={Plus}>
+                                        {t('invoices.new')}
+                                    </LinkButton>
+                                )
+                            }
+                        >
+                            {filters.status === 'all' ? t('invoices.empty') : t('app.no_results')}
+                        </EmptyState>
                     ) : (
                         <InvoiceList
                             invoices={invoices.data}

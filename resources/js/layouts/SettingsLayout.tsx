@@ -34,7 +34,7 @@ export default function SettingsLayout({ children, parent, ...page }: ComponentP
             <div className="grid items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
                 <nav
                     aria-label={t('app.settings')}
-                    className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-2 lg:sticky lg:top-22 lg:grid lg:overflow-visible"
+                    className="flex flex-wrap gap-1 rounded-2xl border border-line bg-surface p-2 lg:sticky lg:top-22 lg:grid"
                 >
                     {allowed.map((section) => {
                         const active = path.startsWith(section.href);
@@ -44,7 +44,7 @@ export default function SettingsLayout({ children, parent, ...page }: ComponentP
                                 key={section.href}
                                 href={section.href}
                                 aria-current={active ? 'page' : undefined}
-                                className={`flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm whitespace-nowrap transition-colors ${active ? 'bg-brand-soft font-semibold text-brand-text' : 'text-ink/80 hover:bg-canvas hover:text-ink'}`}
+                                className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm transition-colors ${active ? 'bg-brand-soft font-semibold text-brand-text' : 'text-ink/80 hover:bg-canvas hover:text-ink'}`}
                             >
                                 <section.icon aria-hidden className="size-4.5 shrink-0" />
                                 {t(section.label)}
