@@ -6,7 +6,7 @@ use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::Serialize;
 
 use crate::actions::invoices::{self, Draft, Line};
-use crate::http::handlers::{invoice_html, invoice_pdfs};
+use crate::http::handlers::{activities, invoice_html, invoice_pdfs};
 use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
     PaymentPolicy, Permission, Product, Scale, StatusFilter, TenantUser,
@@ -341,6 +341,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
         reverse_payment: member.can_do(Permission::PaymentsReverse),
     };
     load_items(&mut invoice).await?;
+    let (tenant_id, invoice_id) = (member.tenant_id, invoice.id);
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
     let html_url = match member.tenant.html_template {
         Some(_) => Some(route!(invoice_html::show, &invoice)?),
@@ -356,6 +357,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
             templates => PdfTemplate::ALL,
             invoice => InvoiceDetail::from(invoice),
             payments,
+            activity => inertia::optional(async move || activities::of(tenant_id, "invoice", invoice_id).await),
             can,
             payment_methods => PaymentMethod::ALL,
             today => dates::today(),

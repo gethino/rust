@@ -14,6 +14,5 @@ pub struct Activity {
     pub subject_id: Option<u64>,
     pub subject_label: Option<String>,
     pub detail: Option<String>,
-    pub ip: Option<String>,
     pub created_at: Timestamp,
 }

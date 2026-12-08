@@ -35,6 +35,8 @@ import {
     Select,
     WhatsApp,
 } from '@/components/ui';
+import ActivityToggle from '@/components/ActivityToggle';
+import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
@@ -50,6 +52,7 @@ import type {
 } from '@/types';
 
 interface Props {
+    activity?: ActivityRow[];
     customer: Customer;
     /** Null when the member may not view invoices. */
     invoices: Paginator<InvoiceRow> | null;
@@ -67,6 +70,7 @@ const pdfTemplates: PdfTemplate[] = ['minimal', 'classic', 'receipt'];
 const exportFormats: ExportFormat[] = ['zip', 'pdf'];
 
 export default function CustomerShow({
+    activity,
     customer,
     invoices,
     filters,
@@ -222,6 +226,8 @@ export default function CustomerShow({
                     <Pagination page={invoices} />
                 </Card>
             )}
+
+            <ActivityToggle rows={activity} />
         </AppLayout>
     );
 }

@@ -1,4 +1,5 @@
 use laravel::model::create;
+use laravel::prelude::ToSpan;
 
 use crate::models::Activity;
 
@@ -47,7 +48,6 @@ pub async fn log_for(
         subject_id: subject.map(|(_, id, _)| id),
         subject_label: subject.map(|(.., label)| label),
         detail,
-        ip: laravel::context::get::<String>("ip"),
         created_at: laravel::now(),
     })
     .await;
@@ -55,4 +55,17 @@ pub async fn log_for(
     if let Err(error) = result {
         tracing::error!(%error, action, "could not record activity");
     }
+}
+
+/// Sign-in noise is only worth keeping for a while; everything else is kept for good.
+const SHORT_LIVED: [&str; 3] = ["login", "login.failed", "password.reset_requested"];
+const SHORT_LIVED_DAYS: i64 = 90;
+
+pub async fn prune() -> laravel::Result<u64> {
+    let cutoff = (laravel::now() - SHORT_LIVED_DAYS.days()).timestamp();
+
+    Activity::query()
+        .filter(Activity::action.is_in(SHORT_LIVED) & Activity::created_at.lt(cutoff))
+        .delete()
+        .await
 }

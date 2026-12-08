@@ -4,12 +4,15 @@ import { Check } from 'lucide-react';
 import { Toggle } from '@/components/Toggle';
 import { SuggestInput } from '@/components/Combobox';
 import { Button, Card, Field, Input, LinkButton, MoneyInput, Segmented, Select } from '@/components/ui';
+import ActivityToggle from '@/components/ActivityToggle';
+import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { moneyInput } from '@/lib/money';
 import type { Product, ProductType, Scale } from '@/types';
 
 interface Props {
+    activity?: ActivityRow[];
     product: Product | null;
     categories: string[];
     scales: Scale[];
@@ -17,7 +20,7 @@ interface Props {
 
 const types: ProductType[] = ['product', 'service'];
 
-export default function ProductForm({ product, categories, scales }: Props) {
+export default function ProductForm({ activity, product, categories, scales }: Props) {
     const { t } = useLocale();
 
     return (
@@ -99,6 +102,8 @@ export default function ProductForm({ product, categories, scales }: Props) {
                     </Card>
                 )}
             </Form>
+
+            {product && <ActivityToggle rows={activity} />}
         </AppLayout>
     );
 }

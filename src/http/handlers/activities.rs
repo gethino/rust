@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::models::{Activity, Tenant, TenantPolicy, TenantUser, User};
 
 const PAGE: u64 = 50;
+const RECORD_LIMIT: u64 = 100;
 
 #[laravel::query]
 pub struct Feed {
@@ -49,7 +50,7 @@ pub async fn platform(Query(feed): Query<Feed>) -> laravel::Result<Page> {
     ))
 }
 
-/// One page of entries, newest first, with the names they refer to, and the cursor for the next page.
+/// One page of entries, newest first, and the cursor for the next page.
 async fn rows(tenant_id: Option<u64>, before: u64) -> laravel::Result<(Vec<Value>, Option<u64>)> {
     let mut query = Activity::query();
     if let Some(tenant_id) = tenant_id {
@@ -64,6 +65,23 @@ async fn rows(tenant_id: Option<u64>, before: u64) -> laravel::Result<(Vec<Value
     entries.truncate(PAGE as usize);
     let next_before = has_more.then(|| entries.last().map(|entry| entry.id)).flatten();
 
+    Ok((present(entries).await?, next_before))
+}
+
+/// The history of one record for the toggle under it. A record's own log is short, so it is not paged.
+pub async fn of(tenant_id: u64, kind: &str, id: u64) -> laravel::Result<Vec<Value>> {
+    let entries = Activity::query()
+        .filter(Activity::tenant_id.eq(tenant_id) & Activity::subject_type.eq(kind) & Activity::subject_id.eq(id))
+        .order_by(Activity::id.desc())
+        .limit(RECORD_LIMIT)
+        .get()
+        .await?;
+
+    present(entries).await
+}
+
+/// Attach the names the entries refer to, in one query per kind.
+async fn present(entries: Vec<Activity>) -> laravel::Result<Vec<Value>> {
     let user_ids: Vec<u64> = entries
         .iter()
         .flat_map(|entry| [entry.user_id, entry.impersonator_id])
@@ -85,7 +103,7 @@ async fn rows(tenant_id: Option<u64>, before: u64) -> laravel::Result<(Vec<Value
         .map(|tenant| (tenant.id, tenant.name))
         .collect();
 
-    let rows = entries
+    Ok(entries
         .into_iter()
         .map(|entry| {
             let user = entry.user_id.and_then(|id| users.get(&id));
@@ -95,16 +113,12 @@ async fn rows(tenant_id: Option<u64>, before: u64) -> laravel::Result<(Vec<Value
                 "id": entry.id,
                 "action": entry.action,
                 "userName": user.map(|user| user.name.as_str()),
-                "userEmail": user.map(|user| user.email.as_str()),
                 "impersonatorName": impersonator.map(|user| user.name.as_str()),
                 "company": entry.tenant_id.and_then(|id| tenants.get(&id)),
                 "subjectLabel": entry.subject_label,
                 "detail": entry.detail,
-                "ip": entry.ip,
                 "createdAt": entry.created_at,
             })
         })
-        .collect();
-
-    Ok((rows, next_before))
+        .collect())
 }

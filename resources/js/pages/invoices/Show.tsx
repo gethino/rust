@@ -32,6 +32,8 @@ import {
     MoneyInput,
     WhatsApp,
 } from '@/components/ui';
+import ActivityToggle from '@/components/ActivityToggle';
+import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { isPlaceholderPhone } from '@/lib/phone';
@@ -39,6 +41,7 @@ import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/mon
 import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
 
 interface Props {
+    activity?: ActivityRow[];
     invoice: InvoiceDetail;
     /** Null when the member may not view payments. */
     payments: PaymentRow[] | null;
@@ -53,6 +56,7 @@ interface Props {
 }
 
 export default function InvoiceShow({
+    activity,
     invoice,
     payments,
     can,
@@ -135,6 +139,8 @@ export default function InvoiceShow({
                     )}
                 </div>
             </div>
+
+            <ActivityToggle rows={activity} />
         </AppLayout>
     );
 }

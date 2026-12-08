@@ -7,6 +7,8 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde::Serialize;
 
+use crate::activity;
+use crate::http::handlers::activities;
 use crate::models::{Permission, Product, ProductPolicy, ProductType, Scale, TenantUser};
 use crate::support::money;
 
@@ -85,7 +87,7 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
     let member = TenantUser::current().await?;
     member.authorize(ProductPolicy::create, ()).await?;
 
-    create!(Product {
+    let product = create!(Product {
         name: &form.name,
         category: form.category.as_deref(),
         product_type: form.product_type,
@@ -94,6 +96,7 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
         is_active: form.is_active,
     })
     .await?;
+    activity::log("product.created", Some(("product", product.id, &product.name)), None).await;
 
     inertia::flash("status", "saved")?;
 
@@ -120,6 +123,7 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
         is_active: form.is_active,
     })
     .await?;
+    activity::log("product.updated", Some(("product", product.id, &product.name)), None).await;
 
     inertia::flash("status", "saved")?;
 
@@ -127,6 +131,8 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
 }
 
 async fn form_page(product: Option<Product>) -> laravel::Result<Page> {
+    let id = product.as_ref().map_or(0, |product| product.id);
+    let tenant_id: u64 = laravel::context::get("tenant_id").unwrap_or_default();
     let categories: BTreeSet<String> = Product::query()
         .filter(Product::category.is_not_null())
         .pluck(Product::category)
@@ -137,6 +143,11 @@ async fn form_page(product: Option<Product>) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "products/Form",
-        props! { product, categories, scales => Scale::ALL },
+        props! {
+            product,
+            activity => inertia::optional(async move || activities::of(tenant_id, "product", id).await),
+            categories,
+            scales => Scale::ALL,
+        },
     ))
 }

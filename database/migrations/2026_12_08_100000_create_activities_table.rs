@@ -12,11 +12,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.foreign_id("subject_id").nullable();
             table.string("subject_label").nullable();
             table.string("detail").nullable();
-            table.string("ip").nullable();
             table.timestamp("created_at");
 
             table.index(["tenant_id", "id"]);
-            table.index(["user_id", "id"]);
+            table.index(["tenant_id", "subject_type", "subject_id"]);
         })
         .await
 }

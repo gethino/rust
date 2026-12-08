@@ -7,8 +7,9 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::http::handlers::exports;
+use crate::activity;
 use crate::http::handlers::invoices::InvoiceRow;
+use crate::http::handlers::{activities, exports};
 use crate::models::{
     Customer, CustomerKind, CustomerPolicy, Export, ExportFormat, ExportPolicy, ExportStatus, Invoice, InvoiceStatus,
     Permission, StatusFilter, TenantUser,
@@ -137,7 +138,7 @@ pub async fn store(Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect
     let member = TenantUser::current().await?;
     member.authorize(CustomerPolicy::create, ()).await?;
 
-    create!(Customer {
+    let customer = create!(Customer {
         kind: form.kind,
         company_name: form.company_name(),
         name: &form.name,
@@ -147,6 +148,12 @@ pub async fn store(Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect
         location: form.location.as_deref(),
     })
     .await?;
+    activity::log(
+        "customer.created",
+        Some(("customer", customer.id, &customer.name)),
+        None,
+    )
+    .await;
 
     inertia::flash("status", "saved")?;
 
@@ -161,13 +168,14 @@ pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilte
     // evaluates them after the tenant middleware has returned, so each runs on the tenant's connection itself.
     let can_view_invoices = member.can_do(Permission::InvoicesView);
     let can_export = member.can(ExportPolicy::create, ()).await?;
-    let (customer_id, user_id) = (customer.id, member.user_id);
+    let (customer_id, user_id, tenant_id) = (customer.id, member.user_id, member.tenant_id);
     let connection = member.tenant.connection_name();
 
     Ok(inertia::render(
         "customers/Show",
         props! {
             customer,
+            activity => inertia::optional(async move || activities::of(tenant_id, "customer", customer_id).await),
             invoices => inertia::lazy({
                 let (connection, filters) = (connection.clone(), filters.clone());
                 async move || -> laravel::Result<Option<_>> {
@@ -236,6 +244,12 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
         location: form.location.clone(),
     })
     .await?;
+    activity::log(
+        "customer.updated",
+        Some(("customer", customer.id, &customer.name)),
+        None,
+    )
+    .await;
 
     inertia::flash("status", "saved")?;
 

@@ -12,7 +12,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::activity;
-use crate::http::handlers::expense_receipts;
+use crate::http::handlers::{activities, expense_receipts};
 use crate::models::{Expense, ExpensePolicy, Permission, TenantUser};
 use crate::rules::MaxPixels;
 use crate::support::dates::{self, NotFuture};
@@ -240,12 +240,15 @@ pub async fn destroy(expense: Expense) -> laravel::Result<Redirect> {
 }
 
 async fn form_page(expense: Option<Expense>) -> laravel::Result<Page> {
+    let id = expense.as_ref().map_or(0, |expense| expense.id);
+    let tenant_id: u64 = laravel::context::get("tenant_id").unwrap_or_default();
     let expense = expense.map(ExpenseDetail::from);
 
     Ok(inertia::render(
         "expenses/Form",
         props! {
             expense,
+            activity => inertia::optional(async move || activities::of(tenant_id, "expense", id).await),
             categories => categories().await?,
             today => dates::today(),
         },

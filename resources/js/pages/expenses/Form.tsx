@@ -4,12 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 
 import { SuggestInput } from '@/components/Combobox';
 import { AnchorButton, Button, Card, Field, Input, LinkButton, MoneyInput, Textarea } from '@/components/ui';
+import ActivityToggle from '@/components/ActivityToggle';
+import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { decimalInput, moneyInput } from '@/lib/money';
 import type { ExpenseDetail } from '@/types';
 
 interface Props {
+    activity?: ActivityRow[];
     expense: ExpenseDetail | null;
     categories: string[];
     /** Libya date: default and `max` of the date input. */
@@ -19,7 +22,7 @@ interface Props {
 const receiptTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const maxReceiptBytes = 5 * 1024 * 1024;
 
-export default function ExpenseForm({ expense, categories, today }: Props) {
+export default function ExpenseForm({ activity, expense, categories, today }: Props) {
     const { t } = useLocale();
 
     return (
@@ -115,6 +118,8 @@ export default function ExpenseForm({ expense, categories, today }: Props) {
                     </Card>
                 )}
             </Form>
+
+            {expense && <ActivityToggle rows={activity} />}
         </AppLayout>
     );
 }
