@@ -788,3 +788,25 @@ async fn members_who_may_not_edit_get_no_hints_from_validation(app: Application)
 
     Ok(())
 }
+
+#[laravel::test]
+async fn lines_are_kept_in_the_order_they_are_sent(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = proforma(&tenant, &owner, 1_000).await?;
+    let customer = in_tenant(&tenant, || Customer::find_or_fail(invoice.customer_id)).await?;
+    let line = |name: &str| json!({ "description": name, "unit_id": 1, "quantity": "1", "unit_price": "1" });
+
+    for order in [["A", "B", "C"], ["C", "A", "B"]] {
+        app.put(format!("/invoices/{}", invoice.id))
+            .acting_as(&owner)
+            .json(form(&customer, json!(order.map(line))))
+            .await
+            .assert_redirect();
+        let saved = invoice_items(&tenant, &invoice).await?;
+        let names: Vec<_> = saved.iter().map(|item| item.description.as_str()).collect();
+        assert_eq!(names, order);
+        assert_eq!(saved.iter().map(|item| item.position).collect::<Vec<_>>(), [0, 1, 2]);
+    }
+
+    Ok(())
+}

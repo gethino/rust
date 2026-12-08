@@ -82,3 +82,4 @@ Format: `- [kind] [area] lesson — source`. Newest last. Curate per SKILL.md §
 - [practice] [frontend] Inertia has router.on('networkError'), not 'exception'; npm install churns the lockfile, so patch package-lock.json minimally. — inertia-frontend
 - [mistake] [pdf] minijinja prints JSON null as "None" even with Chainable undefined; strip nulls before rendering custom HTML layouts. — src/pdf/html.rs
 - [practice] [frontend] Wrap user-typed text in custom HTML invoice layouts in <bdi> so mixed Arabic/English cells keep their order; the bundled sample does. — resources/pdf/sample.jinja
+- [practice] [frontend] Line reordering uses @dnd-kit (pointer, touch, keyboard) with a grip handle; the grip is absolutely positioned on phones so the line grid is untouched, and announcements are localised. — resources/js/pages/invoices/Form.tsx

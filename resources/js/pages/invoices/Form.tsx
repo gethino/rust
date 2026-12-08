@@ -1,5 +1,22 @@
+import {
+    closestCenter,
+    DndContext,
+    type DragEndEvent,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+} from '@dnd-kit/core';
+import {
+    arrayMove,
+    SortableContext,
+    sortableKeyboardCoordinates,
+    useSortable,
+    verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useForm } from '@inertiajs/react';
-import { Check, PackagePlus, Plus, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { Check, GripVertical, PackagePlus, Plus, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
@@ -101,6 +118,18 @@ export default function InvoiceForm({ invoice, customers, products, units, today
             'items',
             data.items.map((line, at) => (at === index ? { ...line, ...changes } : line)),
         );
+    };
+    const sensors = useSensors(
+        useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    );
+    const position = (key: string | number) => data.items.findIndex((line) => line.key === key) + 1;
+    const reorder = ({ active, over }: DragEndEvent) => {
+        if (over && active.id !== over.id) {
+            const from = data.items.findIndex((line) => line.key === active.id);
+            const to = data.items.findIndex((line) => line.key === over.id);
+            setData('items', arrayMove(data.items, from, to));
+        }
     };
     const removeLine = (index: number) => {
         setData(
@@ -292,7 +321,8 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                             </p>
                         ) : (
                             <div className="grid gap-3 md:gap-0">
-                                <div className="hidden gap-3 px-1 pb-2 text-[11px] font-semibold tracking-wide text-muted uppercase md:grid md:grid-cols-[minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem]">
+                                <div className="hidden gap-3 px-1 pb-2 text-[11px] font-semibold tracking-wide text-muted uppercase md:grid md:grid-cols-[1.75rem_minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem]">
+                                    <span />
                                     <span>{t('invoices.description')}</span>
                                     <span>{t('invoices.quantity')}</span>
                                     <span>{t('invoices.unit')}</span>
@@ -300,121 +330,151 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                     <span className="text-end">{t('invoices.line_total')}</span>
                                     <span />
                                 </div>
-                                {data.items.map((line, index) => {
-                                    const error = (field: (typeof lineFields)[number]) =>
-                                        errors[`items.${index}.${field}`];
+                                <DndContext
+                                    sensors={sensors}
+                                    collisionDetection={closestCenter}
+                                    onDragEnd={reorder}
+                                    accessibility={{
+                                        screenReaderInstructions: { draggable: t('invoices.reorder_hint') },
+                                        announcements: {
+                                            onDragStart: () => t('invoices.reorder_picked'),
+                                            onDragOver: ({ over }) =>
+                                                over
+                                                    ? t('invoices.reorder_moved', { position: position(over.id) })
+                                                    : undefined,
+                                            onDragEnd: ({ over }) =>
+                                                over
+                                                    ? t('invoices.reorder_dropped', { position: position(over.id) })
+                                                    : undefined,
+                                            onDragCancel: () => t('invoices.reorder_cancelled'),
+                                        },
+                                    }}
+                                >
+                                    <SortableContext
+                                        items={data.items.map((line) => line.key)}
+                                        strategy={verticalListSortingStrategy}
+                                    >
+                                        {data.items.map((line, index) => {
+                                            const error = (field: (typeof lineFields)[number]) =>
+                                                errors[`items.${index}.${field}`];
 
-                                    return (
-                                        <div
-                                            key={line.key}
-                                            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-3 rounded-xl border border-line p-3 md:grid-cols-[minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem] md:items-start md:rounded-none md:border-x-0 md:border-b-0 md:px-1 md:py-2"
-                                        >
-                                            <LineField
-                                                label="invoices.description"
-                                                error={error('description') ?? error('product_id')}
-                                                className="col-span-2 md:col-span-1"
-                                            >
-                                                <Combobox
-                                                    compact
-                                                    items={products}
-                                                    matches={(product, term) =>
-                                                        searchable(
-                                                            `${product.name} ${product.category ?? ''}`,
-                                                        ).includes(term)
-                                                    }
-                                                    itemKey={(product) => product.id}
-                                                    renderItem={productOption}
-                                                    text={line.description}
-                                                    onText={(description) =>
-                                                        updateLine(index, {
-                                                            description,
-                                                            product_id:
-                                                                products.find(
-                                                                    (product) => product.id === line.product_id,
-                                                                )?.name === description
-                                                                    ? line.product_id
-                                                                    : null,
-                                                        })
-                                                    }
-                                                    onSelect={(product) =>
-                                                        updateLine(index, {
-                                                            product_id: product.id,
-                                                            description: product.name,
-                                                            unit_id: product.unit_id,
-                                                            unit_price: line.unit_price.trim()
-                                                                ? line.unit_price
-                                                                : moneyInput(product.default_price),
-                                                        })
-                                                    }
-                                                    maxLength={255}
-                                                    label={t('invoices.description')}
-                                                    placeholder={t('invoices.description')}
-                                                    empty={t('invoices.no_products')}
-                                                    invalid={Boolean(error('description'))}
-                                                />
-                                            </LineField>
-                                            <LineField label="invoices.quantity" error={error('quantity')}>
-                                                <MoneyInput
-                                                    value={line.quantity}
-                                                    onChange={(event) =>
-                                                        updateLine(index, { quantity: event.target.value })
-                                                    }
-                                                    onFocus={(event) => event.target.select()}
-                                                    aria-invalid={Boolean(error('quantity')) || undefined}
-                                                    className="min-h-12 text-lg font-semibold tabular-nums"
-                                                />
-                                            </LineField>
-                                            <LineField
-                                                label="invoices.unit"
-                                                error={error('unit_id')}
-                                                className="col-span-2 md:col-span-1"
-                                            >
-                                                <Select
-                                                    value={line.unit_id}
-                                                    onChange={(event) =>
-                                                        updateLine(index, { unit_id: Number(event.target.value) })
-                                                    }
-                                                    className="min-h-12"
+                                            return (
+                                                <SortableRow
+                                                    key={line.key}
+                                                    id={line.key}
+                                                    label={t('invoices.reorder_line')}
+                                                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-3 relative rounded-xl border border-line bg-surface p-3 pt-9 md:grid-cols-[1.75rem_minmax(0,1fr)_7rem_7.5rem_8.5rem_8.5rem_2.75rem] md:items-start md:rounded-none md:border-x-0 md:border-b-0 md:px-1 md:py-2"
                                                 >
-                                                    {units.map((unit) => (
-                                                        <option key={unit.id} value={unit.id}>
-                                                            {unitName(unit)}
-                                                        </option>
-                                                    ))}
-                                                </Select>
-                                            </LineField>
-                                            <LineField label="invoices.unit_price" error={error('unit_price')}>
-                                                <MoneyInput
-                                                    placeholder="0.000"
-                                                    value={line.unit_price}
-                                                    onChange={(event) =>
-                                                        updateLine(index, { unit_price: event.target.value })
-                                                    }
-                                                    onFocus={(event) => event.target.select()}
-                                                    aria-invalid={Boolean(error('unit_price')) || undefined}
-                                                    className="min-h-12 tabular-nums"
-                                                />
-                                            </LineField>
-                                            <div className="col-span-2 flex min-h-12 flex-col items-end justify-end md:col-span-1 md:justify-center">
-                                                <span className="text-[13px] font-medium text-muted md:sr-only">
-                                                    {t('invoices.line_total')}
-                                                </span>
-                                                <span className="font-semibold">
-                                                    <Ltr>{formatMoney(totals[index])}</Ltr>
-                                                </span>
-                                            </div>
-                                            {/* Beside the description on phones, so the card has no row of its own for it. */}
-                                            <div className="col-start-3 row-start-1 self-end md:col-start-auto md:row-start-auto md:self-auto">
-                                                <IconButton
-                                                    icon={Trash2}
-                                                    label={t('invoices.remove_line')}
-                                                    onClick={() => removeLine(index)}
-                                                    className="hover:bg-danger-soft hover:text-danger-text"
-                                                />
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                                    <LineField
+                                                        label="invoices.description"
+                                                        error={error('description') ?? error('product_id')}
+                                                        className="col-span-2 md:col-span-1"
+                                                    >
+                                                        <Combobox
+                                                            compact
+                                                            items={products}
+                                                            matches={(product, term) =>
+                                                                searchable(
+                                                                    `${product.name} ${product.category ?? ''}`,
+                                                                ).includes(term)
+                                                            }
+                                                            itemKey={(product) => product.id}
+                                                            renderItem={productOption}
+                                                            text={line.description}
+                                                            onText={(description) =>
+                                                                updateLine(index, {
+                                                                    description,
+                                                                    product_id:
+                                                                        products.find(
+                                                                            (product) => product.id === line.product_id,
+                                                                        )?.name === description
+                                                                            ? line.product_id
+                                                                            : null,
+                                                                })
+                                                            }
+                                                            onSelect={(product) =>
+                                                                updateLine(index, {
+                                                                    product_id: product.id,
+                                                                    description: product.name,
+                                                                    unit_id: product.unit_id,
+                                                                    unit_price: line.unit_price.trim()
+                                                                        ? line.unit_price
+                                                                        : moneyInput(product.default_price),
+                                                                })
+                                                            }
+                                                            maxLength={255}
+                                                            label={t('invoices.description')}
+                                                            placeholder={t('invoices.description')}
+                                                            empty={t('invoices.no_products')}
+                                                            invalid={Boolean(error('description'))}
+                                                        />
+                                                    </LineField>
+                                                    <LineField label="invoices.quantity" error={error('quantity')}>
+                                                        <MoneyInput
+                                                            value={line.quantity}
+                                                            onChange={(event) =>
+                                                                updateLine(index, { quantity: event.target.value })
+                                                            }
+                                                            onFocus={(event) => event.target.select()}
+                                                            aria-invalid={Boolean(error('quantity')) || undefined}
+                                                            className="min-h-12 text-lg font-semibold tabular-nums"
+                                                        />
+                                                    </LineField>
+                                                    <LineField
+                                                        label="invoices.unit"
+                                                        error={error('unit_id')}
+                                                        className="col-span-2 md:col-span-1"
+                                                    >
+                                                        <Select
+                                                            value={line.unit_id}
+                                                            onChange={(event) =>
+                                                                updateLine(index, {
+                                                                    unit_id: Number(event.target.value),
+                                                                })
+                                                            }
+                                                            className="min-h-12"
+                                                        >
+                                                            {units.map((unit) => (
+                                                                <option key={unit.id} value={unit.id}>
+                                                                    {unitName(unit)}
+                                                                </option>
+                                                            ))}
+                                                        </Select>
+                                                    </LineField>
+                                                    <LineField label="invoices.unit_price" error={error('unit_price')}>
+                                                        <MoneyInput
+                                                            placeholder="0.000"
+                                                            value={line.unit_price}
+                                                            onChange={(event) =>
+                                                                updateLine(index, { unit_price: event.target.value })
+                                                            }
+                                                            onFocus={(event) => event.target.select()}
+                                                            aria-invalid={Boolean(error('unit_price')) || undefined}
+                                                            className="min-h-12 tabular-nums"
+                                                        />
+                                                    </LineField>
+                                                    <div className="col-span-2 flex min-h-12 flex-col items-end justify-end md:col-span-1 md:justify-center">
+                                                        <span className="text-[13px] font-medium text-muted md:sr-only">
+                                                            {t('invoices.line_total')}
+                                                        </span>
+                                                        <span className="font-semibold">
+                                                            <Ltr>{formatMoney(totals[index])}</Ltr>
+                                                        </span>
+                                                    </div>
+                                                    {/* Beside the description on phones, so the card has no row of its own for it. */}
+                                                    <div className="col-start-3 row-start-1 self-end md:col-start-auto md:row-start-auto md:self-auto">
+                                                        <IconButton
+                                                            icon={Trash2}
+                                                            label={t('invoices.remove_line')}
+                                                            onClick={() => removeLine(index)}
+                                                            className="hover:bg-danger-soft hover:text-danger-text"
+                                                        />
+                                                    </div>
+                                                </SortableRow>
+                                            );
+                                        })}
+                                    </SortableContext>
+                                </DndContext>
                             </div>
                         )}
 
@@ -532,6 +592,44 @@ function Row({ label, strong = false, children }: { label: string; strong?: bool
         >
             <dt className={strong ? 'font-semibold' : 'text-muted'}>{label}</dt>
             <dd className={strong ? 'text-lg font-bold' : 'font-medium'}>{children}</dd>
+        </div>
+    );
+}
+
+/** A line card the grip lifts and drops; the grip also takes the keyboard (space, arrows, space). */
+function SortableRow({
+    id,
+    label,
+    className,
+    children,
+}: {
+    id: number;
+    label: string;
+    className: string;
+    children: ReactNode;
+}) {
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+        id,
+    });
+
+    return (
+        <div
+            ref={setNodeRef}
+            style={{ transform: CSS.Transform.toString(transform), transition }}
+            className={`${className} ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
+        >
+            <button
+                type="button"
+                ref={setActivatorNodeRef}
+                aria-label={label}
+                title={label}
+                {...attributes}
+                {...listeners}
+                className="absolute inset-x-12 top-0 flex h-8 cursor-grab touch-none items-center justify-center rounded-lg text-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-brand active:cursor-grabbing md:static md:inset-auto md:h-auto md:min-h-12"
+            >
+                <GripVertical aria-hidden className="size-4 rotate-90 md:rotate-0" />
+            </button>
+            {children}
         </div>
     );
 }
