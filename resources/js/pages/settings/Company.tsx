@@ -1,5 +1,5 @@
 import { Form, router } from '@inertiajs/react';
-import { Check, FileUp, ImageUp, Trash2 } from 'lucide-react';
+import { Check, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { Button, Card, Field, Input, NameInput, PhoneInput, Select, Textarea } from '@/components/ui';
@@ -152,6 +152,9 @@ function HtmlTemplate({ initial, sample, error }: { initial: string | null; samp
                     <Button type="button" variant="secondary" onClick={() => replace(sample)}>
                         {t('company.html_template_sample')}
                     </Button>
+                    <Button type="button" variant="secondary" icon={Download} onClick={() => download(sample)}>
+                        {t('company.html_template_download')}
+                    </Button>
                     <input
                         ref={file}
                         type="file"
@@ -170,6 +173,13 @@ function HtmlTemplate({ initial, sample, error }: { initial: string | null; samp
             </div>
         </Field>
     );
+}
+
+function download(text: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/html;charset=utf-8' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'invoice-sample.html' });
+    link.click();
+    URL.revokeObjectURL(url);
 }
 
 function FieldError({ message }: { message: string }) {
