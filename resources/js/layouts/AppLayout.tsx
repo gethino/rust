@@ -4,7 +4,6 @@ import {
     ChartPie,
     ChevronLeft,
     ChevronsUpDown,
-    CircleCheck,
     History,
     KeyRound,
     LayoutDashboard,
@@ -22,6 +21,8 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import InstallPrompt from '@/components/InstallPrompt';
+import Toasts from '@/components/Toasts';
 import { IconButton, IconLink } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
@@ -135,9 +136,11 @@ export default function AppLayout({
                 <ImpersonationBanner />
                 <Header onMenu={() => setOpen(true)} />
 
+                <Toasts />
+
                 <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:gap-6 lg:p-6">
+                    <InstallPrompt />
                     {!headerless && <PageHeader title={title} subtitle={subtitle} parent={parent} actions={actions} />}
-                    <Flash />
                     {children}
                 </main>
             </div>
@@ -369,25 +372,6 @@ function ImpersonationBanner() {
                 {t('impersonation.stop')}
             </button>
         </div>
-    );
-}
-
-export function Flash() {
-    const { flash } = usePage();
-    const { t } = useLocale();
-
-    if (typeof flash.status !== 'string') {
-        return null;
-    }
-
-    return (
-        <p
-            role="status"
-            className="flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand-soft px-4 py-3 text-sm font-medium text-brand-text"
-        >
-            <CircleCheck aria-hidden className="size-5 shrink-0" />
-            {t(`flash.${flash.status}` as TranslationKey)}
-        </p>
     );
 }
 

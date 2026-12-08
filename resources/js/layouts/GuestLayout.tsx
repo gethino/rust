@@ -3,7 +3,8 @@ import { Languages, Moon, ReceiptText, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { IconButton } from '@/components/ui';
-import { Flash, useDocumentDirection } from '@/layouts/AppLayout';
+import Toasts from '@/components/Toasts';
+import { useDocumentDirection } from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
@@ -24,6 +25,7 @@ export default function GuestLayout({
     return (
         <>
             <Head title={title} />
+            <Toasts />
 
             <div className="flex min-h-dvh flex-col items-center justify-center bg-linear-to-br from-brand-soft via-canvas to-info-soft/60 px-4 py-10">
                 <div className="mb-6 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
@@ -38,10 +40,7 @@ export default function GuestLayout({
                     <div className="p-6 sm:p-8">
                         <h1 className="text-center text-2xl font-bold">{title}</h1>
                         {subtitle && <p className="mt-2 text-center text-sm text-muted">{subtitle}</p>}
-                        <div className="mt-6 grid gap-4">
-                            <Flash />
-                            {children}
-                        </div>
+                        <div className="mt-6 grid gap-4">{children}</div>
                     </div>
                 </main>
 
