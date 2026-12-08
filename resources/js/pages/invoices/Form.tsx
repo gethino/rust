@@ -20,7 +20,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { isPlaceholderPhone } from '@/lib/phone';
 import { decimalInput, formatMoney, formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
-import type { InvoiceDetail, Scale } from '@/types';
+import type { InvoiceDetail, Unit } from '@/types';
 
 interface CustomerOption {
     id: number;
@@ -33,7 +33,7 @@ interface ProductOption {
     id: number;
     name: string;
     category: string | null;
-    scale: Scale;
+    unit_id: number;
     default_price: number;
 }
 
@@ -41,7 +41,7 @@ interface Props {
     invoice: InvoiceDetail | null;
     customers: CustomerOption[];
     products: ProductOption[];
-    scales: Scale[];
+    units: Unit[];
     today: string;
     customer_id: number | null;
 }
@@ -51,16 +51,22 @@ interface Line {
     key: number;
     product_id: number | null;
     description: string;
-    scale: Scale;
+    unit_id: number;
     quantity: string;
     unit_price: string;
 }
 
-const lineFields = ['product_id', 'description', 'scale', 'quantity', 'unit_price'] as const;
+const lineFields = ['product_id', 'description', 'unit_id', 'quantity', 'unit_price'] as const;
 const formFields = ['customer_id', 'issue_date', 'due_date', 'discount_amount', 'notes', 'items'];
 
-export default function InvoiceForm({ invoice, customers, products, scales, today, customer_id }: Props) {
-    const { t, tMessage } = useLocale();
+export default function InvoiceForm({ invoice, customers, products, units, today, customer_id }: Props) {
+    const { t, tMessage, unitName } = useLocale();
+    const unitLabel = (id: number) => {
+        const unit = units.find((candidate) => candidate.id === id);
+
+        return unit ? unitName(unit) : '';
+    };
+    const firstUnit = units[0]?.id ?? 0;
     const nextKey = useRef(invoice?.items.length ?? 0);
     const form = useForm({
         customer_id: invoice?.customer_id ?? customer_id,
@@ -72,7 +78,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
             key: index,
             product_id: item.product_id,
             description: item.description,
-            scale: item.scale,
+            unit_id: item.unit_id,
             quantity: formatQuantity(item.quantity),
             unit_price: moneyInput(item.unit_price),
         })),
@@ -129,7 +135,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                 {product.category && <span className="block truncate text-xs text-muted">{product.category}</span>}
             </span>
             <span className="text-xs whitespace-nowrap text-muted">
-                <Ltr>{formatMoney(product.default_price)}</Ltr> / {t(`scale.${product.scale}`)}
+                <Ltr>{formatMoney(product.default_price)}</Ltr> / {unitLabel(product.unit_id)}
             </span>
         </span>
     );
@@ -250,7 +256,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                 addLine({
                                     product_id: product.id,
                                     description: product.name,
-                                    scale: product.scale,
+                                    unit_id: product.unit_id,
                                     quantity: '1',
                                     unit_price: moneyInput(product.default_price),
                                 })
@@ -266,7 +272,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                     addLine({
                                         product_id: null,
                                         description: query,
-                                        scale: 'piece',
+                                        unit_id: firstUnit,
                                         quantity: '1',
                                         unit_price: '',
                                     }),
@@ -334,7 +340,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                                         updateLine(index, {
                                                             product_id: product.id,
                                                             description: product.name,
-                                                            scale: product.scale,
+                                                            unit_id: product.unit_id,
                                                             unit_price: line.unit_price.trim()
                                                                 ? line.unit_price
                                                                 : moneyInput(product.default_price),
@@ -360,19 +366,19 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                             </LineField>
                                             <LineField
                                                 label="invoices.unit"
-                                                error={error('scale')}
+                                                error={error('unit_id')}
                                                 className="col-span-2 md:col-span-1"
                                             >
                                                 <Select
-                                                    value={line.scale}
+                                                    value={line.unit_id}
                                                     onChange={(event) =>
-                                                        updateLine(index, { scale: event.target.value as Scale })
+                                                        updateLine(index, { unit_id: Number(event.target.value) })
                                                     }
                                                     className="min-h-12"
                                                 >
-                                                    {scales.map((scale) => (
-                                                        <option key={scale} value={scale}>
-                                                            {t(`scale.${scale}`)}
+                                                    {units.map((unit) => (
+                                                        <option key={unit.id} value={unit.id}>
+                                                            {unitName(unit)}
                                                         </option>
                                                     ))}
                                                 </Select>
@@ -421,7 +427,7 @@ export default function InvoiceForm({ invoice, customers, products, scales, toda
                                 addLine({
                                     product_id: null,
                                     description: '',
-                                    scale: 'piece',
+                                    unit_id: firstUnit,
                                     quantity: '1',
                                     unit_price: '',
                                 })

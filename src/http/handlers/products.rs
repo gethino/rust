@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::activity;
 use crate::http::handlers::activities;
-use crate::models::{Permission, Product, ProductPolicy, ProductType, Scale, TenantUser};
+use crate::models::{Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
 use crate::support::money;
 
 #[laravel::query]
@@ -30,7 +30,8 @@ pub struct ProductForm {
     #[validate(max_length(100).message("too_long::max"))]
     category: Option<String>,
     product_type: ProductType,
-    scale: Scale,
+    #[validate(exists(Unit::id).message("unit"))]
+    unit_id: u64,
     #[validate(
         required.message("required"),
         decimal(0, 3).message("money"),
@@ -71,6 +72,7 @@ pub async fn index(Query(filters): Query<ProductFilters>) -> laravel::Result<Pag
         props! {
             products,
             filters,
+            units => Unit::query().order_by(Unit::id).get().await?,
             can_manage => member.can_do(Permission::ProductsManage),
         },
     ))
@@ -91,7 +93,7 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
         name: &form.name,
         category: form.category.as_deref(),
         product_type: form.product_type,
-        scale: form.scale,
+        unit_id: form.unit_id,
         default_price: form.price()?,
         is_active: form.is_active,
     })
@@ -118,7 +120,7 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
         name: form.name.clone(),
         category: form.category.clone(),
         product_type: form.product_type,
-        scale: form.scale,
+        unit_id: form.unit_id,
         default_price: form.price()?,
         is_active: form.is_active,
     })
@@ -147,7 +149,7 @@ async fn form_page(product: Option<Product>) -> laravel::Result<Page> {
             product,
             activity => inertia::optional(async move || activities::of(tenant_id, "product", id).await),
             categories,
-            scales => Scale::ALL,
+            units => Unit::query().order_by(Unit::id).get().await?,
         },
     ))
 }

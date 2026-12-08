@@ -6,7 +6,7 @@ use laravel::model::create;
 
 use crate::actions;
 use crate::actions::invoices::{Draft, Line};
-use crate::models::{Customer, Invoice, Locale, Permission, Role, Scale, Tenant, TenantUser, User};
+use crate::models::{Customer, Invoice, Locale, Permission, Role, Tenant, TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -131,7 +131,7 @@ pub async fn proforma(tenant: &Tenant, user: &User, total: i64) -> laravel::Resu
             lines: vec![Line {
                 product_id: None,
                 description: "Goods".to_owned(),
-                scale: Scale::Piece,
+                unit_id: 1,
                 quantity: 1000,
                 unit_price: total,
             }],

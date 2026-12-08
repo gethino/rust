@@ -254,7 +254,7 @@ async fn customers_products_and_expenses_show_their_own_history(app: Application
         .form([
             ("name", "Ceramic tiles"),
             ("product_type", "product"),
-            ("scale", "m2"),
+            ("unit_id", "6"),
             ("default_price", "12.5"),
         ])
         .await

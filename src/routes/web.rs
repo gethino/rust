@@ -8,7 +8,7 @@ use crate::http::handlers::{
     invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
     invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, new_passwords, password_resets,
     payment_reversals, payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss,
-    report_summary, reports, roles, sessions, user_passwords, user_profiles,
+    report_summary, reports, roles, sessions, units, user_passwords, user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -111,6 +111,10 @@ pub fn routes(route: &mut Router) {
                 route.delete("/company/logo", company_logos::destroy);
 
                 route.get("/activity", activities::index);
+                route.get("/units", units::index);
+                route.post("/units", units::store);
+                route.put("/units/{unit}", units::update);
+                route.delete("/units/{unit}", units::destroy);
                 route.get("/members", members::index);
                 route.put("/members/{tenant_user}", members::update);
                 route.delete("/members/{tenant_user}", members::destroy);

@@ -6,8 +6,8 @@ use laravel::validation::invalid;
 
 use crate::activity;
 use crate::models::{
-    Customer, CustomerSnapshot, Invoice, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod, PaymentPolicy, Scale,
-    TenantUser,
+    Customer, CustomerSnapshot, Invoice, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod, PaymentPolicy,
+    TenantUser, Unit,
 };
 use crate::support::money;
 
@@ -24,7 +24,7 @@ pub struct Draft {
 pub struct Line {
     pub product_id: Option<u64>,
     pub description: String,
-    pub scale: Scale,
+    pub unit_id: u64,
     pub quantity: i64,
     pub unit_price: i64,
 }
@@ -262,11 +262,17 @@ async fn prepare(draft: &Draft) -> laravel::Result<(CustomerSnapshot, i64)> {
 }
 
 async fn write_items(invoice: &Invoice, draft: &Draft) -> laravel::Result<()> {
+    let units = Unit::query().get().await?;
     for (position, line) in (0_i32..).zip(&draft.lines) {
+        let Some(unit) = units.iter().find(|unit| unit.id == line.unit_id) else {
+            invalid!(items => "unit");
+        };
         create!(invoice.items() {
             product_id: line.product_id,
             description: &line.description,
-            scale: line.scale,
+            unit_id: unit.id,
+            unit_ar: &unit.name_ar,
+            unit_en: &unit.name_en,
             quantity: line.quantity,
             unit_price: line.unit_price,
             line_total: line.total().unwrap_or_default(),

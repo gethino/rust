@@ -5,8 +5,7 @@ use app::actions::invoices::{self as actions, Draft, Line};
 use app::http::handlers::invoice_exports::MAX_INVOICES;
 use app::jobs::ExportInvoices;
 use app::models::{
-    Customer, Export, ExportFormat, ExportStatus, Invoice, InvoiceStatus, OWNER, Permission, Scale, StatusFilter,
-    Tenant, User,
+    Customer, Export, ExportFormat, ExportStatus, Invoice, InvoiceStatus, OWNER, Permission, StatusFilter, Tenant, User,
 };
 use app::pdf::PdfTemplate;
 use app::support::dates;
@@ -33,7 +32,7 @@ async fn invoice_for(tenant: &Tenant, user: &User, customer: &Customer, finalize
             lines: vec![Line {
                 product_id: None,
                 description: "Tiles".to_owned(),
-                scale: Scale::M2,
+                unit_id: 6,
                 quantity: 2_000,
                 unit_price: 10_000,
             }],

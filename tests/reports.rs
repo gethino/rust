@@ -85,7 +85,7 @@ async fn issue(
         .json(json!({
             "customer_id": customer.id,
             "issue_date": date,
-            "items": [{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": price }],
+            "items": [{ "description": "Goods", "unit_id": 1, "quantity": "1", "unit_price": price }],
         }))
         .await
         .assert_redirect();

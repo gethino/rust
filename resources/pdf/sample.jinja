@@ -9,6 +9,7 @@
   labels:   every caption in the company's language: bill_to, issue_date, description, quantity, total, balance, ...
   lang, dir: "ar"/"en" and "rtl"/"ltr" for <html>
   Optional values are empty when missing: wrap them in {% if invoice.discount %}...{% endif %}.
+  Wrap text people type (names, descriptions, notes) in <bdi>…</bdi> so Arabic and English mixed in one cell keep their order.
 #}
 <!doctype html>
 <html lang="{{ lang }}" dir="{{ dir }}">
@@ -33,7 +34,7 @@
 <body>
 <header>
   <div>
-    {% if logo %}<img src="{{ logo }}" alt="">{% else %}<strong>{{ company.name }}</strong>{% endif %}
+    {% if logo %}<img src="{{ logo }}" alt="">{% else %}<strong><bdi>{{ company.name }}</bdi></strong>{% endif %}
     <div>{{ company.address }}</div>
     <div dir="ltr">{{ company.phone }}</div>
   </div>
@@ -48,7 +49,7 @@
 
 <p>
   <strong>{{ labels.bill_to }}</strong><br>
-  {{ invoice.customer.name }}{% if invoice.customer.company %} · {{ invoice.customer.company }}{% endif %}<br>
+  <bdi>{{ invoice.customer.name }}</bdi>{% if invoice.customer.company %} · <bdi>{{ invoice.customer.company }}</bdi>{% endif %}<br>
   <bdi dir="ltr">{{ invoice.customer.phone }}</bdi><br>
   {{ invoice.customer.address }}
 </p>
@@ -63,7 +64,7 @@
   <tbody>
     {% for item in invoice.items %}
     <tr>
-      <td>{{ loop.index }}</td><td>{{ item.description }}</td><td class="num">{{ item.quantity }}</td>
+      <td>{{ loop.index }}</td><td><bdi>{{ item.description }}</bdi></td><td class="num">{{ item.quantity }}</td>
       <td>{{ item.unit }}</td><td class="num">{{ item.unit_price }}</td><td class="num">{{ item.amount }}</td>
     </tr>
     {% endfor %}
@@ -78,7 +79,7 @@
   {% if invoice.balance %}<div><span>{{ labels.balance }}</span><span>{{ invoice.balance }}</span></div>{% endif %}
 </div>
 
-{% if invoice.notes %}<p><strong>{{ labels.notes }}</strong><br>{{ invoice.notes }}</p>{% endif %}
+{% if invoice.notes %}<p><strong>{{ labels.notes }}</strong><br><bdi>{{ invoice.notes }}</bdi></p>{% endif %}
 {% if company.bank_details %}<p><strong>{{ labels.bank_details }}</strong><br>{{ company.bank_details }}</p>{% endif %}
 </body>
 </html>

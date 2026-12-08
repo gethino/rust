@@ -275,7 +275,7 @@ async fn the_customer_hub_totals_final_invoices_and_filters_by_status(app: Appli
         .json(json!({
             "customer_id": customer.id,
             "issue_date": app::support::dates::today(),
-            "items": [{ "description": "Quote", "scale": "piece", "quantity": "1", "unit_price": "99" }],
+            "items": [{ "description": "Quote", "unit_id": 1, "quantity": "1", "unit_price": "99" }],
         }))
         .await
         .assert_redirect();
@@ -288,7 +288,7 @@ async fn the_customer_hub_totals_final_invoices_and_filters_by_status(app: Appli
             .json(json!({
                 "customer_id": customer.id,
                 "issue_date": app::support::dates::today(),
-                "items": [{ "description": "Goods", "scale": "piece", "quantity": "1", "unit_price": unit_price }],
+                "items": [{ "description": "Goods", "unit_id": 1, "quantity": "1", "unit_price": unit_price }],
             }))
             .await
             .assert_redirect();

@@ -9,7 +9,7 @@ use crate::actions::invoices::{self, Draft, Line};
 use crate::http::handlers::{activities, invoice_html, invoice_pdfs};
 use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
-    PaymentPolicy, Permission, Product, Scale, StatusFilter, TenantUser,
+    PaymentPolicy, Permission, Product, StatusFilter, TenantUser, Unit,
 };
 use crate::pdf::PdfTemplate;
 use crate::rules::Rejected;
@@ -58,7 +58,8 @@ pub struct ItemForm {
     product_id: Option<u64>,
     #[validate(required.message("required"), max_length(255).message("too_long::max"))]
     description: String,
-    scale: Scale,
+    #[validate(exists(Unit::id).message("unit"))]
+    unit_id: u64,
     #[validate(
         required.message("required"),
         decimal(0, 3).message("quantity"),
@@ -144,7 +145,7 @@ impl InvoiceForm {
                 Some(Line {
                     product_id: item.product_id,
                     description: item.description.clone(),
-                    scale: item.scale,
+                    unit_id: item.unit_id,
                     quantity: money::to_milli(&item.quantity)?,
                     unit_price: money::to_milli(&item.unit_price)?,
                 })
@@ -227,7 +228,9 @@ struct ItemRow {
     id: u64,
     product_id: Option<u64>,
     description: String,
-    scale: Scale,
+    unit_id: u64,
+    unit_ar: String,
+    unit_en: String,
     quantity: i64,
     unit_price: i64,
     line_total: i64,
@@ -256,7 +259,7 @@ struct ProductOption {
     id: u64,
     name: String,
     category: Option<String>,
-    scale: Scale,
+    unit_id: u64,
     default_price: i64,
 }
 
@@ -419,7 +422,7 @@ async fn form_page(invoice: Option<Invoice>, customer_id: Option<u64>) -> larave
             id: product.id,
             name: product.name,
             category: product.category,
-            scale: product.scale,
+            unit_id: product.unit_id,
             default_price: product.default_price,
         })
         .collect();
@@ -430,7 +433,7 @@ async fn form_page(invoice: Option<Invoice>, customer_id: Option<u64>) -> larave
             invoice => invoice.map(InvoiceDetail::from),
             customers,
             products,
-            scales => Scale::ALL,
+            units => Unit::query().order_by(Unit::id).get().await?,
             today => dates::today(),
             customer_id,
         },
@@ -450,7 +453,9 @@ impl From<Invoice> for InvoiceDetail {
                     id: item.id,
                     product_id: item.product_id,
                     description: item.description.clone(),
-                    scale: item.scale,
+                    unit_id: item.unit_id,
+                    unit_ar: item.unit_ar.clone(),
+                    unit_en: item.unit_en.clone(),
                     quantity: item.quantity,
                     unit_price: item.unit_price,
                     line_total: item.line_total,

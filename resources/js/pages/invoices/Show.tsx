@@ -349,10 +349,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Items({ invoice }: { invoice: InvoiceDetail }) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const quantity = (item: InvoiceDetail['items'][number]) => (
         <>
-            <Ltr>{formatQuantity(item.quantity)}</Ltr> {t(`scale.${item.scale}`)}
+            <Ltr>{formatQuantity(item.quantity)}</Ltr> {locale === 'en' ? item.unit_en : item.unit_ar}
         </>
     );
 

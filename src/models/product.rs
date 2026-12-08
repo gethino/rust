@@ -14,39 +14,6 @@ pub enum ProductType {
     Service,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum Scale {
-    #[default]
-    Piece,
-    Box,
-    Kg,
-    Ton,
-    Meter,
-    M2,
-    M3,
-    Liter,
-    Hour,
-    Day,
-    Month,
-}
-
-impl Scale {
-    pub const ALL: [Self; 11] = [
-        Self::Piece,
-        Self::Box,
-        Self::Kg,
-        Self::Ton,
-        Self::Meter,
-        Self::M2,
-        Self::M3,
-        Self::Liter,
-        Self::Hour,
-        Self::Day,
-        Self::Month,
-    ];
-}
-
 /// Lives in the tenant database. `default_price` is in dirhams (1.000 LYD = 1000).
 #[model]
 pub struct Product {
@@ -56,7 +23,7 @@ pub struct Product {
     #[default]
     pub product_type: ProductType,
     #[default]
-    pub scale: Scale,
+    pub unit_id: u64,
     #[default]
     pub default_price: i64,
     #[default]

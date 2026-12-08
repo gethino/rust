@@ -20,6 +20,22 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
 
     tx.schema()
+        .create("units", |table| {
+            table.id();
+            table.string("name_ar");
+            table.string("name_en");
+        })
+        .await?;
+
+    laravel::db::query!(
+        tx,
+        "INSERT INTO units (name_ar, name_en) VALUES ('قطعة', 'Piece'), ('صندوق', 'Box'), ('كجم', 'kg'), ('طن', 'Ton'), \
+         ('متر', 'Meter'), ('م²', 'm²'), ('م³', 'm³'), ('لتر', 'Liter'), ('ساعة', 'Hour'), ('يوم', 'Day'), ('شهر', 'Month')"
+    )
+    .insert()
+    .await?;
+
+    tx.schema()
         .create("products", |table| {
             table.id();
             table.string("name");
@@ -28,13 +44,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .enumeration("product_type", ["product", "service"])
                 .default("product");
             table
-                .enumeration(
-                    "scale",
-                    [
-                        "piece", "box", "kg", "ton", "meter", "m2", "m3", "liter", "hour", "day", "month",
-                    ],
-                )
-                .default("piece");
+                .foreign_id("unit_id")
+                .default(1)
+                .references("units")
+                .restrict_on_delete();
             table.big_integer("default_price").default(0);
             table.boolean("is_active").default(true);
             table.timestamps();
@@ -82,7 +95,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .references("products")
                 .null_on_delete();
             table.string("description");
-            table.string("scale");
+            table.foreign_id("unit_id").references("units").restrict_on_delete();
+            table.string("unit_ar");
+            table.string("unit_en");
             table.big_integer("quantity");
             table.big_integer("unit_price");
             table.big_integer("line_total");

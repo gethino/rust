@@ -1,4 +1,4 @@
-use app::models::{OWNER, Permission, Product, Scale};
+use app::models::{OWNER, Permission, Product};
 use app::testing::{in_tenant, member_of_new_tenant, member_with};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -13,7 +13,7 @@ async fn products_store_prices_as_dirhams(app: Application) -> laravel::Result<(
             ("name", "Ceramic tiles"),
             ("category", "Flooring"),
             ("product_type", "product"),
-            ("scale", "m2"),
+            ("unit_id", "6"),
             ("default_price", "12.5"),
         ])
         .await
@@ -21,7 +21,7 @@ async fn products_store_prices_as_dirhams(app: Application) -> laravel::Result<(
 
     let product = in_tenant(&tenant, || Product::query().first_or_fail()).await?;
     assert_eq!(product.default_price, 12_500);
-    assert_eq!(product.scale, Scale::M2);
+    assert_eq!(product.unit_id, 6);
     assert_eq!(product.category.as_deref(), Some("Flooring"));
     assert!(
         !product.is_active,
@@ -41,7 +41,7 @@ async fn prices_have_at_most_three_decimals_and_are_not_negative(app: Applicatio
             .form([
                 ("name", "Tiles"),
                 ("product_type", "product"),
-                ("scale", "piece"),
+                ("unit_id", "1"),
                 ("default_price", price),
             ])
             .await
@@ -101,7 +101,7 @@ async fn products_are_edited_with_known_categories_offered(app: Application) -> 
         .assert_inertia()
         .component("products/Form")
         .equals("categories", json!(["Flooring", "Paint"]))
-        .has_count("scales", Scale::ALL.len());
+        .has_count("units", 11);
 
     app.put(format!("/products/{}", product.id))
         .acting_as(&owner)
@@ -109,7 +109,7 @@ async fn products_are_edited_with_known_categories_offered(app: Application) -> 
             ("name", "Labour"),
             ("category", ""),
             ("product_type", "service"),
-            ("scale", "hour"),
+            ("unit_id", "9"),
             ("default_price", "25"),
             ("is_active", "1"),
         ])
