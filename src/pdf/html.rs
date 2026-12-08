@@ -37,6 +37,24 @@ pub fn render(source: &str, letterhead: &Letterhead, invoice: &InvoiceDocument) 
         "invoice": invoice,
     });
 
+    let data = without_nulls(data);
+
     // The `.html` name turns on auto-escaping, so customer-typed text can't inject markup.
     Ok(environment().render_named_str("invoice.html", source, Value::from_serialize(&data))?)
+}
+
+/// A missing value must print as nothing, but minijinja prints JSON `null` as "None".
+fn without_nulls(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+
+    match value {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .filter(|(_, value)| !value.is_null())
+                .map(|(key, value)| (key, without_nulls(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(without_nulls).collect()),
+        other => other,
+    }
 }

@@ -56,6 +56,27 @@ async fn the_bundled_sample_is_a_valid_layout(_app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn the_bundled_sample_renders_without_printing_missing_values_as_none(app: Application) -> laravel::Result<()> {
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+    update!(tenant {
+        html_template: Some(html::SAMPLE.to_owned())
+    })
+    .await?;
+
+    let response = app
+        .get(format!("/invoices/{}/html", invoice.id))
+        .acting_as(&owner)
+        .await;
+    response.assert_ok();
+    let page = response.text();
+    assert!(page.contains("INV-0001"), "{page}");
+    assert!(!page.contains("None"), "{page}");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn another_companys_members_cannot_open_the_layout(app: Application) -> laravel::Result<()> {
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
     let invoice = final_invoice(&tenant, &owner, 5_000).await?;

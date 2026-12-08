@@ -80,3 +80,4 @@ Format: `- [kind] [area] lesson — source`. Newest last. Curate per SKILL.md §
 - [practice] [frontend] A fixed bottom banner covers Save buttons on phones; keep the install prompt inline at the top of main. — DECISIONS.md
 - [practice] [deploy] The Dockerfile copies only listed public files; add new public assets (manifest, icons) to it. — Dockerfile
 - [practice] [frontend] Inertia has router.on('networkError'), not 'exception'; npm install churns the lockfile, so patch package-lock.json minimally. — inertia-frontend
+- [mistake] [pdf] minijinja prints JSON null as "None" even with Chainable undefined; strip nulls before rendering custom HTML layouts. — src/pdf/html.rs
