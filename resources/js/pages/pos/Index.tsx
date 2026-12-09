@@ -154,9 +154,15 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                         <button
                                             type="button"
                                             onClick={() => change(product.id, 1000)}
-                                            className="grid h-full min-h-24 w-full content-between gap-2 rounded-xl border border-line bg-canvas p-3 text-start transition-colors hover:border-brand hover:bg-brand-soft"
+                                            className="relative grid h-full min-h-24 w-full content-between gap-2 rounded-xl border border-line bg-canvas p-3 text-start transition-colors hover:border-brand hover:bg-brand-soft"
                                         >
-                                            <span>
+                                            <span
+                                                aria-hidden
+                                                className="absolute end-2 top-2 inline-flex size-6 items-center justify-center rounded-full bg-brand-soft text-brand-text"
+                                            >
+                                                <Plus className="size-3.5" />
+                                            </span>
+                                            <span className="pe-6">
                                                 <span className="block font-medium">{product.name}</span>
                                                 {product.category && (
                                                     <span className="block text-xs text-muted">{product.category}</span>
