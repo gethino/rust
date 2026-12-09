@@ -271,7 +271,9 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
 
                         <div className="flex items-center justify-between border-t border-line pt-4 text-lg font-semibold">
                             <span>{t('invoices.total')}</span>
-                            <Money value={Number(total)} compact />
+                            <span>
+                                <Money value={Number(total)} compact />
+                            </span>
                         </div>
                         <div className="grid grid-cols-[1fr_auto] gap-2">
                             <Button

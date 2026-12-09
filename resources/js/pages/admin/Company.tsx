@@ -7,7 +7,7 @@ import GeneratedPassword from '@/components/GeneratedPassword';
 import InvitationLink from '@/components/InvitationLink';
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { type TranslationKey, useLocale } from '@/lib/i18n';
+import { translate, useLocale } from '@/lib/i18n';
 import type { Locale } from '@/types';
 
 interface Props {
@@ -70,7 +70,7 @@ export default function Company({ company, modules, members, invitations, roles 
                                         key={module}
                                         name="modules[]"
                                         value={module}
-                                        label={t(`module.${module}` as TranslationKey)}
+                                        label={translate('en', `module.${module}`)}
                                         defaultChecked={company.modules.includes(module)}
                                     />
                                 ))}
