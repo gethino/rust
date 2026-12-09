@@ -40,7 +40,7 @@ interface Props {
 export default function Ledger({ period, entries, totals, truncated }: Props) {
     const { t } = useLocale();
     const { permissions } = usePage().props;
-    const money = (value: number) => <Money value={value} currencyClassName="text-base font-semibold" />;
+    const money = (value: number) => <Money value={value} compact currencyClassName="text-base font-semibold" />;
     const amount = (value: number | null) => (value === null ? '—' : <Ltr>{formatMoney(value)}</Ltr>);
 
     return (
@@ -73,6 +73,7 @@ export default function Ledger({ period, entries, totals, truncated }: Props) {
                     icon={Scale}
                     tone={totals.net < 0 ? 'danger' : 'info'}
                     label={t('reports.net')}
+                    className="col-span-2 sm:col-span-1"
                     hint={t('reports.net_hint')}
                 >
                     {money(totals.net)}

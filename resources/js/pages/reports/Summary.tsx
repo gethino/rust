@@ -31,7 +31,7 @@ interface Props {
 
 export default function Summary({ period, invoiced, collected, invoice_count, expenses, months }: Props) {
     const { t, locale } = useLocale();
-    const money = (value: number) => <Money value={value} currencyClassName="text-base font-semibold" />;
+    const money = (value: number) => <Money value={value} compact currencyClassName="text-base font-semibold" />;
     const amount = (value: number | null) => (value === null ? '—' : <Ltr>{formatMoney(value)}</Ltr>);
     const columns: [string, (row: Month) => number | null][] = [
         [t('reports.invoiced'), (row) => row.invoiced],

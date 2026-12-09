@@ -82,10 +82,6 @@
   column-gutter: 10mm,
   {
     brand-mark(height: 14mm)
-    if data.logo != none {
-      v(3pt)
-      text(weight: "semibold", size: 10.5pt, company.name)
-    }
     v(2pt)
     contact-lines()
   },

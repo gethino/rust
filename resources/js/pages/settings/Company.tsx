@@ -3,6 +3,7 @@ import { Check, Copy, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { confirmAction } from '@/components/ConfirmDialog';
 import { Button, Card, Field, Input, NameInput, PhoneInput, Select, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
@@ -158,7 +159,9 @@ function HtmlTemplate({
     const [value, setValue] = useState(initial ?? '');
     const file = useRef<HTMLInputElement>(null);
     const replace = (text: string) =>
-        (!value.trim() || confirm(t('company.html_template_replace_confirm'))) && setValue(text);
+        value.trim()
+            ? confirmAction(t('company.html_template_replace_confirm'), () => setValue(text), { danger: true })
+            : setValue(text);
 
     return (
         <Field label={t('company.html_template')} error={error}>
@@ -300,8 +303,11 @@ function Logo({ kind, url, companyName }: { kind: 'brand' | 'invoice'; url: stri
                                         icon={Trash2}
                                         disabled={processing}
                                         onClick={() =>
-                                            confirm(t('company.logo_remove_confirm')) &&
-                                            router.delete(endpoint, { preserveScroll: true })
+                                            confirmAction(
+                                                t('company.logo_remove_confirm'),
+                                                () => router.delete(endpoint, { preserveScroll: true }),
+                                                { confirmLabel: t('company.logo_remove'), danger: true },
+                                            )
                                         }
                                     >
                                         {t('company.logo_remove')}

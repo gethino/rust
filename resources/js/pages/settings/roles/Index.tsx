@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 
+import { confirmAction } from '@/components/ConfirmDialog';
 import { Badge, Card, IconButton, IconLink, LinkButton } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
@@ -51,8 +52,11 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
                                     label={t('app.delete')}
                                     className="hover:bg-danger-soft hover:text-danger-text"
                                     onClick={() =>
-                                        confirm(t('roles.delete_confirm', { name: tRole(role.name) })) &&
-                                        router.delete(`/settings/roles/${role.id}`)
+                                        confirmAction(
+                                            t('roles.delete_confirm', { name: tRole(role.name) }),
+                                            () => router.delete(`/settings/roles/${role.id}`),
+                                            { confirmLabel: t('app.delete'), danger: true },
+                                        )
                                     }
                                 />
                             )}

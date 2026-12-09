@@ -92,9 +92,8 @@ export default function InstallPrompt() {
                 </span>
                 <div className="grid min-w-0 flex-1 gap-0.5">
                     <p className="font-semibold">{t('install.title')}</p>
-                    <p className="text-sm text-muted">{t('install.body')}</p>
                     {!event && (
-                        <p className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+                        <p className="flex items-center gap-1.5 text-sm text-muted">
                             <Share aria-hidden className="size-4 shrink-0 text-brand-text" />
                             {t('install.ios')}
                         </p>

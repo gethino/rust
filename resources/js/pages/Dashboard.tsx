@@ -11,6 +11,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
 import { Card, EmptyState, LinkButton, Ltr, Money, Stat } from '@/components/ui';
@@ -26,6 +27,12 @@ interface Monthly {
     total: number;
 }
 
+interface Yearly {
+    /** `YYYY` */
+    year: string;
+    total: number;
+}
+
 interface Props {
     /** Null when the member may not view that list. */
     customers: number | null;
@@ -36,6 +43,7 @@ interface Props {
         /** Zero for members who may not view payments. */
         collected_month: number;
         monthly: Monthly[];
+        yearly: Yearly[];
         recent: InvoiceRow[];
     } | null;
     /** This Libya month; null without expenses.view. */
@@ -57,14 +65,14 @@ const statColumns: Record<number, string> = {
 export default function Dashboard({ customers, products, invoices, expenses_month, cash_profit_month }: Props) {
     const { auth, tenant, permissions } = usePage().props;
     const { t } = useLocale();
-    const money = (dirhams: number) => <Money value={dirhams} currencyClassName="text-base font-semibold" />;
+    const money = (dirhams: number) => <Money value={dirhams} compact currencyClassName="text-base font-semibold" />;
     const stats = [customers, products, invoices, invoices, expenses_month, cash_profit_month].filter(
         (value) => value !== null,
     ).length;
 
     return (
         <AppLayout title={t('app.dashboard')} headerless>
-            <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand to-[#0f6b41] p-5 text-white sm:p-8">
+            <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand to-[color-mix(in_srgb,var(--brand)_55%,black)] p-5 text-white sm:p-8">
                 <div className="flex items-start gap-4">
                     <span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 sm:inline-flex">
                         <House aria-hidden className="size-7" />
@@ -76,7 +84,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                         <p className="mt-1 text-white/85">{t('app.welcome_body', { company: tenant?.name ?? '' })}</p>
                         <div className="mt-5 flex flex-wrap gap-2">
                             {permissions.includes('invoices.create_edit') && (
-                                <BannerLink href="/invoices/create" label={t('invoices.new')} />
+                                <BannerLink primary href="/invoices/create" label={t('invoices.new')} />
                             )}
                             {permissions.includes('customers.manage') && (
                                 <BannerLink href="/customers/create" label={t('customers.new')} />
@@ -137,11 +145,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                     <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
                         <div className="lg:col-span-2">
                             <Card title={t('dashboard.sales')} icon={ChartSpline}>
-                                <p className="-mt-2 text-sm text-muted">{t('dashboard.sales_subtitle')}</p>
-                                <p className="mt-4 text-3xl font-bold">
-                                    {money(invoices.monthly.reduce((sum, month) => sum + month.total, 0))}
-                                </p>
-                                <MonthlyChart months={invoices.monthly} />
+                                <SalesChart monthly={invoices.monthly} yearly={invoices.yearly} money={money} />
                             </Card>
                         </div>
 
@@ -204,7 +208,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                                 {t('dashboard.no_invoices')}
                             </EmptyState>
                         ) : (
-                            <ul className="-my-1 grid">
+                            <ul className="-my-1 grid grid-cols-1">
                                 {invoices.recent.map((invoice) => (
                                     <li key={invoice.id} className="border-b border-line last:border-b-0">
                                         <Link
@@ -219,7 +223,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                                             </div>
                                             <StatusBadge status={invoice.status} />
                                             <span className="font-bold">
-                                                <Ltr>{formatMoney(invoice.total_amount)}</Ltr>
+                                                <Ltr>{formatMoney(invoice.total_amount, true)}</Ltr>
                                             </span>
                                         </Link>
                                     </li>
@@ -233,11 +237,15 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
     );
 }
 
-function BannerLink({ href, label }: { href: string; label: string }) {
+function BannerLink({ href, label, primary = false }: { href: string; label: string; primary?: boolean }) {
+    const look = primary
+        ? 'bg-white text-brand-strong hover:bg-white/90'
+        : 'border border-white/40 text-white hover:bg-white/10';
+
     return (
         <Link
             href={href}
-            className="inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-white px-4 text-sm font-semibold text-brand-strong hover:bg-white/90"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] px-4 text-sm font-semibold ${look}`}
         >
             <Plus aria-hidden className="size-4" />
             {label}
@@ -245,19 +253,70 @@ function BannerLink({ href, label }: { href: string; label: string }) {
     );
 }
 
-/** Bars for each month's invoiced total, scaled to the busiest month. */
-function MonthlyChart({ months }: { months: Monthly[] }) {
+interface Bar {
+    key: string;
+    label: string;
+    total: number;
+}
+
+/** The invoiced total with a Months / Years switch; both series come with the page, so switching costs nothing. */
+function SalesChart({
+    monthly,
+    yearly,
+    money,
+}: {
+    monthly: Monthly[];
+    yearly: Yearly[];
+    money: (dirhams: number) => ReactNode;
+}) {
     const { t, locale } = useLocale();
-    const peak = Math.max(...months.map((month) => month.total), 0);
-    const width = 100 / Math.max(months.length, 1);
-    const name = (month: string) => formatMonth(month, locale, 'short');
+    const [view, setView] = useState<'months' | 'years'>('months');
+    const bars: Bar[] =
+        view === 'months'
+            ? monthly.map((month) => ({
+                  key: month.month,
+                  label: formatMonth(month.month, locale, 'short'),
+                  total: month.total,
+              }))
+            : yearly.map((year) => ({ key: year.year, label: year.year, total: year.total }));
+    const subtitle = t(view === 'months' ? 'dashboard.sales_subtitle' : 'dashboard.sales_subtitle_years');
+
+    return (
+        <>
+            <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted">{subtitle}</p>
+                <div role="group" className="inline-flex rounded-[10px] bg-canvas p-1 text-sm dark:bg-white/5">
+                    {(['months', 'years'] as const).map((option) => (
+                        <button
+                            key={option}
+                            type="button"
+                            aria-pressed={view === option}
+                            onClick={() => setView(option)}
+                            className={`min-h-9 rounded-lg px-3 font-medium transition-colors ${view === option ? 'bg-surface text-brand-text shadow-sm' : 'text-muted hover:text-ink'}`}
+                        >
+                            {t(option === 'months' ? 'dashboard.by_month' : 'dashboard.by_year')}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            <p className="mt-4 text-3xl font-bold">{money(bars.reduce((sum, bar) => sum + bar.total, 0))}</p>
+            <BarChart bars={bars} title={subtitle} />
+        </>
+    );
+}
+
+/** Bars for each period's invoiced total, scaled to the busiest one. */
+function BarChart({ bars, title }: { bars: Bar[]; title: string }) {
+    const { t } = useLocale();
+    const peak = Math.max(...bars.map((bar) => bar.total), 0);
+    const width = 100 / Math.max(bars.length, 1);
 
     return (
         <figure className="mt-4">
             <div className="relative h-56">
                 <svg
                     role="img"
-                    aria-label={t('dashboard.sales_subtitle')}
+                    aria-label={title}
                     className="absolute inset-0 size-full text-line"
                     preserveAspectRatio="none"
                     viewBox="0 0 100 100"
@@ -274,20 +333,20 @@ function MonthlyChart({ months }: { months: Monthly[] }) {
                             vectorEffect="non-scaling-stroke"
                         />
                     ))}
-                    {months.map((month, index) => {
-                        const height = peak === 0 ? 0 : (month.total / peak) * 96;
+                    {bars.map((bar, index) => {
+                        const height = peak === 0 ? 0 : (bar.total / peak) * 84;
 
                         return (
                             <rect
-                                key={month.month}
+                                key={bar.key}
                                 x={index * width + width * 0.2}
                                 y={100 - height}
                                 width={width * 0.6}
                                 height={height}
                                 fill="var(--color-brand)"
-                                opacity={index === months.length - 1 ? 1 : 0.55}
+                                opacity={index === bars.length - 1 ? 1 : 0.55}
                             >
-                                <title>{`${name(month.month)}: ${formatMoney(month.total)} ${t('app.currency')}`}</title>
+                                <title>{`${bar.label}: ${formatMoney(bar.total, true)} ${t('app.currency')}`}</title>
                             </rect>
                         );
                     })}
@@ -301,6 +360,20 @@ function MonthlyChart({ months }: { months: Monthly[] }) {
                         vectorEffect="non-scaling-stroke"
                     />
                 </svg>
+                <div aria-hidden dir="ltr" className="absolute inset-0 flex">
+                    {bars.map((bar) => (
+                        <span key={bar.key} className="relative flex-1 text-center text-xs font-semibold tabular-nums">
+                            {bar.total > 0 && (
+                                <span
+                                    className="absolute inset-x-0 truncate"
+                                    style={{ bottom: `calc(${(bar.total / peak) * 84}% + 4px)` }}
+                                >
+                                    {Math.round(bar.total / 1000).toLocaleString('en-US')}
+                                </span>
+                            )}
+                        </span>
+                    ))}
+                </div>
                 {peak === 0 && (
                     <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-muted">
                         <span className="rounded-full bg-surface px-4 py-2">{t('dashboard.no_figures')}</span>
@@ -309,9 +382,9 @@ function MonthlyChart({ months }: { months: Monthly[] }) {
             </div>
             {/* The SVG's x axis runs left to right in both languages, so the labels must too. */}
             <figcaption dir="ltr" className="mt-2 flex text-center text-xs text-muted">
-                {months.map((month) => (
-                    <span key={month.month} className="flex-1 truncate">
-                        {name(month.month)}
+                {bars.map((bar) => (
+                    <span key={bar.key} className="flex-1 truncate">
+                        {bar.label}
                     </span>
                 ))}
             </figcaption>

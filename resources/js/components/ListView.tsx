@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
-import { LayoutGrid, Rows3 } from 'lucide-react';
-import { type MouseEvent, type ReactNode, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, LayoutGrid, Rows3 } from 'lucide-react';
+import { type CSSProperties, type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { useLocale } from '@/lib/i18n';
 
@@ -32,13 +33,14 @@ export function useListLayout() {
 
 export function ListView({ layout, table, cards }: { layout: ListLayout; table: ReactNode; cards: ReactNode }) {
     if (layout === 'cards') {
-        return <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">{cards}</div>;
+        return <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">{cards}</div>;
     }
 
     return (
         <>
-            <div className="hidden overflow-x-auto md:block">{table}</div>
-            <div className="grid gap-3 p-4 md:hidden">{cards}</div>
+            {/* Clipping (not scrolling) from lg keeps the sticky headings working against the page. */}
+            <div className="hidden overflow-x-auto md:block lg:overflow-x-clip">{table}</div>
+            <div className="grid grid-cols-1 gap-3 p-4 md:hidden">{cards}</div>
         </>
     );
 }
@@ -70,9 +72,161 @@ export function LayoutSwitch({ layout, onChange }: { layout: ListLayout; onChang
 }
 
 /** Table header and cell classes in the template's data-table style. */
+/** Headings stick under the app header (h-16) while a long list scrolls. */
 export const th =
-    'bg-canvas px-4 py-3 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase dark:bg-white/5';
-export const td = 'border-t border-line px-4 py-3 align-middle';
+    'sticky top-16 z-10 bg-canvas px-4 py-3 text-xs font-semibold whitespace-nowrap text-muted shadow-[0_1px_0_var(--color-line)] dark:bg-white/5';
+export const td = 'border-t border-line px-4 py-3.5 align-middle';
+
+export interface Order {
+    sort: string;
+    dir: 'asc' | 'desc';
+}
+
+/** Re-sorts the list server-side, keeping the search and filters and returning to page one. */
+function sortBy(sort: string, dir: Order['dir']) {
+    const query = new URLSearchParams(window.location.search);
+    query.set('sort', sort);
+    query.set('dir', dir);
+    query.delete('page');
+    router.get(`${window.location.pathname}?${query.toString()}`, {}, { preserveScroll: true });
+}
+
+/** A table heading that sorts the list by `field`: first click ascending, again to flip. */
+export function SortTh({
+    field,
+    order,
+    children,
+    className = '',
+}: {
+    field: string;
+    order: Order;
+    children: ReactNode;
+    className?: string;
+}) {
+    const active = order.sort === field;
+    const Icon = !active ? ArrowUpDown : order.dir === 'asc' ? ArrowUp : ArrowDown;
+
+    return (
+        <th
+            className={`${th} ${className}`}
+            aria-sort={active ? (order.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+        >
+            <button
+                type="button"
+                onClick={() => sortBy(field, active && order.dir === 'asc' ? 'desc' : 'asc')}
+                className={`inline-flex items-center gap-1 font-semibold hover:text-ink ${active ? 'text-ink' : ''}`}
+            >
+                {children}
+                <Icon aria-hidden className={`size-3.5 ${active ? '' : 'opacity-40'}`} />
+            </button>
+        </th>
+    );
+}
+
+/**
+ * The same sort choice as a menu, for phones and the card layout where there are no headings. The list floats
+ * above the page like the other dropdowns, so the card around the toolbar never clips it.
+ */
+export function SortSelect({
+    fields,
+    order,
+    cards,
+}: {
+    fields: { field: string; label: string }[];
+    order: Order;
+    /** Whether the card layout is chosen; otherwise the menu only shows below the table breakpoint. */
+    cards: boolean;
+}) {
+    const { t, dir } = useLocale();
+    const button = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [place, setPlace] = useState<CSSProperties>({});
+    const current = fields.find(({ field }) => field === order.sort);
+    const DirIcon = order.dir === 'asc' ? ArrowUp : ArrowDown;
+
+    useLayoutEffect(() => {
+        if (!open) {
+            return;
+        }
+        const position = () => {
+            const box = button.current?.getBoundingClientRect();
+            if (box) {
+                setPlace({
+                    position: 'fixed',
+                    top: box.bottom + 4,
+                    minWidth: Math.max(box.width, 192),
+                    ...(dir === 'rtl' ? { left: box.left } : { right: window.innerWidth - box.right }),
+                });
+            }
+        };
+        const close = (event: Event) => {
+            if (event.type === 'keydown' ? (event as KeyboardEvent).key === 'Escape' : true) {
+                setOpen(false);
+            }
+        };
+        position();
+        window.addEventListener('resize', position);
+        window.addEventListener('scroll', close, true);
+        document.addEventListener('keydown', close);
+
+        return () => {
+            window.removeEventListener('resize', position);
+            window.removeEventListener('scroll', close, true);
+            document.removeEventListener('keydown', close);
+        };
+    }, [open, dir]);
+
+    return (
+        <div className={cards ? '' : 'md:hidden'}>
+            <button
+                ref={button}
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line bg-canvas px-3 text-sm font-medium hover:text-brand-text dark:bg-white/5"
+            >
+                <ArrowUpDown aria-hidden className="size-4 text-muted" />
+                <span>{current?.label ?? t('app.sort')}</span>
+                <DirIcon aria-hidden className="size-3.5 text-brand-text" />
+            </button>
+            {open &&
+                createPortal(
+                    <>
+                        <div className="fixed inset-0 z-40" onMouseDown={() => setOpen(false)} />
+                        <ul
+                            role="listbox"
+                            aria-label={t('app.sort')}
+                            dir={dir}
+                            style={place}
+                            className="z-50 rounded-xl border border-line bg-surface p-1 shadow-lg"
+                        >
+                            {fields.map(({ field, label }) => {
+                                const active = field === order.sort;
+
+                                return (
+                                    <li
+                                        key={field}
+                                        role="option"
+                                        aria-selected={active}
+                                        onClick={() => {
+                                            setOpen(false);
+                                            sortBy(field, active && order.dir === 'asc' ? 'desc' : 'asc');
+                                        }}
+                                        className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-sm ${active ? 'bg-brand-soft text-brand-text' : 'hover:bg-canvas dark:hover:bg-white/5'}`}
+                                    >
+                                        {label}
+                                        {active && <DirIcon aria-hidden className="size-4" />}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </>,
+                    document.body,
+                )}
+        </div>
+    );
+}
 
 const interactive = 'a, button, input, select, textarea, label, summary';
 
@@ -118,7 +272,7 @@ export function ItemCard({ children, href }: { children: ReactNode; href?: strin
     return (
         <article
             onClick={link.onClick}
-            className={`grid gap-3 rounded-xl border border-line p-4 ${href ? 'transition-shadow hover:shadow-md' : ''} ${link.className}`}
+            className={`grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 ${href ? 'transition-shadow hover:shadow-md' : ''} ${link.className}`}
         >
             {children}
         </article>

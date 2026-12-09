@@ -16,7 +16,7 @@ interface Section {
 /** Everything a company manages about itself, in one place. Keep in step with `settings::show`'s redirect order. */
 const sections: Section[] = [
     { href: '/settings/company', label: 'app.company', icon: Building2, permission: 'tenant.manage_settings' },
-    { href: '/settings/units', label: 'units.title', icon: Ruler, permission: 'products.manage' },
+    { href: '/settings/units', label: 'units.tab', icon: Ruler, permission: 'products.manage' },
     { href: '/settings/members', label: 'app.members', icon: UserCog, permission: 'tenant.manage_members_roles' },
     { href: '/settings/roles', label: 'app.roles', icon: ShieldCheck, permission: 'tenant.manage_members_roles' },
     { href: '/settings/activity', label: 'app.activity', icon: History, permission: 'tenant.manage_settings' },

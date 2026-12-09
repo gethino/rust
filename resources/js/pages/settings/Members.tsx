@@ -2,6 +2,7 @@ import { Form, router } from '@inertiajs/react';
 import { Copy, MailPlus, Send, Trash2, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 
+import { confirmAction, notify } from '@/components/ConfirmDialog';
 import { Button, Card, Field, Input, Ltr, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
@@ -72,7 +73,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                                                 {
                                                     preserveScroll: true,
                                                     onError: (errors) =>
-                                                        errors.role_id && alert(tMessage(errors.role_id)),
+                                                        errors.role_id && notify(tMessage(errors.role_id)),
                                                 },
                                             )
                                         }
@@ -90,10 +91,14 @@ export default function Members({ members, invitations, roles, canManageOwners }
                                             variant="danger"
                                             icon={UserMinus}
                                             onClick={() =>
-                                                confirm(t('members.remove_confirm', { name: member.name })) &&
-                                                router.delete(`/settings/members/${member.id}`, {
-                                                    preserveScroll: true,
-                                                })
+                                                confirmAction(
+                                                    t('members.remove_confirm', { name: member.name }),
+                                                    () =>
+                                                        router.delete(`/settings/members/${member.id}`, {
+                                                            preserveScroll: true,
+                                                        }),
+                                                    { confirmLabel: t('members.remove'), danger: true },
+                                                )
                                             }
                                         >
                                             {t('members.remove')}

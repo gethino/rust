@@ -1,7 +1,7 @@
 import { Plus, ReceiptText } from 'lucide-react';
 
 import { InvoiceList, statusTabs } from '@/components/InvoiceList';
-import { LayoutSwitch, useListLayout } from '@/components/ListView';
+import { LayoutSwitch, SortSelect, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { Card, EmptyState, LinkButton } from '@/components/ui';
@@ -11,13 +11,14 @@ import type { InvoiceRow, InvoiceStatus, Paginator } from '@/types';
 
 interface Props {
     invoices: Paginator<InvoiceRow>;
-    filters: { q: string; status: 'all' | InvoiceStatus };
+    filters: { q: string; status: 'all' | InvoiceStatus; sort: string | null; dir: 'asc' | 'desc' | null };
     can_create: boolean;
 }
 
 export default function InvoicesIndex({ invoices, filters, can_create }: Props) {
     const { t } = useLocale();
     const [layout, setLayout] = useListLayout();
+    const order = { sort: filters.sort ?? 'date', dir: filters.dir ?? 'desc' } as const;
     const search: Record<string, string> = filters.q ? { q: filters.q } : {};
 
     return (
@@ -37,12 +38,25 @@ export default function InvoicesIndex({ invoices, filters, can_create }: Props) 
                     action="/invoices"
                     query={filters.q}
                     placeholder={t('invoices.search')}
-                    keep={filters.status === 'all' ? {} : { status: filters.status }}
+                    keep={{
+                        ...(filters.status === 'all' ? {} : { status: filters.status }),
+                        ...(filters.sort ? { sort: order.sort, dir: order.dir } : {}),
+                    }}
                     tabs={statusTabs('/invoices', filters.status, search).map((tab) => ({
                         ...tab,
                         label: tab.status === 'all' ? t('invoices.all') : t(`invoices.status.${tab.status}`),
                     }))}
                 >
+                    <SortSelect
+                        cards={layout === 'cards'}
+                        order={order}
+                        fields={[
+                            { field: 'date', label: t('invoices.issue_date') },
+                            { field: 'number', label: t('invoices.number') },
+                            { field: 'customer', label: t('invoices.customer') },
+                            { field: 'total', label: t('invoices.total') },
+                        ]}
+                    />
                     <LayoutSwitch layout={layout} onChange={setLayout} />
                 </ListToolbar>
 
@@ -62,7 +76,12 @@ export default function InvoicesIndex({ invoices, filters, can_create }: Props) 
                         {filters.q || filters.status !== 'all' ? t('app.no_results') : t('invoices.empty')}
                     </EmptyState>
                 ) : (
-                    <InvoiceList invoices={invoices.data} layout={layout} showStatus={filters.status === 'all'} />
+                    <InvoiceList
+                        invoices={invoices.data}
+                        layout={layout}
+                        order={order}
+                        showStatus={filters.status === 'all'}
+                    />
                 )}
 
                 <Pagination page={invoices} />

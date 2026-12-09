@@ -214,7 +214,7 @@ impl Labels {
 
 static ARABIC: Labels = Labels {
     proforma_title: "فاتورة مبدئية",
-    invoice_title: "فاتورة",
+    invoice_title: "فاتورة نهائية",
     number: "الرقم",
     proforma_number: "رقم الفاتورة المبدئية",
     bill_to: "فاتورة إلى",
@@ -246,7 +246,7 @@ static ARABIC: Labels = Labels {
 
 static ENGLISH: Labels = Labels {
     proforma_title: "Proforma invoice",
-    invoice_title: "Invoice",
+    invoice_title: "Final invoice",
     number: "Number",
     proforma_number: "Proforma no.",
     bill_to: "Bill to",

@@ -74,8 +74,6 @@
     {
       if data.logo != none {
         box(fill: white, radius: 3pt, inset: 5pt, image(data.logo, height: 13mm))
-        v(4pt)
-        text(size: 11pt, weight: "bold", fill: white, company.name)
       } else {
         text(size: 17pt, weight: "bold", fill: white, company.name)
       }

@@ -84,3 +84,4 @@ Format: `- [kind] [area] lesson — source`. Newest last. Curate per SKILL.md §
 - [practice] [frontend] Wrap user-typed text in custom HTML invoice layouts in <bdi> so mixed Arabic/English cells keep their order; the bundled sample does. — resources/pdf/sample.jinja
 - [practice] [frontend] Line reordering uses @dnd-kit (pointer, touch, keyboard) with a grip handle; the grip is absolutely positioned on phones so the line grid is untouched, and announcements are localised. — resources/js/pages/invoices/Form.tsx
 - [practice] [frontend] Tab/section strips wrap (flex-wrap) instead of scrolling horizontally on phones so no item is clipped. — user, 2026-12-08
+- [mistake] [frontend] Ran bare 'npx prettier --write' (80 cols, 2 spaces) and exploded whole files. Format only with 'npm run check:fix' (vp/oxfmt, printWidth 120 in vite.config.ts); never run prettier directly. — vite.config.ts

@@ -172,7 +172,10 @@ async fn the_list_filters_by_month_category_and_text_and_totals_every_page(app: 
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .equals("filters", json!({ "month": "2026-11", "category": "", "q": "" }))
+        .equals(
+            "filters",
+            json!({ "month": "2026-11", "category": "", "q": "", "sort": null, "dir": null }),
+        )
         .equals("expenses.total", 25)
         .has_count("expenses.data", 20)
         .equals("expenses.data.0.title", "Paper")

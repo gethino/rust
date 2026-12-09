@@ -255,7 +255,8 @@ function Stat({ icon: Icon, tone, label, amount }: { icon: LucideIcon; tone: str
             </span>
             <div className="sm:mt-3">
                 <p className="text-xl font-bold">
-                    <Ltr>{formatMoney(amount)}</Ltr> <span className="text-sm font-semibold">{t('app.currency')}</span>
+                    <Ltr>{formatMoney(amount, true)}</Ltr>{' '}
+                    <span className="text-sm font-semibold">{t('app.currency')}</span>
                 </p>
                 <p className="text-sm text-muted">{label}</p>
             </div>

@@ -2,6 +2,7 @@ import { Form, router } from '@inertiajs/react';
 import { Check, ExternalLink, FileText, Paperclip, Trash2, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { confirmAction } from '@/components/ConfirmDialog';
 import { SuggestInput } from '@/components/Combobox';
 import { AnchorButton, Button, Card, Field, Input, LinkButton, MoneyInput, Textarea } from '@/components/ui';
 import ActivityToggle from '@/components/ActivityToggle';
@@ -106,8 +107,11 @@ export default function ExpenseForm({ activity, expense, categories, today }: Pr
                                         disabled={processing}
                                         className="ms-auto"
                                         onClick={() =>
-                                            confirm(t('expenses.delete_confirm')) &&
-                                            router.delete(`/expenses/${expense.id}`)
+                                            confirmAction(
+                                                t('expenses.delete_confirm'),
+                                                () => router.delete(`/expenses/${expense.id}`),
+                                                { confirmLabel: t('app.delete'), danger: true },
+                                            )
                                         }
                                     >
                                         {t('app.delete')}

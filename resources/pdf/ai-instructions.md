@@ -37,7 +37,7 @@ Top-level values: `lang`, `dir`, `logo` (data URI or empty), `company`, `invoice
 
 `invoice.items` (loop over it: `{% for item in invoice.items %}…{% endfor %}`, with `loop.index` for the row number): `description`, `quantity`, `unit` (already in the company's language, e.g. "pc" or "قطعة"), `unit_price`, `amount`.
 
-`invoice.mark` is a ready-made stamp text (such as PAID or CANCELLED) and is only present for those statuses: show it prominently when present. `invoice.number` is the invoice number once issued, otherwise the proforma number; `invoice.title` is the matching document title ("Invoice" or "Proforma invoice").
+`invoice.mark` is a ready-made stamp text (such as PAID or CANCELLED) and is only present for those statuses: show it prominently when present. `invoice.number` is the invoice number once issued, otherwise the proforma number; `invoice.title` is the matching document title ("Final invoice" or "Proforma invoice").
 
 `labels` are captions already translated into the company's language. Available keys and their English values (Arabic companies get the Arabic equivalents):
 

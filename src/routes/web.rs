@@ -6,9 +6,10 @@ use crate::http::handlers::{
     activities, companies, company, company_invitations, company_logos, company_members, current_tenant,
     customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
     invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
-    invoice_finalizations, invoice_html, invoice_pdfs, invoices, locale, members, new_passwords, password_resets,
-    payment_reversals, payments, products, report_customers, report_ledger, report_pdfs, report_profit_loss,
-    report_summary, reports, roles, sessions, settings, units, user_passwords, user_profiles,
+    invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members, new_passwords,
+    password_resets, payment_reversals, payments, products, report_customers, report_ledger, report_pdfs,
+    report_profit_loss, report_summary, reports, roles, searches, sessions, settings, units, user_passwords,
+    user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -58,6 +59,8 @@ pub fn routes(route: &mut Router) {
         route.middleware(resolve_tenant).group(|route| {
             route.get("/", dashboard::show);
 
+            route.get("/search", searches::index);
+
             route.get("/customers", customers::index);
             route.get("/customers/create", customers::create);
             route.post("/customers", customers::store);
@@ -82,6 +85,7 @@ pub fn routes(route: &mut Router) {
             route.get("/invoices/{invoice}/edit", invoices::edit);
             route.get("/invoices/{invoice}/pdf", invoice_pdfs::show);
             route.get("/invoices/{invoice}/html", invoice_html::show);
+            route.get("/invoices/{invoice}/items", invoice_items::index);
             route.put("/invoices/{invoice}", invoices::update);
             route.post("/invoices/{invoice}/finalization", invoice_finalizations::store);
             route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);

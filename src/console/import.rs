@@ -25,6 +25,13 @@ struct SourceCustomer {
     contact_name: Option<String>,
     phone: Option<String>,
     email: Option<String>,
+    /// Exports that know a customer is a business (not a person) say so.
+    #[serde(default)]
+    company: bool,
+    #[serde(default)]
+    address: Option<String>,
+    #[serde(default)]
+    location: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -83,6 +90,8 @@ struct NewCustomer {
     name: String,
     phone: String,
     email: Option<String>,
+    address: Option<String>,
+    location: Option<String>,
 }
 
 struct NewProduct {
@@ -237,6 +246,8 @@ async fn write(plan: &Plan, user_id: u64) -> laravel::Result<()> {
                 name: &source.name,
                 phone: &source.phone,
                 email: source.email.as_deref(),
+                address: source.address.as_deref(),
+                location: source.location.as_deref(),
             })
             .await?;
             customers.insert(source.source_id, customer);
@@ -347,6 +358,7 @@ fn plan(
             .filter(|contact| !contact.is_empty() && *contact != name);
         let (kind, company_name, name) = match contact {
             Some(contact) => (CustomerKind::PersonInCompany, Some(name), contact),
+            None if source.company => (CustomerKind::Company, None, name),
             None => (CustomerKind::Person, None, name),
         };
 
@@ -360,6 +372,8 @@ fn plan(
                 .email
                 .map(|email| email.trim().to_lowercase())
                 .filter(|email| !email.is_empty()),
+            address: source.address.as_deref().map(tidy).filter(|text| !text.is_empty()),
+            location: source.location.as_deref().map(tidy).filter(|text| !text.is_empty()),
         });
     }
 
@@ -586,6 +600,8 @@ fn unit_name(unit: Option<&str>) -> &'static str {
     match unit {
         Some("box") => "Box",
         Some("meter") => "Meter",
+        Some("sqm") => "m²",
+        Some("hour") => "Hour",
         _ => "Piece",
     }
 }
@@ -613,6 +629,9 @@ mod tests {
             contact_name: contact.map(Into::into),
             phone: phone.map(Into::into),
             email: Some(" A@B.com ".into()),
+            company: false,
+            address: None,
+            location: None,
         }
     }
 

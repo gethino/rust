@@ -3,7 +3,7 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::actions::invoices::{self, Draft, Line};
 use crate::http::handlers::{activities, invoice_html, invoice_pdfs};
@@ -13,6 +13,7 @@ use crate::models::{
 };
 use crate::pdf::PdfTemplate;
 use crate::rules::Rejected;
+use crate::support::sort::Direction;
 use crate::support::{dates, money};
 
 #[laravel::query]
@@ -23,6 +24,17 @@ pub struct InvoiceFilters {
     q: String,
     #[default]
     status: StatusFilter,
+    sort: Option<InvoiceSort>,
+    dir: Option<Direction>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+enum InvoiceSort {
+    Number,
+    Customer,
+    Date,
+    Total,
 }
 
 #[laravel::query]
@@ -224,7 +236,7 @@ struct InvoiceDetail {
 }
 
 #[derive(Serialize)]
-struct ItemRow {
+pub struct ItemRow {
     id: u64,
     product_id: Option<u64>,
     description: String,
@@ -234,6 +246,22 @@ struct ItemRow {
     quantity: i64,
     unit_price: i64,
     line_total: i64,
+}
+
+impl From<&InvoiceItem> for ItemRow {
+    fn from(item: &InvoiceItem) -> Self {
+        Self {
+            id: item.id,
+            product_id: item.product_id,
+            description: item.description.clone(),
+            unit_id: item.unit_id,
+            unit_ar: item.unit_ar.clone(),
+            unit_en: item.unit_en.clone(),
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            line_total: item.line_total,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -284,15 +312,23 @@ pub async fn index(Query(filters): Query<InvoiceFilters>) -> laravel::Result<Pag
             | Invoice::customer_snapshot.path("company_name").contains(term)
     });
 
-    let invoices = Invoice::query()
-        .filter(filters.status.condition())
-        .filter(matches)
-        .order_by(Invoice::issue_date.desc())
-        .order_by(Invoice::id.desc())
-        .paginate(20)
-        .await?
-        .appends(&filters)
-        .map(InvoiceRow::from);
+    let (sort, dir) = (filters.sort.unwrap_or(InvoiceSort::Date), filters.dir);
+    let ordered = Invoice::query().filter(filters.status.condition()).filter(matches);
+    let ordered = match (sort, dir.unwrap_or(Direction::Desc)) {
+        (InvoiceSort::Number, Direction::Asc) => ordered.order_by(Invoice::id),
+        (InvoiceSort::Number, Direction::Desc) => ordered.order_by(Invoice::id.desc()),
+        (InvoiceSort::Customer, Direction::Asc) => ordered.order_by(Invoice::customer_snapshot.path("name")),
+        (InvoiceSort::Customer, Direction::Desc) => ordered.order_by(Invoice::customer_snapshot.path("name").desc()),
+        (InvoiceSort::Date, Direction::Asc) => ordered.order_by(Invoice::issue_date).order_by(Invoice::id),
+        (InvoiceSort::Date, Direction::Desc) => ordered
+            .order_by(Invoice::issue_date.desc())
+            .order_by(Invoice::id.desc()),
+        (InvoiceSort::Total, Direction::Asc) => ordered.order_by(Invoice::total_amount).order_by(Invoice::id),
+        (InvoiceSort::Total, Direction::Desc) => ordered
+            .order_by(Invoice::total_amount.desc())
+            .order_by(Invoice::id.desc()),
+    };
+    let invoices = ordered.paginate(20).await?.appends(&filters).map(InvoiceRow::from);
 
     Ok(inertia::render(
         "invoices/Index",
@@ -320,6 +356,44 @@ pub async fn store(Valid(form): Valid<InvoiceForm>) -> laravel::Result<Redirect>
     Ok(redirect!(show, &invoice))
 }
 
+#[derive(Serialize)]
+struct Neighbor {
+    id: u64,
+    number: String,
+}
+
+impl From<Invoice> for Neighbor {
+    fn from(invoice: Invoice) -> Self {
+        Self {
+            id: invoice.id,
+            number: invoice.number().to_owned(),
+        }
+    }
+}
+
+/// The invoices just newer and just older than this one in the list's default order (issue date, then id).
+async fn neighbors(invoice: &Invoice) -> laravel::Result<(Option<Neighbor>, Option<Neighbor>)> {
+    let newer = Invoice::issue_date.gt(invoice.issue_date)
+        | (Invoice::issue_date.eq(invoice.issue_date) & Invoice::id.gt(invoice.id));
+    let older = Invoice::issue_date.lt(invoice.issue_date)
+        | (Invoice::issue_date.eq(invoice.issue_date) & Invoice::id.lt(invoice.id));
+
+    let newer = Invoice::query()
+        .filter(newer)
+        .order_by(Invoice::issue_date)
+        .order_by(Invoice::id)
+        .first()
+        .await?;
+    let older = Invoice::query()
+        .filter(older)
+        .order_by(Invoice::issue_date.desc())
+        .order_by(Invoice::id.desc())
+        .first()
+        .await?;
+
+    Ok((newer.map(Neighbor::from), older.map(Neighbor::from)))
+}
+
 pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
     member.authorize(InvoicePolicy::view, &invoice).await?;
@@ -344,6 +418,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
         reverse_payment: member.can_do(Permission::PaymentsReverse),
     };
     load_items(&mut invoice).await?;
+    let (newer, older) = neighbors(&invoice).await?;
     let (tenant_id, invoice_id) = (member.tenant_id, invoice.id);
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
     let html_url = match member.tenant.html_template {
@@ -359,6 +434,8 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
             default_template => member.tenant.default_template,
             templates => PdfTemplate::ALL,
             invoice => InvoiceDetail::from(invoice),
+            newer,
+            older,
             payments,
             activity => inertia::optional(async move || activities::of(tenant_id, "invoice", invoice_id).await),
             can,
@@ -386,7 +463,7 @@ pub async fn update(invoice: Invoice, Valid(form): Valid<InvoiceForm>) -> larave
     Ok(redirect!(show, &invoice))
 }
 
-async fn load_items(invoice: &mut Invoice) -> laravel::Result<()> {
+pub(crate) async fn load_items(invoice: &mut Invoice) -> laravel::Result<()> {
     invoice
         .load(Invoice::items.query(|items| items.order_by(InvoiceItem::position)))
         .await
@@ -446,21 +523,7 @@ impl From<Invoice> for InvoiceDetail {
             id: invoice.id,
             subtotal: invoice.subtotal(),
             balance: invoice.balance(),
-            items: invoice
-                .items
-                .iter()
-                .map(|item| ItemRow {
-                    id: item.id,
-                    product_id: item.product_id,
-                    description: item.description.clone(),
-                    unit_id: item.unit_id,
-                    unit_ar: item.unit_ar.clone(),
-                    unit_en: item.unit_en.clone(),
-                    quantity: item.quantity,
-                    unit_price: item.unit_price,
-                    line_total: item.line_total,
-                })
-                .collect(),
+            items: invoice.items.iter().map(ItemRow::from).collect(),
             proforma_number: invoice.proforma_number,
             invoice_number: invoice.invoice_number,
             status: invoice.status,

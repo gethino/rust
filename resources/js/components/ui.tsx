@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
-import type { LucideIcon } from 'lucide-react';
+import { Eye, EyeOff, type LucideIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
+import { DateInput } from '@/components/DateInput';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { formatPhone, isPlaceholderPhone, normalizePhone } from '@/lib/phone';
@@ -23,10 +24,36 @@ export function Field({ label, error, children }: { label: string; error?: strin
 
 /** Left-to-right content (emails, codes, dates) still sits on the right edge of an Arabic page. */
 export function Input(props: ComponentProps<'input'>) {
-    const { dir } = useLocale();
-    const align = props.dir === 'ltr' && dir === 'rtl' ? 'text-right' : '';
+    const { dir, t } = useLocale();
+    if (props.type === 'date') return <DateInput {...props} />;
 
-    return <input {...props} className={`${control} ${align} ${props.className ?? ''}`} />;
+    const [revealed, setRevealed] = useState(false);
+    const align = props.dir === 'ltr' && dir === 'rtl' ? 'text-right' : '';
+    const input = (
+        <input
+            {...props}
+            type={props.type === 'password' && revealed ? 'text' : props.type}
+            className={`${control} ${align} ${props.type === 'password' ? 'pe-11' : ''} ${props.className ?? ''}`}
+        />
+    );
+
+    if (props.type !== 'password') return input;
+
+    const Icon = revealed ? EyeOff : Eye;
+
+    return (
+        <div className="relative">
+            {input}
+            <button
+                type="button"
+                aria-label={revealed ? t('app.password_hide') : t('app.password_show')}
+                onClick={() => setRevealed(!revealed)}
+                className="absolute inset-y-0 end-0 grid w-11 place-items-center text-muted hover:text-ink"
+            >
+                <Icon aria-hidden className="size-4" />
+            </button>
+        </div>
+    );
 }
 
 const latin = /[A-Za-z]/;
@@ -196,9 +223,7 @@ export function Textarea(props: ComponentProps<'textarea'>) {
     return <textarea rows={3} {...props} className={`${control} py-2.5 ${props.className ?? ''}`} />;
 }
 
-export function Select(props: ComponentProps<'select'>) {
-    return <select {...props} className={`${control} select-chevron ${props.className ?? ''}`} />;
-}
+export { Select } from '@/components/Select';
 
 const buttons = {
     primary: 'border-brand bg-brand text-white hover:bg-brand-strong',
@@ -311,7 +336,7 @@ export function Card({
     children: ReactNode;
 }) {
     return (
-        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+        <section className="overflow-clip rounded-2xl border border-line bg-surface">
             {(title || actions) && (
                 <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
                     {title && (
@@ -381,12 +406,21 @@ export function Ltr({ children }: { children: ReactNode }) {
 }
 
 /** An amount in dirhams with its currency; `currencyClassName` sizes the currency in large figures. */
-export function Money({ value, currencyClassName = '' }: { value: number; currencyClassName?: string }) {
+export function Money({
+    value,
+    compact = false,
+    currencyClassName = '',
+}: {
+    value: number;
+    /** Drops `.000` from whole dinars; for headline figures, not columns of amounts. */
+    compact?: boolean;
+    currencyClassName?: string;
+}) {
     const { t } = useLocale();
 
     return (
         <>
-            <Ltr>{formatMoney(value)}</Ltr> <span className={currencyClassName}>{t('app.currency')}</span>
+            <Ltr>{formatMoney(value, compact)}</Ltr> <span className={currencyClassName}>{t('app.currency')}</span>
         </>
     );
 }
@@ -405,6 +439,7 @@ export function Stat({
     label,
     hint,
     href,
+    className = '',
     children,
 }: {
     icon: LucideIcon;
@@ -413,28 +448,32 @@ export function Stat({
     /** A one-line definition of the figure. */
     hint?: string;
     href?: string;
+    className?: string;
     children: ReactNode;
 }) {
     const body = (
-        <>
+        <div className="flex flex-col items-start gap-3 @sm:flex-row @sm:items-center @sm:gap-4">
             <span
-                className={`inline-flex size-10 items-center justify-center rounded-xl sm:size-12 ${statTones[tone]}`}
+                className={`inline-flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-12 ${statTones[tone]}`}
             >
                 <Icon aria-hidden className="size-5 sm:size-6" />
             </span>
-            <p className="mt-3 text-xl font-bold sm:mt-4 sm:text-3xl">{children}</p>
-            <p className="mt-1 text-sm text-muted">{label}</p>
-            {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-        </>
+            <div className="min-w-0">
+                <p className="text-xl font-bold sm:text-3xl">{children}</p>
+                <p className="mt-1 text-sm text-muted">{label}</p>
+                {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+            </div>
+        </div>
     );
-    const card = 'block rounded-2xl border border-line bg-surface p-4 sm:p-5';
+    // The icon sits beside the figure only when the card itself is wide enough for both.
+    const card = '@container block rounded-2xl border border-line bg-surface p-4 sm:p-5';
 
     return href ? (
-        <Link href={href} className={`${card} transition-shadow hover:shadow-md`}>
+        <Link href={href} className={`${card} transition-shadow hover:shadow-md ${className}`}>
             {body}
         </Link>
     ) : (
-        <div className={card}>{body}</div>
+        <div className={`${card} ${className}`}>{body}</div>
     );
 }
 

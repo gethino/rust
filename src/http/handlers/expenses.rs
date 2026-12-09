@@ -9,7 +9,7 @@ use laravel::prelude::*;
 use laravel::storage;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::activity;
 use crate::http::handlers::{activities, expense_receipts};
@@ -18,6 +18,7 @@ use crate::rules::MaxPixels;
 use crate::support::dates::{self, NotFuture};
 use crate::support::money;
 use crate::support::period::parse_month;
+use crate::support::sort::Direction;
 
 /// A phone photo of a till receipt is far below this; it only stops absurd images from being decoded.
 pub const MAX_RECEIPT_PIXELS: u32 = 10_000;
@@ -34,6 +35,17 @@ pub struct ExpenseFilters {
     #[default]
     #[validate(max_length(100))]
     q: String,
+    sort: Option<ExpenseSort>,
+    dir: Option<Direction>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+enum ExpenseSort {
+    Date,
+    Name,
+    Category,
+    Amount,
 }
 
 #[laravel::input]
@@ -123,13 +135,26 @@ pub async fn index(Query(mut filters): Query<ExpenseFilters>) -> laravel::Result
         .filter((!category.is_empty()).then(|| Expense::category.eq(category)))
         .filter((!term.is_empty()).then(|| Expense::title.contains(term) | Expense::notes.contains(term)));
     let total = matching.sum::<i64>(Expense::amount).await?.unwrap_or(0);
-    let expenses = matching
-        .order_by(Expense::spent_at.desc())
-        .order_by(Expense::id.desc())
-        .paginate(20)
-        .await?
-        .appends(&filters)
-        .map(ExpenseRow::from);
+    let ordered = match (
+        filters.sort.unwrap_or(ExpenseSort::Date),
+        filters.dir.unwrap_or(Direction::Desc),
+    ) {
+        (ExpenseSort::Date, Direction::Asc) => matching.order_by(Expense::spent_at).order_by(Expense::id),
+        (ExpenseSort::Date, Direction::Desc) => {
+            matching.order_by(Expense::spent_at.desc()).order_by(Expense::id.desc())
+        }
+        (ExpenseSort::Name, Direction::Asc) => matching.order_by(Expense::title).order_by(Expense::id),
+        (ExpenseSort::Name, Direction::Desc) => matching.order_by(Expense::title.desc()).order_by(Expense::id.desc()),
+        (ExpenseSort::Category, Direction::Asc) => matching.order_by(Expense::category).order_by(Expense::id),
+        (ExpenseSort::Category, Direction::Desc) => {
+            matching.order_by(Expense::category.desc()).order_by(Expense::id.desc())
+        }
+        (ExpenseSort::Amount, Direction::Asc) => matching.order_by(Expense::amount).order_by(Expense::id),
+        (ExpenseSort::Amount, Direction::Desc) => {
+            matching.order_by(Expense::amount.desc()).order_by(Expense::id.desc())
+        }
+    };
+    let expenses = ordered.paginate(20).await?.appends(&filters).map(ExpenseRow::from);
 
     Ok(inertia::render(
         "expenses/Index",

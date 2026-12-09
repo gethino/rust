@@ -8,6 +8,7 @@ use crate::models::{Customer, Invoice, InvoiceStatus, Permission, Product, Tenan
 use crate::support::dates;
 
 const CHART_MONTHS: i32 = 6;
+const CHART_YEARS: i32 = 6;
 
 #[derive(Serialize)]
 struct Sales {
@@ -15,12 +16,19 @@ struct Sales {
     outstanding: i64,
     collected_month: i64,
     monthly: Vec<MonthTotal>,
+    yearly: Vec<YearTotal>,
     recent: Vec<InvoiceRow>,
 }
 
 #[derive(Serialize)]
 struct MonthTotal {
     month: String,
+    total: i64,
+}
+
+#[derive(Serialize)]
+struct YearTotal {
+    year: String,
     total: i64,
 }
 
@@ -76,13 +84,19 @@ pub async fn show() -> laravel::Result<Page> {
     ))
 }
 
-/// This month's billing and collections, what's still owed, and the last six months of final invoices.
+/// This month's billing and collections, what's still owed, and the last six months and years of final invoices.
 async fn sales(monthly: &[MonthFigures], with_payments: bool) -> laravel::Result<Sales> {
     let current = monthly.last().expect("the chart has this month");
 
     let unpaid = Invoice::query().filter(Invoice::status.eq(InvoiceStatus::Final));
     let outstanding = unpaid.sum::<i64>(Invoice::total_amount).await?.unwrap_or(0)
         - unpaid.sum::<i64>(Invoice::amount_paid).await?.unwrap_or(0);
+
+    let yearly = reports::yearly_invoiced(dates::today(), CHART_YEARS)
+        .await?
+        .into_iter()
+        .map(|(year, total)| YearTotal { year, total })
+        .collect();
 
     let recent = Invoice::query()
         .order_by(Invoice::issue_date.desc())
@@ -105,6 +119,7 @@ async fn sales(monthly: &[MonthFigures], with_payments: bool) -> laravel::Result
                 total: month.invoiced,
             })
             .collect(),
+        yearly,
         recent,
     })
 }

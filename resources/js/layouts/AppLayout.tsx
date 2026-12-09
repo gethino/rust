@@ -6,6 +6,7 @@ import {
     ChevronsUpDown,
     History,
     KeyRound,
+    Languages,
     LayoutDashboard,
     LogOut,
     type LucideIcon,
@@ -22,6 +23,9 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import InstallPrompt from '@/components/InstallPrompt';
 import Toasts from '@/components/Toasts';
+import { ConfirmHost } from '@/components/ConfirmDialog';
+import { GlobalSearch } from '@/components/GlobalSearch';
+import { Select } from '@/components/Select';
 import { IconButton, IconLink } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
@@ -104,6 +108,7 @@ export default function AppLayout({
     return (
         <>
             <Head title={title} />
+            <ConfirmHost />
 
             <aside className="fixed inset-y-0 start-0 z-30 hidden w-65 border-e border-line bg-surface lg:flex">
                 <Sidebar />
@@ -227,22 +232,26 @@ function TenantSwitcher() {
     }
 
     return (
-        <label className="relative flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] pe-2 hover:bg-canvas">
-            {name}
-            <ChevronsUpDown aria-hidden className="ms-auto size-4 shrink-0 text-muted" />
-            <select
+        <div className="min-w-0 flex-1">
+            <Select
                 aria-label={t('app.switch_company')}
                 value={tenant?.id}
                 onChange={(event) => router.put('/current-tenant', { tenant_id: Number(event.target.value) })}
-                className="absolute inset-0 cursor-pointer opacity-0"
+                className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[10px] pe-2 text-start hover:bg-canvas"
+                trigger={
+                    <>
+                        {name}
+                        <ChevronsUpDown aria-hidden className="ms-auto size-4 shrink-0 text-muted" />
+                    </>
+                }
             >
                 {tenants.map((option) => (
                     <option key={option.id} value={option.id}>
                         {option.name}
                     </option>
                 ))}
-            </select>
-        </label>
+            </Select>
+        </div>
     );
 }
 
@@ -277,8 +286,8 @@ function UserCard() {
 }
 
 function Header({ onMenu }: { onMenu: () => void }) {
-    const { auth, tenant } = usePage().props;
-    const { t } = useLocale();
+    const { tenant } = usePage().props;
+    const { locale, t } = useLocale();
     const { dark, toggle } = useTheme();
 
     return (
@@ -287,15 +296,19 @@ function Header({ onMenu }: { onMenu: () => void }) {
             <span className="truncate font-semibold lg:hidden">{tenant?.name}</span>
 
             <div className="ms-auto flex items-center gap-2">
+                {tenant && <GlobalSearch />}
+                {!tenant && (
+                    <IconButton
+                        icon={Languages}
+                        label={t('app.language')}
+                        onClick={() => router.put('/locale', { locale: locale === 'ar' ? 'en' : 'ar' })}
+                    />
+                )}
                 <IconButton
                     icon={dark ? Sun : Moon}
                     label={dark ? t('app.theme_light') : t('app.theme_dark')}
                     onClick={toggle}
                 />
-                <span className="hidden items-center gap-3 ps-2 sm:flex">
-                    <Avatar name={auth?.name ?? ''} />
-                    <span className="text-sm font-semibold">{auth?.name}</span>
-                </span>
             </div>
         </header>
     );
@@ -366,13 +379,15 @@ function ImpersonationBanner() {
     return (
         <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 bg-warning-soft px-4 py-2 text-sm font-medium text-warning-text lg:px-6"
+            className="flex items-center justify-between gap-3 bg-warning-soft px-4 py-1.5 text-xs font-medium text-warning-text sm:text-sm lg:px-6"
         >
-            <span>{t('impersonation.banner', { name: auth?.name ?? '', company: tenant?.name ?? '' })}</span>
+            <span className="min-w-0 truncate">
+                {t('impersonation.banner', { name: auth?.name ?? '', company: tenant?.name ?? '' })}
+            </span>
             <button
                 type="button"
                 onClick={() => router.delete('/impersonation')}
-                className="min-h-9 rounded-lg border border-warning-text/30 px-3 font-semibold hover:bg-warning-text/10"
+                className="min-h-9 shrink-0 rounded-lg border border-warning-text/30 px-3 font-semibold hover:bg-warning-text/10"
             >
                 {t('impersonation.stop')}
             </button>

@@ -1,23 +1,36 @@
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArchiveRestore, Mail, Pencil, Plus, Users } from 'lucide-react';
 
-import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
+import {
+    ItemCard,
+    LayoutSwitch,
+    ListView,
+    Row,
+    SortSelect,
+    SortTh,
+    td,
+    th,
+    useListLayout,
+} from '@/components/ListView';
+import { confirmAction } from '@/components/ConfirmDialog';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { Card, EmptyState, IconButton, IconLink, LinkButton, Ltr, WhatsApp } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { isPlaceholderPhone } from '@/lib/phone';
 import type { Customer, Paginator } from '@/types';
 
 interface Props {
     customers: Paginator<Customer>;
-    filters: { q: string; archived: boolean };
+    filters: { q: string; archived: boolean; sort: string | null; dir: 'asc' | 'desc' | null };
     can_manage: boolean;
 }
 
 export default function CustomersIndex({ customers, filters, can_manage }: Props) {
     const { t } = useLocale();
     const [layout, setLayout] = useListLayout();
+    const order = { sort: filters.sort ?? 'name', dir: filters.dir ?? 'asc' } as const;
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
 
     return (
@@ -37,7 +50,10 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                     action="/customers"
                     query={filters.q}
                     placeholder={t('customers.search')}
-                    keep={filters.archived ? { archived: 'true' } : {}}
+                    keep={{
+                        ...(filters.archived ? { archived: 'true' } : {}),
+                        ...(filters.sort ? { sort: order.sort, dir: order.dir } : {}),
+                    }}
                     tabs={[
                         {
                             label: t('customers.active'),
@@ -51,6 +67,15 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                         },
                     ]}
                 >
+                    <SortSelect
+                        cards={layout === 'cards'}
+                        order={order}
+                        fields={[
+                            { field: 'name', label: t('customers.name') },
+                            { field: 'phone', label: t('customers.phone') },
+                            { field: 'email', label: t('customers.email') },
+                        ]}
+                    />
                     <LayoutSwitch layout={layout} onChange={setLayout} />
                 </ListToolbar>
 
@@ -76,9 +101,15 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                             <table className="w-full text-sm">
                                 <thead>
                                     <tr>
-                                        <th className={th}>{t('customers.name')}</th>
-                                        <th className={th}>{t('customers.phone')}</th>
-                                        <th className={th}>{t('customers.email')}</th>
+                                        <SortTh field="name" order={order}>
+                                            {t('customers.name')}
+                                        </SortTh>
+                                        <SortTh field="phone" order={order} className="w-px">
+                                            {t('customers.phone')}
+                                        </SortTh>
+                                        <SortTh field="email" order={order} className="w-px">
+                                            {t('customers.email')}
+                                        </SortTh>
                                         {can_manage && (
                                             <th className={`${th} text-end`}>
                                                 <span className="sr-only">{t('app.actions')}</span>
@@ -92,10 +123,10 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                                             <td className={td}>
                                                 <Identity customer={customer} />
                                             </td>
-                                            <td className={td}>
+                                            <td className={`${td} w-px whitespace-nowrap`}>
                                                 <WhatsApp phone={customer.phone} />
                                             </td>
-                                            <td className={`${td} text-muted`}>
+                                            <td className={`${td} w-px whitespace-nowrap text-muted`}>
                                                 {customer.email ? <Ltr>{customer.email}</Ltr> : '—'}
                                             </td>
                                             {can_manage && (
@@ -112,23 +143,25 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                         }
                         cards={customers.data.map((customer) => (
                             <ItemCard key={customer.id} href={`/customers/${customer.id}`}>
-                                <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center justify-between gap-2">
                                     <Identity customer={customer} />
                                     {can_manage && (
-                                        <div className="-my-1.5 -me-2 flex">
-                                            <Actions customer={customer} />
+                                        <div className="-my-2 -me-2 flex shrink-0">
+                                            <Actions customer={customer} withEdit={false} />
                                         </div>
                                     )}
                                 </div>
-                                <div className="grid text-sm">
-                                    <WhatsApp phone={customer.phone} />
-                                    {customer.email && (
-                                        <span className="flex min-h-8 items-center gap-2 text-muted">
-                                            <Mail aria-hidden className="size-4" />
-                                            <Ltr>{customer.email}</Ltr>
-                                        </span>
-                                    )}
-                                </div>
+                                {(!isPlaceholderPhone(customer.phone) || customer.email) && (
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                                        <WhatsApp phone={customer.phone} />
+                                        {customer.email && (
+                                            <span className="flex items-center gap-1.5 text-xs text-muted">
+                                                <Mail aria-hidden className="size-3.5" />
+                                                <Ltr>{customer.email}</Ltr>
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
                             </ItemCard>
                         ))}
                     />
@@ -148,7 +181,7 @@ function Identity({ customer }: { customer: Customer }) {
         <Link href={`/customers/${customer.id}`} className="group flex min-h-11 min-w-0 items-center gap-3">
             <span
                 aria-hidden
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-info-soft font-semibold text-info-text"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-canvas font-semibold text-muted dark:bg-white/10"
             >
                 {initials}
             </span>
@@ -166,13 +199,13 @@ function Identity({ customer }: { customer: Customer }) {
     );
 }
 
-function Actions({ customer }: { customer: Customer }) {
+function Actions({ customer, withEdit = true }: { customer: Customer; withEdit?: boolean }) {
     const { t } = useLocale();
     const archive = `/customers/${customer.id}/archive`;
 
     return (
         <>
-            <IconLink icon={Pencil} label={t('app.edit')} href={`/customers/${customer.id}/edit`} />
+            {withEdit && <IconLink icon={Pencil} label={t('app.edit')} href={`/customers/${customer.id}/edit`} />}
             {customer.archived_at ? (
                 <IconButton
                     icon={ArchiveRestore}
@@ -185,8 +218,11 @@ function Actions({ customer }: { customer: Customer }) {
                     label={t('customers.archive')}
                     className="hover:bg-danger-soft hover:text-danger-text"
                     onClick={() =>
-                        confirm(t('customers.archive_confirm', { name: customer.name })) &&
-                        router.post(archive, {}, { preserveScroll: true })
+                        confirmAction(
+                            t('customers.archive_confirm', { name: customer.name }),
+                            () => router.post(archive, {}, { preserveScroll: true }),
+                            { confirmLabel: t('customers.archive'), danger: true },
+                        )
                     }
                 />
             )}

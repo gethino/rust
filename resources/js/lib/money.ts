@@ -6,11 +6,12 @@ function split(dirhams: number | bigint): [sign: string, dinars: bigint, rest: s
     return [value < 0n ? '-' : '', abs / 1000n, String(abs % 1000n).padStart(3, '0')];
 }
 
-/** `1234500` → `1,234.500` */
-export function formatMoney(dirhams: number | bigint): string {
+/** `1234500` → `1,234.500`; with `compact`, whole dinars drop the zeros (`51000` → `51`) and fractions keep all three digits. */
+export function formatMoney(dirhams: number | bigint, compact = false): string {
     const [sign, dinars, rest] = split(dirhams);
+    const whole = `${sign}${dinars.toLocaleString('en-US')}`;
 
-    return `${sign}${dinars.toLocaleString('en-US')}.${rest}`;
+    return compact && rest === '000' ? whole : `${whole}.${rest}`;
 }
 
 /** `1234500` → `1234.500`, the value a price input starts with and the form sends. */

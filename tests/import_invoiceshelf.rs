@@ -1,4 +1,4 @@
-use app::models::{Customer, Invoice, InvoiceStatus, Payment, Product};
+use app::models::{Customer, CustomerKind, Invoice, InvoiceStatus, Payment, Product};
 use app::testing::{in_tenant, member_of_new_tenant};
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -19,7 +19,7 @@ async fn it_imports_an_export_with_every_amount_intact(app: Application) -> lara
     let directory = export(&[
         (
             "customers",
-            json!([{"id": 7, "name": "School", "contact_name": null, "phone": null, "email": null}]),
+            json!([{"id": 7, "name": "School", "contact_name": null, "phone": null, "email": null, "company": true, "address": " Znata  Jadeda ", "location": "32.87, 13.22"}]),
         ),
         (
             "items",
@@ -65,7 +65,10 @@ async fn it_imports_an_export_with_every_amount_intact(app: Application) -> lara
         .assert_successful();
 
     in_tenant(&tenant, async || -> laravel::Result<()> {
-        assert_eq!(Customer::query().count().await?, 1);
+        let customer = Customer::query().first_or_fail().await?;
+        assert_eq!(customer.kind, CustomerKind::Company);
+        assert_eq!(customer.address.as_deref(), Some("Znata Jadeda"));
+        assert_eq!(customer.location.as_deref(), Some("32.87, 13.22"));
         assert_eq!(Product::query().count().await?, 1);
         assert_eq!(Payment::query().count().await?, 1);
 

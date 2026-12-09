@@ -20,7 +20,6 @@
   align(center, {
     if data.logo != none {
       image(data.logo, height: 12mm)
-      block(text(size: 10pt, weight: "bold", company.name))
     } else {
       text(size: 12pt, weight: "bold", company.name)
     }

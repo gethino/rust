@@ -5,6 +5,8 @@ import {
     Banknote,
     Check,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     FileDown,
     History,
     LayoutTemplate,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { confirmAction } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
@@ -25,6 +28,7 @@ import {
     EmptyState,
     Field,
     IconButton,
+    IconLink,
     Input,
     LinkButton,
     Ltr,
@@ -40,9 +44,17 @@ import { isPlaceholderPhone } from '@/lib/phone';
 import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/money';
 import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
 
+interface Neighbor {
+    id: number;
+    number: string;
+}
+
 interface Props {
     activity?: ActivityRow[];
     invoice: InvoiceDetail;
+    /** The invoices just newer and older in the list's order; null at either end. */
+    newer: Neighbor | null;
+    older: Neighbor | null;
     /** Null when the member may not view payments. */
     payments: PaymentRow[] | null;
     can: { update: boolean; finalize: boolean; cancel: boolean; record_payment: boolean; reverse_payment: boolean };
@@ -58,6 +70,8 @@ interface Props {
 export default function InvoiceShow({
     activity,
     invoice,
+    newer,
+    older,
     payments,
     can,
     payment_methods,
@@ -67,8 +81,10 @@ export default function InvoiceShow({
     default_template,
     templates,
 }: Props) {
-    const { t } = useLocale();
+    const { t, dir } = useLocale();
     const number = invoice.invoice_number ?? invoice.proforma_number;
+    const Newer = dir === 'rtl' ? ChevronRight : ChevronLeft;
+    const Older = dir === 'rtl' ? ChevronLeft : ChevronRight;
     const post = (url: string) => router.post(url, {}, { preserveScroll: true });
 
     return (
@@ -78,6 +94,26 @@ export default function InvoiceShow({
             parent={{ label: t('invoices.title'), href: '/invoices' }}
             actions={
                 <>
+                    <span className="flex items-center">
+                        {newer ? (
+                            <IconLink
+                                href={`/invoices/${newer.id}`}
+                                icon={Newer}
+                                label={`${t('invoices.newer')} ${newer.number}`}
+                            />
+                        ) : (
+                            <IconButton icon={Newer} label={t('invoices.newer')} disabled className="opacity-40" />
+                        )}
+                        {older ? (
+                            <IconLink
+                                href={`/invoices/${older.id}`}
+                                icon={Older}
+                                label={`${t('invoices.older')} ${older.number}`}
+                            />
+                        ) : (
+                            <IconButton icon={Older} label={t('invoices.older')} disabled className="opacity-40" />
+                        )}
+                    </span>
                     <PdfButton url={pdf_url} templates={templates} defaultTemplate={default_template} />
                     {html_url && (
                         <AnchorButton
@@ -100,8 +136,11 @@ export default function InvoiceShow({
                             type="button"
                             icon={BadgeCheck}
                             onClick={() =>
-                                confirm(t('invoices.finalize_confirm', { number })) &&
-                                post(`/invoices/${invoice.id}/finalization`)
+                                confirmAction(
+                                    t('invoices.finalize_confirm', { number }),
+                                    () => post(`/invoices/${invoice.id}/finalization`),
+                                    { confirmLabel: t('invoices.finalize') },
+                                )
                             }
                         >
                             {t('invoices.finalize')}
@@ -113,8 +152,11 @@ export default function InvoiceShow({
                             variant="danger"
                             icon={Ban}
                             onClick={() =>
-                                confirm(t('invoices.cancel_confirm', { number })) &&
-                                post(`/invoices/${invoice.id}/cancellation`)
+                                confirmAction(
+                                    t('invoices.cancel_confirm', { number }),
+                                    () => post(`/invoices/${invoice.id}/cancellation`),
+                                    { confirmLabel: t('invoices.cancel'), danger: true },
+                                )
                             }
                         >
                             {t('invoices.cancel')}
@@ -266,12 +308,11 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
     const { customer } = invoice;
     const title = customer.company_name ?? customer.name;
     const person = customer.company_name ? customer.name : null;
-    const number = invoice.invoice_number ?? invoice.proforma_number;
     const owing = invoice.status === 'final' && invoice.balance > 0;
 
     return (
         <Card title={t('invoices.details')} icon={ReceiptText} actions={<StatusBadge status={invoice.status} />}>
-            <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                 <div className="grid content-start gap-0.5">
                     <p className="text-xs text-muted">{t('invoices.customer')}</p>
                     {permissions.includes('customers.view') ? (
@@ -294,25 +335,20 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                     {customer.address && <p className="text-sm whitespace-pre-line text-muted">{customer.address}</p>}
                 </div>
 
-                <div className="rounded-xl bg-canvas p-4 sm:min-w-52 sm:text-end dark:bg-white/5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl bg-canvas px-4 py-3 sm:block sm:min-w-52 sm:text-end dark:bg-white/5">
                     <p className="text-xs text-muted">{t('invoices.total')}</p>
-                    <p className="text-2xl font-bold">
-                        <Money value={invoice.total_amount} currencyClassName="text-sm font-semibold" />
+                    <p className="text-xl font-bold">
+                        <Money value={invoice.total_amount} compact currencyClassName="text-sm font-semibold" />
                     </p>
                     {owing && (
-                        <p className="mt-1 text-sm font-semibold text-warning-text">
-                            {t('invoices.balance')}: <Money value={invoice.balance} />
+                        <p className="text-sm font-semibold text-warning-text sm:mt-1">
+                            {t('invoices.balance')}: <Money value={invoice.balance} compact />
                         </p>
                     )}
                 </div>
             </div>
 
-            <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
-                <Fact label={invoice.invoice_number ? t('invoices.invoice_number') : t('invoices.proforma_number')}>
-                    <span className="text-base">
-                        <Ltr>{number}</Ltr>
-                    </span>
-                </Fact>
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 text-sm sm:grid-cols-4">
                 <Fact label={t('invoices.issue_date')}>
                     <Ltr>{invoice.issue_date}</Ltr>
                 </Fact>
@@ -321,16 +357,15 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                         <Ltr>{invoice.due_date}</Ltr>
                     </Fact>
                 )}
+                {invoice.invoice_number && (
+                    <Fact label={t('invoices.proforma_number')}>
+                        <Ltr>{invoice.proforma_number}</Ltr>
+                    </Fact>
+                )}
             </dl>
 
-            {invoice.invoice_number && (
-                <p className="mt-3 text-xs text-muted">
-                    {t('invoices.proforma_number')}: <Ltr>{invoice.proforma_number}</Ltr>
-                </p>
-            )}
-
             {invoice.notes && (
-                <div className="mt-5 rounded-xl bg-canvas p-4 text-sm dark:bg-white/5">
+                <div className="mt-3 rounded-xl bg-canvas p-3 text-sm dark:bg-white/5">
                     <p className="mb-1 text-xs text-muted">{t('invoices.notes')}</p>
                     <p className="whitespace-pre-line">{invoice.notes}</p>
                 </div>
@@ -567,10 +602,16 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     label={t('payments.reverse')}
                                     className="hover:bg-danger-soft hover:text-danger-text"
                                     onClick={() =>
-                                        confirm(
+                                        confirmAction(
                                             t('payments.reverse_confirm', { amount: formatMoney(payment.amount) }),
-                                        ) &&
-                                        router.post(`/payments/${payment.id}/reversal`, {}, { preserveScroll: true })
+                                            () =>
+                                                router.post(
+                                                    `/payments/${payment.id}/reversal`,
+                                                    {},
+                                                    { preserveScroll: true },
+                                                ),
+                                            { confirmLabel: t('payments.reverse'), danger: true },
+                                        )
                                     }
                                 />
                             )}

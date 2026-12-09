@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 
-import { ItemCard, type ListLayout, ListView, Row, td, th } from '@/components/ListView';
-import { Badge, Ltr } from '@/components/ui';
+import { ItemCard, type ListLayout, ListView, type Order, Row, SortTh, td, th } from '@/components/ListView';
+import { InvoiceQuickLook } from '@/components/InvoiceQuickLook';
+import { Badge, Ltr, Money } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import type { InvoiceRow, InvoiceStatus } from '@/types';
@@ -35,14 +36,25 @@ export function InvoiceList({
     layout,
     showStatus,
     showCustomer = true,
+    order,
 }: {
     invoices: InvoiceRow[];
     layout: ListLayout;
     /** Off when a status tab already filters the list. */
     showStatus: boolean;
     showCustomer?: boolean;
+    /** Makes the headings sort the list; leave out where the list isn't sortable. */
+    order?: Order;
 }) {
     const { t } = useLocale();
+    const heading = (field: string, label: string, className = '') =>
+        order ? (
+            <SortTh field={field} order={order} className={className}>
+                {label}
+            </SortTh>
+        ) : (
+            <th className={`${th} ${className}`}>{label}</th>
+        );
 
     return (
         <ListView
@@ -51,12 +63,14 @@ export function InvoiceList({
                 <table className="w-full text-sm">
                     <thead>
                         <tr>
-                            <th className={th}>{t('invoices.number')}</th>
-                            {showCustomer && <th className={th}>{t('invoices.customer')}</th>}
-                            <th className={th}>{t('invoices.issue_date')}</th>
-                            {showStatus && <th className={th}>{t('invoices.status')}</th>}
-                            <th className={`${th} text-end`}>{t('invoices.total')}</th>
-                            <th className={`${th} text-end`}>{t('invoices.balance')}</th>
+                            {heading('number', t('invoices.number'), 'w-px')}
+                            {showCustomer && heading('customer', t('invoices.customer'))}
+                            {heading('date', t('invoices.issue_date'), 'w-px')}
+                            {showStatus && <th className={`${th} w-px`}>{t('invoices.status')}</th>}
+                            {heading('total', t('invoices.total'), 'w-px text-end')}
+                            <th className={`${th} w-px`}>
+                                <span className="sr-only">{t('invoices.quick_look')}</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -65,29 +79,30 @@ export function InvoiceList({
 
                             return (
                                 <Row key={invoice.id} href={`/invoices/${invoice.id}`}>
-                                    <td className={td}>
+                                    <td className={`${td} w-px whitespace-nowrap`}>
                                         <InvoiceNumber invoice={invoice} />
                                     </td>
-                                    {showCustomer && <td className={td}>{invoice.customer_name}</td>}
-                                    <td className={`${td} text-muted`}>
+                                    {showCustomer && <td className={`${td} font-medium`}>{invoice.customer_name}</td>}
+                                    <td className={`${td} w-px whitespace-nowrap text-muted`}>
                                         <Ltr>{invoice.issue_date}</Ltr>
                                     </td>
                                     {showStatus && (
-                                        <td className={td}>
+                                        <td className={`${td} w-px`}>
                                             <StatusBadge status={invoice.status} />
                                         </td>
                                     )}
-                                    <td className={`${td} text-end font-semibold`}>
-                                        <Ltr>{formatMoney(invoice.total_amount)}</Ltr>
-                                    </td>
-                                    <td className={`${td} text-end`}>
-                                        {due === null ? (
-                                            <span className="text-muted">—</span>
-                                        ) : (
-                                            <span className="font-semibold text-warning-text">
-                                                <Ltr>{formatMoney(due)}</Ltr>
-                                            </span>
+                                    <td className={`${td} w-px text-end whitespace-nowrap`}>
+                                        <p className="font-semibold">
+                                            <Money value={invoice.total_amount} compact />
+                                        </p>
+                                        {due !== null && (
+                                            <p className="text-xs font-semibold text-warning-text">
+                                                {t('invoices.balance')}: <Money value={due} compact />
+                                            </p>
                                         )}
+                                    </td>
+                                    <td className={`${td} w-px py-1`}>
+                                        <InvoiceQuickLook invoice={invoice} />
                                     </td>
                                 </Row>
                             );
@@ -100,29 +115,41 @@ export function InvoiceList({
 
                 return (
                     <ItemCard key={invoice.id} href={`/invoices/${invoice.id}`}>
-                        <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                                <InvoiceNumber invoice={invoice} />
-                                {showCustomer && <p className="truncate font-semibold">{invoice.customer_name}</p>}
-                            </div>
-                            {showStatus && <StatusBadge status={invoice.status} />}
-                        </div>
-                        <dl className="grid grid-cols-2 gap-2 text-sm">
-                            <div>
-                                <dt className="text-xs text-muted">{t('invoices.issue_date')}</dt>
-                                <dd>
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="grid min-w-0 gap-0.5">
+                                <p className="truncate font-semibold">
+                                    {showCustomer ? invoice.customer_name : invoice.number}
+                                </p>
+                                <p className="text-xs text-muted">
+                                    {showCustomer && (
+                                        <>
+                                            <Link
+                                                href={`/invoices/${invoice.id}`}
+                                                className="text-brand-text hover:underline"
+                                            >
+                                                <Ltr>{invoice.number}</Ltr>
+                                            </Link>
+                                            {' · '}
+                                        </>
+                                    )}
                                     <Ltr>{invoice.issue_date}</Ltr>
-                                </dd>
+                                </p>
                             </div>
-                            <div className="text-end">
-                                <dt className="text-xs text-muted">
-                                    {due === null ? t('invoices.total') : t('invoices.balance')}
-                                </dt>
-                                <dd className={`font-semibold ${due === null ? '' : 'text-warning-text'}`}>
-                                    <Ltr>{formatMoney(due ?? invoice.total_amount)}</Ltr> {t('app.currency')}
-                                </dd>
+                            <div className="grid shrink-0 justify-items-end gap-1">
+                                <p className={`font-bold ${due === null ? '' : 'text-warning-text'}`}>
+                                    <Ltr>{formatMoney(due ?? invoice.total_amount, true)}</Ltr>{' '}
+                                    <span className="text-xs font-semibold text-muted">{t('app.currency')}</span>
+                                </p>
+                                {due !== null ? (
+                                    <span className="text-xs text-warning-text">{t('invoices.balance')}</span>
+                                ) : (
+                                    showStatus && <StatusBadge status={invoice.status} />
+                                )}
                             </div>
-                        </dl>
+                            <div className="-my-2 -me-2">
+                                <InvoiceQuickLook invoice={invoice} />
+                            </div>
+                        </div>
                     </ItemCard>
                 );
             })}

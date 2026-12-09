@@ -1,6 +1,16 @@
 import { BriefcaseBusiness, Package, Pencil, Plus, Ruler } from 'lucide-react';
 
-import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
+import {
+    ItemCard,
+    LayoutSwitch,
+    ListView,
+    Row,
+    SortSelect,
+    SortTh,
+    td,
+    th,
+    useListLayout,
+} from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { Badge, Card, EmptyState, IconLink, LinkButton, Ltr } from '@/components/ui';
@@ -11,7 +21,7 @@ import type { Paginator, Product, Unit } from '@/types';
 
 interface Props {
     products: Paginator<Product>;
-    filters: { q: string; inactive: boolean };
+    filters: { q: string; inactive: boolean; sort: string | null; dir: 'asc' | 'desc' | null };
     units: Unit[];
     can_manage: boolean;
 }
@@ -24,6 +34,7 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
         return found ? unitName(found) : '';
     };
     const [layout, setLayout] = useListLayout();
+    const order = { sort: filters.sort ?? 'name', dir: filters.dir ?? 'asc' } as const;
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
     const edit = (product: Product) =>
         can_manage && <IconLink icon={Pencil} label={t('app.edit')} href={`/products/${product.id}/edit`} />;
@@ -50,7 +61,10 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                     action="/products"
                     query={filters.q}
                     placeholder={t('products.search')}
-                    keep={filters.inactive ? { inactive: 'true' } : {}}
+                    keep={{
+                        ...(filters.inactive ? { inactive: 'true' } : {}),
+                        ...(filters.sort ? { sort: order.sort, dir: order.dir } : {}),
+                    }}
                     tabs={[
                         {
                             label: t('products.active_list'),
@@ -64,6 +78,15 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                         },
                     ]}
                 >
+                    <SortSelect
+                        cards={layout === 'cards'}
+                        order={order}
+                        fields={[
+                            { field: 'name', label: t('products.name') },
+                            { field: 'type', label: t('products.type') },
+                            { field: 'price', label: t('products.price') },
+                        ]}
+                    />
                     <LayoutSwitch layout={layout} onChange={setLayout} />
                 </ListToolbar>
 
@@ -89,10 +112,16 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                             <table className="w-full text-sm">
                                 <thead>
                                     <tr>
-                                        <th className={th}>{t('products.name')}</th>
-                                        <th className={th}>{t('products.type')}</th>
-                                        <th className={th}>{t('products.scale')}</th>
-                                        <th className={`${th} text-end`}>{t('products.price')}</th>
+                                        <SortTh field="name" order={order}>
+                                            {t('products.name')}
+                                        </SortTh>
+                                        <SortTh field="type" order={order} className="w-px">
+                                            {t('products.type')}
+                                        </SortTh>
+                                        <th className={`${th} w-px`}>{t('products.scale')}</th>
+                                        <SortTh field="price" order={order} className="w-px text-end">
+                                            {t('products.price')}
+                                        </SortTh>
                                         {can_manage && (
                                             <th className={th}>
                                                 <span className="sr-only">{t('app.actions')}</span>
@@ -106,10 +135,12 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                                             <td className={td}>
                                                 <Identity product={product} />
                                             </td>
-                                            <td className={td}>
+                                            <td className={`${td} w-px`}>
                                                 <TypeBadge product={product} />
                                             </td>
-                                            <td className={`${td} text-muted`}>{unit(product)}</td>
+                                            <td className={`${td} w-px whitespace-nowrap text-muted`}>
+                                                {unit(product)}
+                                            </td>
                                             <td className={`${td} text-end font-semibold whitespace-nowrap`}>
                                                 <Price product={product} />
                                             </td>
@@ -121,19 +152,24 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                         }
                         cards={products.data.map((product) => (
                             <ItemCard key={product.id} href={can_manage ? `/products/${product.id}/edit` : null}>
-                                <div className="flex items-start justify-between gap-2">
-                                    <Identity product={product} />
-                                    {can_manage && <div className="-my-1.5 -me-2">{edit(product)}</div>}
-                                </div>
                                 <div className="flex items-center justify-between gap-3">
-                                    <TypeBadge product={product} />
-                                    <p className="text-end">
-                                        <span className="font-semibold">
-                                            <Price product={product} />
-                                        </span>
-                                        <span className="block text-xs text-muted">
-                                            {t('products.per', { scale: unit(product) })}
-                                        </span>
+                                    <Identity
+                                        product={product}
+                                        subtitle={[unit(product), product.category].filter(Boolean).join(' · ')}
+                                    />
+                                    <p className="shrink-0 text-end font-bold">
+                                        {product.default_price === 0 ? (
+                                            <span className="text-sm font-medium text-muted">
+                                                {t('products.no_price')}
+                                            </span>
+                                        ) : (
+                                            <>
+                                                <Ltr>{formatMoney(product.default_price, true)}</Ltr>{' '}
+                                                <span className="text-xs font-semibold text-muted">
+                                                    {t('app.currency')}
+                                                </span>
+                                            </>
+                                        )}
                                     </p>
                                 </div>
                             </ItemCard>
@@ -147,20 +183,22 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
     );
 }
 
-function Identity({ product }: { product: Product }) {
+function Identity({ product, subtitle }: { product: Product; subtitle?: string }) {
     const Icon = product.product_type === 'service' ? BriefcaseBusiness : Package;
 
     return (
         <div className="flex min-w-0 items-center gap-3">
             <span
                 aria-hidden
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-text"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-canvas text-muted dark:bg-white/10"
             >
                 <Icon className="size-5" />
             </span>
             <div className="min-w-0">
                 <p className="truncate font-semibold">{product.name}</p>
-                {product.category && <p className="truncate text-xs text-muted">{product.category}</p>}
+                {(subtitle ?? product.category) && (
+                    <p className="truncate text-xs text-muted">{subtitle ?? product.category}</p>
+                )}
             </div>
         </div>
     );
@@ -181,7 +219,7 @@ function Price({ product }: { product: Product }) {
 
     return (
         <>
-            <Ltr>{formatMoney(product.default_price)}</Ltr> {t('app.currency')}
+            <Ltr>{formatMoney(product.default_price, true)}</Ltr> {t('app.currency')}
         </>
     );
 }

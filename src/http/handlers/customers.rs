@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update as save};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::activity;
 use crate::http::handlers::invoices::InvoiceRow;
@@ -16,6 +16,7 @@ use crate::models::{
 };
 use crate::pdf::PdfTemplate;
 use crate::support::phone::{self, Phone};
+use crate::support::sort::Direction;
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -25,6 +26,16 @@ pub struct CustomerFilters {
     q: String,
     #[default]
     archived: bool,
+    sort: Option<CustomerSort>,
+    dir: Option<Direction>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+enum CustomerSort {
+    Name,
+    Phone,
+    Email,
 }
 
 #[laravel::query]
@@ -102,17 +113,25 @@ pub async fn index(Query(filters): Query<CustomerFilters>) -> laravel::Result<Pa
         }
     });
 
-    let customers = Customer::query()
+    let ordered = Customer::query()
         .filter(if filters.archived {
             Customer::archived_at.is_not_null()
         } else {
             Customer::archived_at.is_null()
         })
-        .filter(matches)
-        .order_by(Customer::name)
-        .paginate(20)
-        .await?
-        .appends(&filters);
+        .filter(matches);
+    let ordered = match (
+        filters.sort.unwrap_or(CustomerSort::Name),
+        filters.dir.unwrap_or(Direction::Asc),
+    ) {
+        (CustomerSort::Name, Direction::Asc) => ordered.order_by(Customer::name),
+        (CustomerSort::Name, Direction::Desc) => ordered.order_by(Customer::name.desc()),
+        (CustomerSort::Phone, Direction::Asc) => ordered.order_by(Customer::phone).order_by(Customer::name),
+        (CustomerSort::Phone, Direction::Desc) => ordered.order_by(Customer::phone.desc()).order_by(Customer::name),
+        (CustomerSort::Email, Direction::Asc) => ordered.order_by(Customer::email).order_by(Customer::name),
+        (CustomerSort::Email, Direction::Desc) => ordered.order_by(Customer::email.desc()).order_by(Customer::name),
+    };
+    let customers = ordered.paginate(20).await?.appends(&filters);
 
     Ok(inertia::render(
         "customers/Index",

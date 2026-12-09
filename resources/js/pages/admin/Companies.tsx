@@ -2,6 +2,7 @@ import { Form, Link, router, usePage } from '@inertiajs/react';
 import { Ban, Building2, LogIn, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 
+import { confirmAction } from '@/components/ConfirmDialog';
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
 import GeneratedPassword from '@/components/GeneratedPassword';
 import InvitationLink from '@/components/InvitationLink';
@@ -147,11 +148,15 @@ export default function Companies({ companies }: { companies: Company[] }) {
                                         variant="danger"
                                         icon={Ban}
                                         onClick={() =>
-                                            confirm(t('companies.disable_confirm', { name: company.name })) &&
-                                            router.post(
-                                                `/admin/companies/${company.id}/disabled`,
-                                                {},
-                                                { preserveScroll: true },
+                                            confirmAction(
+                                                t('companies.disable_confirm', { name: company.name }),
+                                                () =>
+                                                    router.post(
+                                                        `/admin/companies/${company.id}/disabled`,
+                                                        {},
+                                                        { preserveScroll: true },
+                                                    ),
+                                                { danger: true },
                                             )
                                         }
                                     >

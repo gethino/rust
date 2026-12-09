@@ -525,7 +525,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                     className="tabular-nums"
                                 />
                             </Field>
-                            <Row label={t('invoices.total')} strong>
+                            <Row label={t('invoices.total')} strong className="max-md:hidden">
                                 <Ltr>{formatMoney(total)}</Ltr> {t('app.currency')}
                             </Row>
                             {invoice && invoice.amount_paid > 0 && (
@@ -585,10 +585,20 @@ function FieldError({ message }: { message?: string }) {
     return message ? <span className="text-sm text-danger-text">{tMessage(message)}</span> : null;
 }
 
-function Row({ label, strong = false, children }: { label: string; strong?: boolean; children: ReactNode }) {
+function Row({
+    label,
+    strong = false,
+    className = '',
+    children,
+}: {
+    label: string;
+    strong?: boolean;
+    className?: string;
+    children: ReactNode;
+}) {
     return (
         <div
-            className={`flex items-center justify-between gap-3 ${strong ? 'border-t border-line pt-3 text-base' : ''}`}
+            className={`flex items-center justify-between gap-3 ${strong ? 'border-t border-line pt-3 text-base' : ''} ${className}`}
         >
             <dt className={strong ? 'font-semibold' : 'text-muted'}>{label}</dt>
             <dd className={strong ? 'text-lg font-bold' : 'font-medium'}>{children}</dd>

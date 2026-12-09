@@ -479,7 +479,10 @@ async fn the_list_filters_by_status_and_searches_numbers_and_customers(app: Appl
         .equals("invoices.data.0.total_amount", 20_000)
         .equals("invoices.data.1.number", "PRO-0001")
         .equals("invoices.data.1.invoice_number", Value::Null)
-        .equals("filters", json!({ "q": "", "status": "all" }))
+        .equals(
+            "filters",
+            json!({ "q": "", "status": "all", "sort": null, "dir": null }),
+        )
         .equals("can_create", true);
 
     app.get("/invoices?status=proforma")
@@ -502,6 +505,28 @@ async fn the_list_filters_by_status_and_searches_numbers_and_customers(app: Appl
         .await
         .assert_inertia()
         .equals("invoices.data.0.id", finalized.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invoices_line_items_come_alone_for_the_quick_look(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 30_000).await?;
+    let stranger = member_with(&tenant, &[]).await?;
+
+    let items = app
+        .get(format!("/invoices/{}/items", invoice.id))
+        .acting_as(&owner)
+        .await;
+    items.assert_ok();
+    let items: Value = items.json();
+    assert_eq!(items[0]["line_total"], 30_000);
+
+    app.get(format!("/invoices/{}/items", invoice.id))
+        .acting_as(&stranger)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }
@@ -548,6 +573,36 @@ async fn the_invoice_page_shows_totals_payments_and_what_the_member_may_do(app: 
             "can",
             json!({ "update": false, "finalize": false, "cancel": false, "record_payment": false, "reverse_payment": false }),
         );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invoice_links_to_its_newer_and_older_neighbours(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let first = final_invoice(&tenant, &owner, 10_000).await?;
+    let second = final_invoice(&tenant, &owner, 20_000).await?;
+    let third = final_invoice(&tenant, &owner, 30_000).await?;
+
+    app.get(format!("/invoices/{}", second.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("newer.id", third.id)
+        .equals("older.id", first.id);
+
+    app.get(format!("/invoices/{}", third.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("newer", Value::Null)
+        .equals("older.id", second.id);
+
+    app.get(format!("/invoices/{}", first.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("older", Value::Null);
 
     Ok(())
 }

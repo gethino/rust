@@ -1,7 +1,17 @@
 import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Wallet } from 'lucide-react';
 
-import { ItemCard, LayoutSwitch, ListView, Row, td, th, useListLayout } from '@/components/ListView';
+import {
+    ItemCard,
+    LayoutSwitch,
+    ListView,
+    Row,
+    SortSelect,
+    SortTh,
+    td,
+    th,
+    useListLayout,
+} from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { StepLink } from '@/components/PeriodPicker';
@@ -9,7 +19,6 @@ import { Badge, Card, EmptyState, IconAnchor, IconLink, LinkButton, Ltr, Money, 
 import AppLayout from '@/layouts/AppLayout';
 import { formatMonth, shiftMonth } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
-import { formatMoney } from '@/lib/money';
 import type { ExpenseRow, Paginator } from '@/types';
 
 interface Filters {
@@ -17,6 +26,8 @@ interface Filters {
     month: string;
     category: string;
     q: string;
+    sort: string | null;
+    dir: 'asc' | 'desc' | null;
 }
 
 interface Props {
@@ -33,9 +44,12 @@ interface Props {
 export default function ExpensesIndex({ expenses, filters, total, categories, can_manage }: Props) {
     const { t, locale } = useLocale();
     const [layout, setLayout] = useListLayout();
+    const order = { sort: filters.sort ?? 'date', dir: filters.dir ?? 'desc' } as const;
     const allTime = filters.month === 'all';
     const href = (changes: Partial<Filters>) => {
-        const query = Object.entries({ ...filters, ...changes }).filter(([, value]) => value !== '');
+        const query = Object.entries({ ...filters, ...changes }).filter(
+            (entry): entry is [string, string] => entry[1] !== '' && entry[1] !== null,
+        );
 
         return `/expenses?${new URLSearchParams(query).toString()}`;
     };
@@ -92,7 +106,7 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                             {t('expenses.total')} · {t('expenses.count', { count: expenses.total })}
                         </p>
                         <p className="text-2xl font-bold sm:text-3xl">
-                            <Money value={total} currencyClassName="text-base font-semibold" />
+                            <Money value={total} compact currencyClassName="text-base font-semibold" />
                         </p>
                     </div>
                 </div>
@@ -103,7 +117,11 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                     action="/expenses"
                     query={filters.q}
                     placeholder={t('expenses.search')}
-                    keep={{ month: filters.month, ...(filters.category ? { category: filters.category } : {}) }}
+                    keep={{
+                        month: filters.month,
+                        ...(filters.category ? { category: filters.category } : {}),
+                        ...(filters.sort ? { sort: order.sort, dir: order.dir } : {}),
+                    }}
                     tabs={[
                         {
                             label: t('period.month'),
@@ -131,6 +149,16 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                             </Select>
                         </div>
                     )}
+                    <SortSelect
+                        cards={layout === 'cards'}
+                        order={order}
+                        fields={[
+                            { field: 'date', label: t('expenses.date') },
+                            { field: 'name', label: t('expenses.name') },
+                            { field: 'category', label: t('expenses.category') },
+                            { field: 'amount', label: t('expenses.amount') },
+                        ]}
+                    />
                     <LayoutSwitch layout={layout} onChange={setLayout} />
                 </ListToolbar>
 
@@ -156,10 +184,18 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                             <table className="w-full text-sm">
                                 <thead>
                                     <tr>
-                                        <th className={th}>{t('expenses.date')}</th>
-                                        <th className={th}>{t('expenses.name')}</th>
-                                        <th className={th}>{t('expenses.category')}</th>
-                                        <th className={`${th} text-end`}>{t('expenses.amount')}</th>
+                                        <SortTh field="date" order={order} className="w-px">
+                                            {t('expenses.date')}
+                                        </SortTh>
+                                        <SortTh field="name" order={order}>
+                                            {t('expenses.name')}
+                                        </SortTh>
+                                        <SortTh field="category" order={order} className="w-px">
+                                            {t('expenses.category')}
+                                        </SortTh>
+                                        <SortTh field="amount" order={order} className="w-px text-end">
+                                            {t('expenses.amount')}
+                                        </SortTh>
                                         <th className={th}>
                                             <span className="sr-only">{t('app.actions')}</span>
                                         </th>
@@ -174,7 +210,7 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                                             <td className={td}>
                                                 <Title expense={expense} canManage={can_manage} />
                                             </td>
-                                            <td className={td}>
+                                            <td className={`${td} w-px`}>
                                                 {expense.category ? (
                                                     <Badge>{expense.category}</Badge>
                                                 ) : (
@@ -182,7 +218,7 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                                                 )}
                                             </td>
                                             <td className={`${td} text-end font-semibold whitespace-nowrap`}>
-                                                <Ltr>{formatMoney(expense.amount)}</Ltr>
+                                                <Money value={expense.amount} compact />
                                             </td>
                                             <td className={`${td} w-0 py-1`}>{actions(expense)}</td>
                                         </Row>
@@ -192,17 +228,17 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                         }
                         cards={expenses.data.map((expense) => (
                             <ItemCard key={expense.id} href={can_manage ? `/expenses/${expense.id}/edit` : null}>
-                                <div className="flex items-start justify-between gap-2">
-                                    <Title expense={expense} canManage={can_manage} />
-                                    <div className="-my-1.5 -me-2">{actions(expense)}</div>
-                                </div>
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2 text-sm text-muted">
-                                        <Ltr>{expense.spent_at}</Ltr>
-                                        {expense.category && <Badge>{expense.category}</Badge>}
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="grid min-w-0 gap-0.5">
+                                        <Title expense={expense} canManage={can_manage} />
+                                        <p className="flex items-center gap-1.5 text-xs text-muted">
+                                            <Ltr>{expense.spent_at}</Ltr>
+                                            {expense.category && <>· {expense.category}</>}
+                                            {expense.receipt_url && <Paperclip aria-hidden className="size-3.5" />}
+                                        </p>
                                     </div>
-                                    <p className="font-semibold">
-                                        <Money value={expense.amount} />
+                                    <p className="shrink-0 font-bold">
+                                        <Money value={expense.amount} compact />
                                     </p>
                                 </div>
                             </ItemCard>

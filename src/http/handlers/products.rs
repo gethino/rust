@@ -5,12 +5,13 @@ use laravel::model::{create, update as save};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::validation::invalid;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::activity;
 use crate::http::handlers::activities;
 use crate::models::{Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
 use crate::support::money;
+use crate::support::sort::Direction;
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -20,6 +21,16 @@ pub struct ProductFilters {
     q: String,
     #[default]
     inactive: bool,
+    sort: Option<ProductSort>,
+    dir: Option<Direction>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+enum ProductSort {
+    Name,
+    Type,
+    Price,
 }
 
 #[laravel::input]
@@ -59,13 +70,23 @@ pub async fn index(Query(filters): Query<ProductFilters>) -> laravel::Result<Pag
     member.authorize(ProductPolicy::view_any, ()).await?;
 
     let term = filters.q.trim();
-    let products = Product::query()
+    let ordered = Product::query()
         .filter(Product::is_active.eq(!filters.inactive))
-        .filter((!term.is_empty()).then(|| Product::name.contains(term) | Product::category.contains(term)))
-        .order_by(Product::name)
-        .paginate(20)
-        .await?
-        .appends(&filters);
+        .filter((!term.is_empty()).then(|| Product::name.contains(term) | Product::category.contains(term)));
+    let ordered = match (
+        filters.sort.unwrap_or(ProductSort::Name),
+        filters.dir.unwrap_or(Direction::Asc),
+    ) {
+        (ProductSort::Name, Direction::Asc) => ordered.order_by(Product::name),
+        (ProductSort::Name, Direction::Desc) => ordered.order_by(Product::name.desc()),
+        (ProductSort::Type, Direction::Asc) => ordered.order_by(Product::product_type).order_by(Product::name),
+        (ProductSort::Type, Direction::Desc) => ordered.order_by(Product::product_type.desc()).order_by(Product::name),
+        (ProductSort::Price, Direction::Asc) => ordered.order_by(Product::default_price).order_by(Product::name),
+        (ProductSort::Price, Direction::Desc) => {
+            ordered.order_by(Product::default_price.desc()).order_by(Product::name)
+        }
+    };
+    let products = ordered.paginate(20).await?.appends(&filters);
 
     Ok(inertia::render(
         "products/Index",

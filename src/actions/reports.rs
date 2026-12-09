@@ -97,6 +97,26 @@ pub async fn monthly(first: Date, count: i32) -> laravel::Result<Vec<MonthFigure
         .collect())
 }
 
+/// Final and paid invoices per calendar year for the `count` years ending with `last`'s year, oldest first; years
+/// without invoices are zero. Keys are `YYYY`.
+pub async fn yearly_invoiced(last: Date, count: i32) -> laravel::Result<Vec<(String, i64)>> {
+    let totals = month_totals(db::query!(
+        "SELECT strftime('%Y', issue_date) AS month, SUM(total_amount) AS total FROM invoices
+         WHERE status IN ('final', 'paid') GROUP BY month"
+    ))
+    .await?;
+
+    Ok((0..count)
+        .rev()
+        .map(|back| {
+            let key = last.minus(back.years()).strftime("%Y").to_string();
+            let total = totals.get(&key).copied().unwrap_or(0);
+
+            (key, total)
+        })
+        .collect())
+}
+
 #[derive(db::FromRow)]
 struct MonthTotal {
     month: String,
