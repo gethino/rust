@@ -1,4 +1,5 @@
 {#
+  The email's @ sits in its own span so Cloudflare's email protection doesn't rewrite it.
   Tripoli Center's invoice: red brand colour, bilingual Arabic / English captions, logo watermark, amount in words.
   Upload it in Settings > Company > HTML layout. The company's own logo (same Settings page) is used in the header
   and, faded, as the watermark. Contact details below are fixed text: edit them here.
@@ -14,7 +15,7 @@
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; color: var(--ink); background: #eef1f5; font: 12px/1.55 "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", Arial, sans-serif; }
-  .sheet { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 9mm 11mm; background: #fff; position: relative; }
+  .sheet { width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; padding: 9mm 11mm; background: #fff; position: relative; }
   @media print { body { background: #fff; } .sheet { width: auto; min-height: 0; margin: 0; padding: 0; } }
   bdi, .ltr { unicode-bidi: isolate; }
   .num { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
@@ -151,7 +152,7 @@
   <div class="val num">LYD {{ invoice.paid }}</div>
 
   <div class="cap">حالة السداد<br>Payment Status</div>
-  <div class="val">{% if invoice.payment_status == "paid" %}مدفوع / Paid{% elif invoice.payment_status == "partial" %}مدفوع جزئياً / Partially paid{% else %}متبقي / Due{% endif %}</div>
+  <div class="val">{% if invoice.payment_status == "paid" %}مدفوع / Paid{% elif invoice.payment_status == "partial" %}مدفوع جزئياً / Partially paid{% elif invoice.payment_status == "due" %}متبقي / Due{% endif %}</div>
   <div class="cap">الباقي<br>Balance</div>
   <div class="val num">LYD {{ invoice.balance }}</div>
   {% else %}
@@ -164,7 +165,7 @@
 
 <div class="box contact">
   <span><b>Phone:</b><span class="num">{{ company.phone or "094-582-1748 / 091-024-4048" }}</span></span>
-  <span><b>Email:</b><span class="num">Tripoli.center11@gmail.com</span></span>
+  <span><b>Email:</b><span class="num">Tripoli.center11<span>@</span>gmail.com</span></span>
   <span><b>Web:</b><span class="num">tripolicenter.com</span></span>
 </div>
 

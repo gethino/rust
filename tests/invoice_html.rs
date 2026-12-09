@@ -248,7 +248,7 @@ async fn the_tripoli_center_layout_prints_the_amount_in_words_and_payment_status
     assert!(page.contains("الفاتورة النهائية / Final Invoice"), "{page}");
     assert!(page.contains("خمسة دنانير ليبية"), "{page}");
     assert!(page.contains("متبقي / Due"), "{page}");
-    assert!(page.contains("Tripoli.center11@gmail.com"), "{page}");
+    assert!(page.contains("Tripoli.center11<span>@</span>gmail.com"), "{page}");
     assert!(!page.contains("None"), "{page}");
 
     Ok(())
