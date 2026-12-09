@@ -13,6 +13,8 @@ import {
     Menu,
     Moon,
     Package,
+    PanelLeftClose,
+    PanelLeftOpen,
     ReceiptText,
     Settings,
     Sun,
@@ -102,6 +104,7 @@ export default function AppLayout({
 }) {
     const { t } = useLocale();
     const [open, setOpen] = useState(false);
+    const [collapsed, setCollapsed] = useCollapsedSidebar();
 
     useDocumentDirection();
 
@@ -110,8 +113,10 @@ export default function AppLayout({
             <Head title={title} />
             <ConfirmHost />
 
-            <aside className="fixed inset-y-0 start-0 z-30 hidden w-65 border-e border-line bg-surface lg:flex">
-                <Sidebar />
+            <aside
+                className={`fixed inset-y-0 start-0 z-30 hidden border-e border-line bg-surface transition-[width] duration-200 lg:flex ${collapsed ? 'w-18' : 'w-65'}`}
+            >
+                <Sidebar collapsed={collapsed} />
             </aside>
 
             {open && (
@@ -128,9 +133,9 @@ export default function AppLayout({
                 </div>
             )}
 
-            <div className="lg:ps-65">
+            <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:ps-18' : 'lg:ps-65'}`}>
                 <ImpersonationBanner />
-                <Header onMenu={() => setOpen(true)} />
+                <Header onMenu={() => setOpen(true)} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
 
                 <Toasts />
 
@@ -144,7 +149,7 @@ export default function AppLayout({
     );
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
     const { props, url } = usePage();
     const { t } = useLocale();
     const path = url.split('?')[0];
@@ -164,17 +169,23 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
     return (
         <div className="flex min-h-0 w-full flex-col">
-            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
+            <div
+                className={`flex h-16 shrink-0 items-center gap-3 border-b border-line ${collapsed ? 'justify-center px-2' : 'px-4'}`}
+            >
                 <CompanyMark />
-                <TenantSwitcher />
+                {!collapsed && <TenantSwitcher />}
             </div>
 
-            <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+            <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-4">
                 {groups.map((group) => (
                     <div key={group.label} className="mb-4">
-                        <p className="mb-1 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                            {t(group.label)}
-                        </p>
+                        {collapsed ? (
+                            <hr aria-hidden className="mx-3 mb-2 border-line" />
+                        ) : (
+                            <p className="mb-1 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                {t(group.label)}
+                            </p>
+                        )}
                         {group.items.map((item) => {
                             const active = isActive(item.href);
 
@@ -184,10 +195,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                     href={item.href}
                                     onClick={onNavigate}
                                     aria-current={active ? 'page' : undefined}
-                                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors ${active ? 'bg-brand-soft font-semibold text-brand-text' : 'text-ink/80 hover:bg-canvas hover:text-ink'}`}
+                                    title={collapsed ? t(item.label) : undefined}
+                                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'bg-brand-soft font-semibold text-brand-text' : 'text-ink/80 hover:bg-canvas hover:text-ink'}`}
                                 >
                                     <item.icon aria-hidden className="size-5 shrink-0" />
-                                    {t(item.label)}
+                                    <span className={collapsed ? 'sr-only' : undefined}>{t(item.label)}</span>
                                 </Link>
                             );
                         })}
@@ -195,7 +207,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 ))}
             </nav>
 
-            <UserCard />
+            <UserCard collapsed={collapsed} />
         </div>
     );
 }
@@ -255,9 +267,31 @@ function TenantSwitcher() {
     );
 }
 
-function UserCard() {
+function UserCard({ collapsed }: { collapsed: boolean }) {
     const { auth } = usePage().props;
     const { t } = useLocale();
+
+    if (collapsed) {
+        return (
+            <div className="flex shrink-0 flex-col items-center gap-1 border-t border-line p-3">
+                <Link
+                    href="/account/profile"
+                    className="inline-flex min-h-11 items-center"
+                    title={t('account.profile')}
+                    aria-label={t('account.profile')}
+                >
+                    <Avatar name={auth?.name ?? ''} />
+                </Link>
+                <IconLink icon={KeyRound} label={t('account.password')} href="/account/password" />
+                <IconButton
+                    icon={LogOut}
+                    label={t('app.logout')}
+                    onClick={() => router.post('/logout')}
+                    className="rtl:[&>svg]:-scale-x-100"
+                />
+            </div>
+        );
+    }
 
     return (
         <div className="flex shrink-0 items-center gap-3 border-t border-line p-3">
@@ -285,7 +319,7 @@ function UserCard() {
     );
 }
 
-function Header({ onMenu }: { onMenu: () => void }) {
+function Header({ onMenu, collapsed, onToggle }: { onMenu: () => void; collapsed: boolean; onToggle: () => void }) {
     const { tenant } = usePage().props;
     const { locale, t } = useLocale();
     const { dark, toggle } = useTheme();
@@ -294,6 +328,13 @@ function Header({ onMenu }: { onMenu: () => void }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-surface/95 px-2 backdrop-blur sm:px-4 lg:px-6">
             <IconButton icon={Menu} label={t('app.menu')} onClick={onMenu} className="lg:hidden" />
             <span className="truncate font-semibold lg:hidden">{tenant?.name}</span>
+            <IconButton
+                icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+                label={collapsed ? t('app.sidebar_expand') : t('app.sidebar_collapse')}
+                aria-expanded={!collapsed}
+                onClick={onToggle}
+                className="hidden lg:inline-flex rtl:[&>svg]:-scale-x-100"
+            />
 
             <div className="ms-auto flex items-center gap-2">
                 {tenant && <GlobalSearch />}
@@ -393,6 +434,19 @@ function ImpersonationBanner() {
             </button>
         </div>
     );
+}
+
+/** Whether the desktop sidebar is folded to its icons, remembered between visits. */
+function useCollapsedSidebar() {
+    const [collapsed, setCollapsed] = useState(() => globalThis.localStorage?.getItem('sidebar') === 'collapsed');
+
+    return [
+        collapsed,
+        (next: boolean) => {
+            setCollapsed(next);
+            globalThis.localStorage?.setItem('sidebar', next ? 'collapsed' : 'open');
+        },
+    ] as const;
 }
 
 export function useDocumentDirection() {
