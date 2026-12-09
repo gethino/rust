@@ -23,6 +23,7 @@ import { type ReactNode, useEffect } from 'react';
 import { useDocumentDirection } from '@/layouts/AppLayout';
 import { Button, Field, Input, NameInput, PhoneInput } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
+import { CountUp, HeroBoard, PayVisual, PosVisual } from '@/pages/landing/Visuals';
 import { brand, type Copy, copy, type FeatureIcon } from '@/pages/landing/copy';
 import type { Locale } from '@/types';
 
@@ -58,9 +59,11 @@ export default function Landing() {
             <Header text={text} locale={locale} loginLabel={t('auth.login')} />
             <main>
                 <Hero text={text} locale={locale} />
+                <Stats text={text} />
                 <Pains text={text} />
                 <Showcase text={text} locale={locale} />
                 <Features text={text} />
+                <LiveDemos text={text} />
                 <MobileBand text={text} locale={locale} />
                 <Steps text={text} />
                 <Pricing text={text} />
@@ -201,11 +204,8 @@ function Hero({ text, locale }: { text: Copy; locale: Locale }) {
                     </ul>
                 </div>
 
-                <div className="relative mx-auto w-full max-w-5xl">
-                    <BrowserShot locale={locale} name="dashboard" alt={text.nav.features} priority />
-                    <div className="absolute -bottom-6 end-2 hidden w-36 sm:block lg:end-[-1.5rem] lg:w-44">
-                        <PhoneShot locale={locale} name="phone-invoices" alt="" />
-                    </div>
+                <div className="mx-auto w-full max-w-3xl">
+                    <HeroBoard text={text.live} currency={text.live.currency} />
                 </div>
             </div>
         </section>
@@ -254,6 +254,54 @@ function PhoneShot({ locale, name, alt }: { locale: Locale; name: string; alt: s
                 className="block h-auto w-full rounded-[1.25rem]"
             />
         </div>
+    );
+}
+
+function Stats({ text }: { text: Copy }) {
+    return (
+        <section className={`${section} py-10`}>
+            <dl className="grid grid-cols-2 gap-4 rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-8 lg:grid-cols-4">
+                {text.stats.map((stat) => (
+                    <div key={stat.label} className="grid gap-1 text-center">
+                        <dt className="order-2 text-sm text-muted sm:text-base">{stat.label}</dt>
+                        <dd className="text-3xl font-extrabold text-brand-text sm:text-4xl">
+                            <CountUp value={stat.value} suffix={stat.suffix} />
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+    );
+}
+
+function LiveDemos({ text }: { text: Copy }) {
+    const { live } = text;
+
+    return (
+        <section className="bg-canvas py-16 sm:py-20">
+            <div className={`${section} grid gap-10 lg:grid-cols-2`}>
+                {[
+                    {
+                        title: live.pay.title,
+                        body: live.pay.text,
+                        visual: <PayVisual text={live} currency={live.currency} />,
+                    },
+                    {
+                        title: live.pos.title,
+                        body: live.pos.text,
+                        visual: <PosVisual text={live} currency={live.currency} />,
+                    },
+                ].map((demo) => (
+                    <div key={demo.title} className="grid content-start gap-5">
+                        <div>
+                            <h3 className="text-2xl font-extrabold sm:text-3xl">{demo.title}</h3>
+                            <p className="mt-2 text-lg leading-relaxed text-muted">{demo.body}</p>
+                        </div>
+                        {demo.visual}
+                    </div>
+                ))}
+            </div>
+        </section>
     );
 }
 

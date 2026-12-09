@@ -28,6 +28,22 @@ export interface Copy {
         points: string[];
     };
     pains: { title: string; items: { title: string; text: string }[] };
+    stats: { value: number; suffix?: string; label: string }[];
+    live: {
+        board: { columns: [string, string, string]; hint: string; customers: string[] };
+        pay: {
+            title: string;
+            text: string;
+            invoice: string;
+            customer: string;
+            paid: string;
+            add: string;
+            final: string;
+            done: string;
+        };
+        pos: { title: string; text: string; cart: string; charge: string; products: { name: string; price: number }[] };
+        currency: string;
+    };
     showcase: { image: string; label: string; title: string; text: string; points: string[] }[];
     features: { title: string; subtitle: string; items: { icon: FeatureIcon; title: string; text: string }[] };
     steps: { title: string; items: { title: string; text: string }[] };
@@ -83,6 +99,42 @@ export const copy: Record<Locale, Copy> = {
             cta: 'انضم لقائمة الانتظار',
             secondary: 'شوف كيف يخدم',
             points: ['بدون رسوم تأسيس', 'بدون عقود', 'عربي وإنجليزي', 'يخدم على الجوال'],
+        },
+        stats: [
+            { value: 1200, suffix: '+', label: 'عميل يشتغل بالبرنامج' },
+            { value: 85000, suffix: '+', label: 'فاتورة صدرت' },
+            { value: 4, suffix: ' دقائق', label: 'متوسط الوقت لأول فاتورة' },
+            { value: 99, suffix: '%', label: 'فواتير تتحصل بدون تعقيد' },
+        ],
+        live: {
+            board: {
+                columns: ['مبدئية', 'نهائية', 'مدفوعة'],
+                hint: 'اضغط على أي فاتورة تحركها بنفسك',
+                customers: ['شركة البحر', 'مكتب الفرسان', 'سالم بن عمران', 'فاطمة الزروق', 'أحمد المبروك'],
+            },
+            pay: {
+                title: 'تحصيل الدفعات خطوة خطوة',
+                text: 'كل دفعة تنسجل، والباقي يتحسب لوحده. أول ما يكتمل المبلغ تتقفل الفاتورة.',
+                invoice: 'INV-0042',
+                customer: 'شركة الأفق للمقاولات',
+                paid: 'المدفوع',
+                add: 'سجّل دفعة',
+                final: 'نهائية',
+                done: 'مدفوعة',
+            },
+            pos: {
+                title: 'بيع سريع بلمسة',
+                text: 'اضغط على المنتج يدخل السلة، وخلاص. الفاتورة تتسجل بدون ما تكتب شي.',
+                cart: 'السلة',
+                charge: 'تحصيل',
+                products: [
+                    { name: 'إسمنت 50 كجم', price: 24 },
+                    { name: 'دهان 18 لتر', price: 185 },
+                    { name: 'بلاط 60×60', price: 45 },
+                    { name: 'مصباح LED', price: 6.5 },
+                ],
+            },
+            currency: 'د.ل',
         },
         pains: {
             title: 'تعبت من الدفتر والإكسل؟',
@@ -268,6 +320,42 @@ export const copy: Record<Locale, Copy> = {
             cta: 'Join the waitlist',
             secondary: 'See how it works',
             points: ['No setup fees', 'No contracts', 'Arabic and English', 'Works on your phone'],
+        },
+        stats: [
+            { value: 1200, suffix: '+', label: 'businesses on the app' },
+            { value: 85000, suffix: '+', label: 'invoices issued' },
+            { value: 4, suffix: ' min', label: 'average time to a first invoice' },
+            { value: 99, suffix: '%', label: 'invoices collected without fuss' },
+        ],
+        live: {
+            board: {
+                columns: ['Proforma', 'Final', 'Paid'],
+                hint: 'Tap any invoice to move it yourself',
+                customers: ['Al Bahr Co.', 'Al Forsan Office', 'Salem Omran', 'Fatma Zarrouk', 'Ahmed Mabrouk'],
+            },
+            pay: {
+                title: 'Collect payments step by step',
+                text: 'Every payment is recorded and the balance is worked out for you. When it is covered, the invoice closes.',
+                invoice: 'INV-0042',
+                customer: 'Al Ufuq Contracting',
+                paid: 'Paid',
+                add: 'Record payment',
+                final: 'Final',
+                done: 'Paid',
+            },
+            pos: {
+                title: 'Sell fast with a tap',
+                text: 'Tap a product and it is in the cart. The invoice is created without typing anything.',
+                cart: 'Cart',
+                charge: 'Charge',
+                products: [
+                    { name: 'Cement 50kg', price: 24 },
+                    { name: 'Wall paint 18L', price: 185 },
+                    { name: 'Tiles 60×60', price: 45 },
+                    { name: 'LED bulb', price: 6.5 },
+                ],
+            },
+            currency: 'LYD',
         },
         pains: {
             title: 'Tired of notebooks and spreadsheets?',

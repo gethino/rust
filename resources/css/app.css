@@ -135,3 +135,32 @@ html.dark[data-brand='custom'] {
     width: 100%;
     padding-inline: 0 0.5rem;
 }
+
+/* Landing page micro-animations. */
+@keyframes lp-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+@keyframes lp-bump {
+    50% {
+        transform: scale(1.08);
+    }
+}
+.lp-pop {
+    animation: lp-pop 0.35s ease-out;
+}
+.lp-bump {
+    animation: lp-bump 0.3s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .lp-pop,
+    .lp-bump {
+        animation: none;
+    }
+}
