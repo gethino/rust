@@ -31,6 +31,8 @@ pub mod new_passwords;
 pub mod password_resets;
 pub mod payment_reversals;
 pub mod payments;
+pub mod pos;
+pub mod pos_sales;
 pub mod products;
 pub mod report_customers;
 pub mod report_ledger;

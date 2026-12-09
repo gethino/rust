@@ -7,6 +7,7 @@ declare module '@inertiajs/core' {
             invitation_url?: string;
             account_email?: string;
             generated_password?: string;
+            sale?: { id: number; number: string };
         };
         sharedPageProps: {
             name: string;

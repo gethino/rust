@@ -7,9 +7,9 @@ use crate::http::handlers::{
     customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
     invitation_acceptances, invitation_resends, invitations, invoice_board, invoice_cancellations, invoice_exports,
     invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members, modules,
-    new_passwords, password_resets, payment_reversals, payments, products, report_customers, report_ledger,
-    report_pdfs, report_profit_loss, report_summary, reports, roles, searches, sessions, settings, units,
-    user_passwords, user_profiles,
+    new_passwords, password_resets, payment_reversals, payments, pos, pos_sales, products, report_customers,
+    report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, searches, sessions, settings,
+    units, user_passwords, user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -95,6 +95,9 @@ pub fn routes(route: &mut Router) {
             route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);
             route.post("/invoices/{invoice}/payments", payments::store);
             route.post("/payments/{payment}/reversal", payment_reversals::store);
+
+            route.get("/pos", pos::show);
+            route.post("/pos/sales", pos_sales::store);
 
             route.get("/expenses", expenses::index);
             route.get("/expenses/create", expenses::create);

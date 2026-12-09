@@ -29,6 +29,8 @@ pub enum Permission {
     InvoicesBulkExport,
     #[serde(rename = "invoices.board")]
     InvoicesBoard,
+    #[serde(rename = "pos.sell")]
+    PosSell,
     #[serde(rename = "payments.view")]
     PaymentsView,
     #[serde(rename = "payments.record")]
@@ -52,7 +54,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::CustomersView,
         Self::CustomersManage,
         Self::ProductsView,
@@ -63,6 +65,7 @@ impl Permission {
         Self::InvoicesVoid,
         Self::InvoicesBulkExport,
         Self::InvoicesBoard,
+        Self::PosSell,
         Self::PaymentsView,
         Self::PaymentsRecord,
         Self::PaymentsReverse,
@@ -79,6 +82,7 @@ impl Permission {
     pub fn module(self) -> Option<Module> {
         match self {
             Self::InvoicesBoard => Some(Module::InvoiceKanban),
+            Self::PosSell => Some(Module::Pos),
             _ => None,
         }
     }
@@ -141,6 +145,7 @@ impl Role {
                     InvoicesVoid,
                     InvoicesBulkExport,
                     InvoicesBoard,
+                    PosSell,
                     PaymentsView,
                     PaymentsRecord,
                     PaymentsReverse,

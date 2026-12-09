@@ -9,7 +9,7 @@ use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod, PaymentPolicy,
     TenantUser, Unit,
 };
-use crate::support::money;
+use crate::support::{dates, money};
 
 /// A validated invoice in whole dirhams and thousandths, ready to save.
 pub struct Draft {
@@ -86,6 +86,20 @@ pub async fn create(member: &TenantUser, draft: Draft) -> laravel::Result<Invoic
     activity::log("invoice.created", Some(("invoice", invoice.id, invoice.number())), None).await;
 
     Ok(invoice)
+}
+
+/// A counter sale: an invoice created, finalized and paid in full in one step.
+pub async fn sell(member: &TenantUser, draft: Draft, method: PaymentMethod) -> laravel::Result<Invoice> {
+    let invoice = create(member, draft).await?;
+    let invoice = finalize(member, &invoice).await?;
+    let payment = NewPayment {
+        amount: invoice.balance(),
+        paid_at: dates::today(),
+        method,
+        reference: None,
+    };
+
+    record_payment(member, &invoice, payment).await
 }
 
 /// Replace an editable invoice's customer, dates, and lines. A final invoice can't drop below what's paid.

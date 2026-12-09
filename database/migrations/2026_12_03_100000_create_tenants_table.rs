@@ -24,6 +24,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("brand_color").default("#22b573");
             table.json("modules_available").default("[]");
             table.json("modules_enabled").default("[]");
+            table.json("pos_payment_methods").default("[]");
         })
         .await
 }

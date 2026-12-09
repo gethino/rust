@@ -8,7 +8,6 @@ import {
     Languages,
     LayoutDashboard,
     LogOut,
-    type LucideIcon,
     Menu,
     Moon,
     Package,
@@ -16,7 +15,9 @@ import {
     PanelLeftOpen,
     ReceiptText,
     Settings,
+    ShoppingCart,
     Sun,
+    type LucideIcon,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -54,6 +55,7 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
     {
         label: 'app.sales',
         items: [
+            { href: '/pos', label: 'app.pos', icon: ShoppingCart, permission: 'pos.sell' },
             { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
@@ -78,7 +80,12 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
                 href: '/settings',
                 label: 'app.settings',
                 icon: Settings,
-                permission: ['tenant.manage_settings', 'tenant.manage_members_roles', 'products.manage'],
+                permission: [
+                    'tenant.manage_settings',
+                    'tenant.manage_members_roles',
+                    'tenant.manage_modules',
+                    'products.manage',
+                ],
             },
         ],
     },

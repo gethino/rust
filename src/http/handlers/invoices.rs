@@ -312,20 +312,20 @@ struct PaymentRow {
 }
 
 #[derive(Serialize)]
-struct CustomerOption {
-    id: u64,
-    name: String,
-    company_name: Option<String>,
-    phone: String,
+pub(crate) struct CustomerOption {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) company_name: Option<String>,
+    pub(crate) phone: String,
 }
 
 #[derive(Serialize)]
-struct ProductOption {
-    id: u64,
-    name: String,
-    category: Option<String>,
-    unit_id: u64,
-    default_price: i64,
+pub(crate) struct ProductOption {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) category: Option<String>,
+    pub(crate) unit_id: u64,
+    pub(crate) default_price: i64,
 }
 
 #[derive(Serialize)]

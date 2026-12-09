@@ -106,14 +106,14 @@ async fn a_module_gives_its_permissions_only_while_it_is_active(app: Application
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .has_count("permissions", Permission::ALL.len() - 1);
+        .has_count("permissions", Permission::ALL.len() - 2);
 
     enable_module(&tenant, Module::InvoiceKanban).await?;
     app.get("/settings/roles/create")
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .has_count("permissions", Permission::ALL.len());
+        .has_count("permissions", Permission::ALL.len() - 1);
 
     Ok(())
 }

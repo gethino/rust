@@ -1,0 +1,299 @@
+import { router, usePage } from '@inertiajs/react';
+import { Check, Minus, Plus, Printer, Search, ShoppingCart, Trash2, UserRound } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { Combobox, searchable } from '@/components/Combobox';
+import {
+    AnchorButton,
+    Button,
+    Card,
+    EmptyState,
+    IconButton,
+    Input,
+    LinkButton,
+    Ltr,
+    Money,
+    Phone,
+} from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { useLocale } from '@/lib/i18n';
+import { formatMoney, formatQuantity, lineTotal, moneyInput } from '@/lib/money';
+import type { PaymentMethod } from '@/types';
+
+interface Customer {
+    id: number;
+    name: string;
+    company_name: string | null;
+    phone: string;
+}
+
+interface Product {
+    id: number;
+    name: string;
+    category: string | null;
+    unit_id: number;
+    default_price: number;
+}
+
+interface Props {
+    customers: Customer[];
+    products: Product[];
+    walk_in_id: number;
+    payment_methods: PaymentMethod[];
+}
+
+export default function Pos({ customers, products, walk_in_id, payment_methods }: Props) {
+    const { t, tMessage } = useLocale();
+    const { flash, props } = usePage();
+    const errors = props.errors as Record<string, string | undefined>;
+    const [search, setSearch] = useState('');
+    // Quantities in thousandths, keyed by product id; insertion order is the order on the receipt.
+    const [cart, setCart] = useState<Map<number, number>>(new Map());
+    const [customerId, setCustomerId] = useState(walk_in_id);
+    const [method, setMethod] = useState<PaymentMethod>(payment_methods[0] ?? 'cash');
+    const [processing, setProcessing] = useState(false);
+
+    const shown = useMemo(() => {
+        const terms = searchable(search).split(/\s+/).filter(Boolean);
+
+        return products.filter((product) =>
+            terms.every((term) => searchable(`${product.name} ${product.category ?? ''}`).includes(term)),
+        );
+    }, [products, search]);
+    const lines = [...cart].flatMap(([id, quantity]) => {
+        const product = products.find((candidate) => candidate.id === id);
+
+        return product ? [{ product, quantity, total: lineTotal(quantity, product.default_price) }] : [];
+    });
+    const total = lines.reduce((sum, line) => sum + line.total, 0n);
+    const customer = customers.find((candidate) => candidate.id === customerId);
+
+    const change = (id: number, delta: number) =>
+        setCart((current) => {
+            const next = new Map(current);
+            const quantity = (next.get(id) ?? 0) + delta;
+            if (quantity > 0) next.set(id, quantity);
+            else next.delete(id);
+
+            return next;
+        });
+
+    const charge = () =>
+        router.post(
+            '/pos/sales',
+            {
+                customer_id: customerId,
+                method,
+                items: lines.map((line) => ({ product_id: line.product.id, quantity: moneyInput(line.quantity) })),
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => {
+                    setCart(new Map());
+                    setCustomerId(walk_in_id);
+                },
+            },
+        );
+
+    const problem = errors.items ?? errors.method ?? errors.customer_id;
+
+    return (
+        <AppLayout title={t('pos.title')} subtitle={t('pos.subtitle')}>
+            {flash.sale && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft px-4 py-3 text-brand-text">
+                    <p className="flex items-center gap-2 font-medium">
+                        <Check aria-hidden className="size-5" />
+                        {t('pos.sold', { number: flash.sale.number })}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <AnchorButton
+                            href={`/invoices/${flash.sale.id}/html`}
+                            target="_blank"
+                            rel="noreferrer"
+                            variant="secondary"
+                            icon={Printer}
+                        >
+                            {t('pos.print')}
+                        </AnchorButton>
+                        <LinkButton href={`/invoices/${flash.sale.id}`} variant="secondary">
+                            {t('pos.open_invoice')}
+                        </LinkButton>
+                    </div>
+                </div>
+            )}
+
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                <Card>
+                    <div className="grid gap-4">
+                        <div className="relative">
+                            <Search
+                                aria-hidden
+                                className="pointer-events-none absolute inset-y-0 start-3 my-auto size-5 text-muted"
+                            />
+                            <Input
+                                type="search"
+                                className="ps-10"
+                                aria-label={t('pos.search')}
+                                placeholder={t('pos.search')}
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                            />
+                        </div>
+
+                        {products.length === 0 ? (
+                            <EmptyState icon={ShoppingCart}>{t('pos.no_products')}</EmptyState>
+                        ) : shown.length === 0 ? (
+                            <EmptyState icon={Search}>{t('app.no_results')}</EmptyState>
+                        ) : (
+                            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                                {shown.map((product) => (
+                                    <li key={product.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => change(product.id, 1000)}
+                                            className="grid h-full min-h-24 w-full content-between gap-2 rounded-xl border border-line bg-canvas p-3 text-start transition-colors hover:border-brand hover:bg-brand-soft"
+                                        >
+                                            <span>
+                                                <span className="block font-medium">{product.name}</span>
+                                                {product.category && (
+                                                    <span className="block text-xs text-muted">{product.category}</span>
+                                                )}
+                                            </span>
+                                            <span className="font-semibold text-brand-text">
+                                                <Money value={product.default_price} compact />
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </Card>
+
+                <Card title={t('pos.cart')} icon={ShoppingCart}>
+                    <div className="grid gap-4">
+                        <div className="grid gap-1.5">
+                            <span className="text-[13px] font-medium">{t('pos.customer')}</span>
+                            <Combobox
+                                items={customers}
+                                matches={(option, term) =>
+                                    searchable(`${option.name} ${option.company_name ?? ''}`).includes(term) ||
+                                    option.phone.includes(term.replace(/^0/, ''))
+                                }
+                                itemKey={(option) => option.id}
+                                renderItem={(option) => (
+                                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                        <span className="truncate font-medium">{option.name}</span>
+                                        <span className="text-xs text-muted">
+                                            <Phone phone={option.phone} />
+                                        </span>
+                                    </span>
+                                )}
+                                onSelect={(option) => setCustomerId(option.id)}
+                                selectedText={customer?.name}
+                                icon={UserRound}
+                                label={t('pos.customer')}
+                                placeholder={t('invoices.choose_customer')}
+                                empty={t('app.no_results')}
+                                compact
+                            />
+                        </div>
+
+                        {lines.length === 0 ? (
+                            <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+                                {t('pos.cart_empty')}
+                            </p>
+                        ) : (
+                            <ul className="divide-y divide-line">
+                                {lines.map(({ product, quantity, total: lineSum }) => (
+                                    <li key={product.id} className="grid gap-2 py-3 first:pt-0">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="min-w-0 font-medium">{product.name}</span>
+                                            <span className="font-semibold">
+                                                <Money value={Number(lineSum)} compact />
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2 text-sm text-muted">
+                                            <span>
+                                                <Ltr>
+                                                    {formatQuantity(quantity)} ×{' '}
+                                                    {formatMoney(product.default_price, true)}
+                                                </Ltr>
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <IconButton
+                                                    icon={Minus}
+                                                    label="−"
+                                                    onClick={() => change(product.id, -1000)}
+                                                />
+                                                <IconButton
+                                                    icon={Plus}
+                                                    label="+"
+                                                    onClick={() => change(product.id, 1000)}
+                                                />
+                                                <IconButton
+                                                    icon={Trash2}
+                                                    label={t('pos.clear')}
+                                                    onClick={() => change(product.id, -quantity)}
+                                                />
+                                            </span>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+
+                        <fieldset className="grid gap-1.5">
+                            <legend className="mb-1.5 text-[13px] font-medium">{t('pos.payment')}</legend>
+                            <div className="flex flex-wrap gap-2">
+                                {payment_methods.map((candidate) => (
+                                    <label
+                                        key={candidate}
+                                        className={`flex min-h-11 cursor-pointer items-center rounded-[10px] border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === candidate ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-canvas hover:bg-line/60'}`}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="method"
+                                            value={candidate}
+                                            checked={method === candidate}
+                                            onChange={() => setMethod(candidate)}
+                                            className="sr-only"
+                                        />
+                                        {t(`payments.method.${candidate}`)}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
+                        {problem && <p className="text-sm text-danger-text">{tMessage(problem)}</p>}
+
+                        <div className="flex items-center justify-between border-t border-line pt-4 text-lg font-semibold">
+                            <span>{t('invoices.total')}</span>
+                            <Money value={Number(total)} compact />
+                        </div>
+                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                            <Button
+                                type="button"
+                                icon={Check}
+                                disabled={processing || lines.length === 0}
+                                onClick={charge}
+                            >
+                                {t('pos.charge')}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={lines.length === 0}
+                                onClick={() => setCart(new Map())}
+                            >
+                                {t('pos.clear')}
+                            </Button>
+                        </div>
+                    </div>
+                </Card>
+            </div>
+        </AppLayout>
+    );
+}

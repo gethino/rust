@@ -13,6 +13,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("archived_at").nullable();
             table.timestamps();
             table.text("location").nullable();
+            table.boolean("is_walk_in").default(false);
 
             table.index(["archived_at", "name"]);
             table.index("phone");

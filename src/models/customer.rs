@@ -4,7 +4,8 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Permission, TenantUser};
+use crate::models::{Locale, Permission, TenantUser};
+use crate::support::phone;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -30,6 +31,29 @@ pub struct Customer {
     pub updated_at: Timestamp,
     /// A Google Maps link or a copied address. Last, as the column was added after the others.
     pub location: Option<String>,
+    /// The customer a counter sale bills when the buyer isn't named. One per business.
+    #[default]
+    pub is_walk_in: bool,
+}
+
+impl Customer {
+    /// The business's walk-in customer, created the first time a counter sale needs it.
+    pub async fn walk_in(locale: Locale) -> laravel::Result<Self> {
+        if let Some(customer) = Self::query().filter(Self::is_walk_in.eq(true)).first().await? {
+            return Ok(customer);
+        }
+
+        create!(Customer {
+            kind: CustomerKind::Person,
+            name: match locale {
+                Locale::Ar => "زبون عابر",
+                Locale::En => "Walk-in customer",
+            },
+            phone: phone::PLACEHOLDER,
+            is_walk_in: true,
+        })
+        .await
+    }
 }
 
 pub struct CustomerPolicy;
