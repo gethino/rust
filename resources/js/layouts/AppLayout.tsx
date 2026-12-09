@@ -435,9 +435,11 @@ function PageHeader({
                             <Icon aria-hidden className="size-[18px]" />
                         </span>
                     )}
-                    <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+                    <div className="min-w-0">
+                        <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+                        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+                    </div>
                 </div>
-                {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
             </div>
             {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto *:flex-1 sm:*:flex-none">{actions}</div>}
         </header>
