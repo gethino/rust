@@ -5,7 +5,6 @@ import {
     ChevronLeft,
     ChevronsUpDown,
     History,
-    KeyRound,
     Languages,
     LayoutDashboard,
     LogOut,
@@ -28,7 +27,7 @@ import Toasts from '@/components/Toasts';
 import { ConfirmHost } from '@/components/ConfirmDialog';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { Select } from '@/components/Select';
-import { IconButton, IconLink } from '@/components/ui';
+import { IconButton } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import type { Permission } from '@/types';
@@ -291,7 +290,6 @@ function UserCard({ collapsed }: { collapsed: boolean }) {
                 >
                     <Avatar name={auth?.name ?? ''} />
                 </Link>
-                <IconLink icon={KeyRound} label={t('account.password')} href="/account/password" />
                 <IconButton
                     icon={LogOut}
                     label={t('app.logout')}
@@ -317,7 +315,6 @@ function UserCard({ collapsed }: { collapsed: boolean }) {
                     </bdi>
                 </div>
             </Link>
-            <IconLink icon={KeyRound} label={t('account.password')} href="/account/password" />
             <IconButton
                 icon={LogOut}
                 label={t('app.logout')}
@@ -410,7 +407,7 @@ function Breadcrumb({ title, parent }: { title: string; parent?: { label: string
                     {separator}
                 </>
             )}
-            <span className="truncate font-semibold text-ink">{title}</span>
+            <span className="truncate">{title}</span>
         </nav>
     );
 }

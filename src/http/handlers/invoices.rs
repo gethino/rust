@@ -1,6 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::{Deserialize, Serialize};
@@ -8,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use crate::actions::invoices::{self, Draft, Line};
 use crate::http::handlers::{activities, invoice_html, invoice_pdfs};
 use crate::models::{
-    Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
-    PaymentPolicy, Permission, Product, StatusFilter, TenantUser, Unit,
+    Activity, Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
+    PaymentPolicy, Permission, Product, StatusFilter, TenantUser, Unit, User,
 };
 use crate::pdf::PdfTemplate;
 use crate::rules::Rejected;
@@ -212,6 +213,42 @@ impl From<Invoice> for InvoiceRow {
             total_amount: invoice.total_amount,
             amount_paid: invoice.amount_paid,
         }
+    }
+}
+
+/// Who made an invoice and who last edited it, for its page.
+#[derive(Serialize)]
+struct Authors {
+    created_by: Option<String>,
+    created_at: Timestamp,
+    edited_by: Option<String>,
+    edited_at: Option<Timestamp>,
+}
+
+impl Authors {
+    async fn of(invoice: &Invoice, tenant_id: u64) -> laravel::Result<Self> {
+        let created_by = User::find(invoice.created_by_user_id).await?.map(|user| user.name);
+        let edit = Activity::query()
+            .filter(
+                Activity::tenant_id.eq(tenant_id)
+                    & Activity::subject_type.eq("invoice")
+                    & Activity::subject_id.eq(invoice.id)
+                    & Activity::action.eq("invoice.updated"),
+            )
+            .order_by(Activity::id.desc())
+            .first()
+            .await?;
+        let edited_by = match edit.as_ref().and_then(|entry| entry.user_id) {
+            Some(id) => User::find(id).await?.map(|user| user.name),
+            None => None,
+        };
+
+        Ok(Self {
+            created_by,
+            created_at: invoice.created_at,
+            edited_by,
+            edited_at: edit.map(|entry| entry.created_at),
+        })
     }
 }
 
@@ -420,6 +457,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
     load_items(&mut invoice).await?;
     let (newer, older) = neighbors(&invoice).await?;
     let (tenant_id, invoice_id) = (member.tenant_id, invoice.id);
+    let authors = Authors::of(&invoice, tenant_id).await?;
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
     let html_url = match member.tenant.html_template {
         Some(_) => Some(route!(invoice_html::show, &invoice)?),
@@ -433,6 +471,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
             html_url,
             default_template => member.tenant.default_template,
             templates => PdfTemplate::ALL,
+            authors,
             invoice => InvoiceDetail::from(invoice),
             newer,
             older,

@@ -15,11 +15,17 @@ import {
     Undo2,
     UserRound,
 } from 'lucide-react';
-import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+    type CSSProperties,
+    type KeyboardEvent as ReactKeyboardEvent,
+    type ReactNode,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
-import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
     Badge,
@@ -57,6 +63,7 @@ interface Props {
     older: Neighbor | null;
     /** Null when the member may not view payments. */
     payments: PaymentRow[] | null;
+    authors: Authors;
     can: { update: boolean; finalize: boolean; cancel: boolean; record_payment: boolean; reverse_payment: boolean };
     payment_methods: PaymentMethod[];
     today: string;
@@ -67,8 +74,78 @@ interface Props {
     templates: PdfTemplate[];
 }
 
+interface Authors {
+    created_by: string | null;
+    created_at: string;
+    edited_by: string | null;
+    edited_at: string | null;
+}
+
+const interactive = 'input, textarea, select, button, a, [contenteditable=""], [contenteditable="true"], dialog[open]';
+
+/** Left and right arrows, or a horizontal swipe on a touch screen, step to the neighbouring invoices. */
+function useNeighbourKeys(left: string | undefined, right: string | undefined) {
+    useEffect(() => {
+        const go = (url: string | undefined) => url && router.visit(url);
+        const typing = (target: EventTarget | null) =>
+            target instanceof Element && target.closest(interactive) !== null;
+
+        const key = (event: KeyboardEvent) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || typing(event.target)) {
+                return;
+            }
+            if (event.key === 'ArrowLeft') {
+                go(left);
+            } else if (event.key === 'ArrowRight') {
+                go(right);
+            }
+        };
+
+        let start: { x: number; y: number } | null = null;
+        const scrolls = (target: EventTarget | null) => {
+            for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+                if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== 'visible') {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        const touchStart = (event: TouchEvent) => {
+            const touch = event.touches[0];
+            start =
+                event.touches.length === 1 && !typing(event.target) && !scrolls(event.target)
+                    ? { x: touch.clientX, y: touch.clientY }
+                    : null;
+        };
+        const touchEnd = (event: TouchEvent) => {
+            const touch = event.changedTouches[0];
+            if (!start) {
+                return;
+            }
+            const dx = touch.clientX - start.x;
+            const dy = touch.clientY - start.y;
+            start = null;
+            if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) {
+                go(dx > 0 ? left : right);
+            }
+        };
+
+        document.addEventListener('keydown', key);
+        document.addEventListener('touchstart', touchStart, { passive: true });
+        document.addEventListener('touchend', touchEnd, { passive: true });
+
+        return () => {
+            document.removeEventListener('keydown', key);
+            document.removeEventListener('touchstart', touchStart);
+            document.removeEventListener('touchend', touchEnd);
+        };
+    }, [left, right]);
+}
+
 export default function InvoiceShow({
     activity,
+    authors,
     invoice,
     newer,
     older,
@@ -86,6 +163,10 @@ export default function InvoiceShow({
     const Newer = dir === 'rtl' ? ChevronRight : ChevronLeft;
     const Older = dir === 'rtl' ? ChevronLeft : ChevronRight;
     const post = (url: string) => router.post(url, {}, { preserveScroll: true });
+    const newerUrl = newer ? `/invoices/${newer.id}` : undefined;
+    const olderUrl = older ? `/invoices/${older.id}` : undefined;
+    // The arrows point at the chevrons on screen: left is newer in English, older in Arabic.
+    useNeighbourKeys(dir === 'rtl' ? olderUrl : newerUrl, dir === 'rtl' ? newerUrl : olderUrl);
 
     return (
         <AppLayout
@@ -162,7 +243,7 @@ export default function InvoiceShow({
         >
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
                 <div className="grid content-start gap-4 sm:gap-6 lg:col-span-2">
-                    <Details invoice={invoice} />
+                    <Details invoice={invoice} authors={authors} />
                     <Items invoice={invoice} />
                     {payments !== null && invoice.status !== 'proforma' && (
                         <Payments payments={payments} canReverse={can.reverse_payment} />
@@ -331,7 +412,34 @@ function PdfButton({
     );
 }
 
-function Details({ invoice }: { invoice: InvoiceDetail }) {
+/** A torn-paper zigzag along the bottom edge. */
+const receiptEdge: CSSProperties = {
+    mask: 'conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 100% repeat-x',
+    WebkitMask:
+        'conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 100% repeat-x',
+};
+
+const statusTone = {
+    proforma: 'bg-info-text',
+    final: 'bg-warning-text',
+    paid: 'bg-brand-strong',
+    cancelled: 'bg-ink/70',
+} as const;
+
+function Stamp({ value }: { value: string }) {
+    const { locale } = useLocale();
+
+    return (
+        <span className="block text-xs font-normal text-muted">
+            {new Date(value).toLocaleString(locale === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+            })}
+        </span>
+    );
+}
+
+function Details({ invoice, authors }: { invoice: InvoiceDetail; authors: Authors }) {
     const { permissions } = usePage().props;
     const { t } = useLocale();
     const { customer } = invoice;
@@ -364,7 +472,10 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                     {customer.address && <p className="text-sm whitespace-pre-line text-muted">{customer.address}</p>}
                 </div>
 
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl bg-canvas px-4 py-3 sm:block sm:min-w-52 sm:text-end dark:bg-white/5">
+                <div
+                    className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-t-xl bg-canvas px-4 pt-3 pb-5 sm:block sm:min-w-52 sm:text-end dark:bg-white/5`}
+                    style={receiptEdge}
+                >
                     <p className="text-xs text-muted">{t('invoices.total')}</p>
                     <p className="text-xl font-bold">
                         <Money value={invoice.total_amount} compact currencyClassName="text-sm font-semibold" />
@@ -374,9 +485,13 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                             {t('invoices.balance')}: <Money value={invoice.balance} compact />
                         </p>
                     )}
-                    <div className="mt-2 sm:flex sm:justify-end">
-                        <StatusBadge status={invoice.status} />
-                    </div>
+                    <p className="mt-1 sm:mt-2">
+                        <span
+                            className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-bold text-white ${statusTone[invoice.status]}`}
+                        >
+                            {t(`invoices.status.${invoice.status}`)}
+                        </span>
+                    </p>
                 </div>
             </div>
 
@@ -392,6 +507,18 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                 {invoice.invoice_number && (
                     <Fact label={t('invoices.proforma_number')}>
                         <Ltr>{invoice.proforma_number}</Ltr>
+                    </Fact>
+                )}
+                {authors.created_by && (
+                    <Fact label={t('invoices.created_by')}>
+                        {authors.created_by}
+                        <Stamp value={authors.created_at} />
+                    </Fact>
+                )}
+                {authors.edited_by && authors.edited_at && (
+                    <Fact label={t('invoices.edited_by')}>
+                        {authors.edited_by}
+                        <Stamp value={authors.edited_at} />
                     </Fact>
                 )}
             </dl>
@@ -431,9 +558,14 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                             </tr>
                         </thead>
                         <tbody>
-                            {invoice.items.map((item) => (
+                            {invoice.items.map((item, index) => (
                                 <tr key={item.id}>
-                                    <td className={`${td} font-medium`}>{item.description}</td>
+                                    <td className={`${td} font-medium`}>
+                                        <span className="me-3 inline-block min-w-5 text-xs font-normal text-muted/50 tabular-nums">
+                                            {index + 1}
+                                        </span>
+                                        {item.description}
+                                    </td>
                                     <td className={`${td} whitespace-nowrap`}>{quantity(item)}</td>
                                     <td className={`${td} text-end`}>
                                         <Ltr>{formatMoney(item.unit_price)}</Ltr>
@@ -446,9 +578,12 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                         </tbody>
                     </table>
                 }
-                cards={invoice.items.map((item) => (
+                cards={invoice.items.map((item, index) => (
                     <ItemCard key={item.id}>
-                        <p className="font-semibold">{item.description}</p>
+                        <p className="font-semibold">
+                            <span className="me-2 text-xs font-normal text-muted/50 tabular-nums">{index + 1}</span>
+                            {item.description}
+                        </p>
                         <div className="flex items-end justify-between gap-3 text-sm">
                             <span className="text-muted">
                                 {quantity(item)} × <Ltr>{formatMoney(item.unit_price)}</Ltr>
@@ -491,14 +626,14 @@ function Totals({ invoice }: { invoice: InvoiceDetail }) {
                 {issued && (
                     <>
                         <Line label={t('invoices.paid')} amount={invoice.amount_paid} />
-                        <div
-                            className={`flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 ${invoice.balance > 0 ? 'bg-warning-soft text-warning-text' : 'bg-brand-soft text-brand-text'}`}
-                        >
-                            <dt className="font-semibold">{t('invoices.balance')}</dt>
-                            <dd className="text-lg font-bold">
-                                <Ltr>{formatMoney(invoice.balance, true)}</Ltr>
-                            </dd>
-                        </div>
+                        {invoice.balance > 0 && (
+                            <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-warning-soft px-3 text-warning-text">
+                                <dt className="font-semibold">{t('invoices.balance')}</dt>
+                                <dd className="text-lg font-bold">
+                                    <Ltr>{formatMoney(invoice.balance, true)}</Ltr>
+                                </dd>
+                            </div>
+                        )}
                     </>
                 )}
             </dl>
