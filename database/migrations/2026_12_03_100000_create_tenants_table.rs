@@ -22,6 +22,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("disabled_at").nullable();
             table.timestamps();
             table.string("brand_color").default("#22b573");
+            table.json("modules_available").default("[]");
+            table.json("modules_enabled").default("[]");
         })
         .await
 }

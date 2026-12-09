@@ -1,6 +1,6 @@
 import { Plus, ReceiptText } from 'lucide-react';
 
-import { InvoiceList, statusTabs } from '@/components/InvoiceList';
+import { InvoiceList, statusTabs, ViewSwitch } from '@/components/InvoiceList';
 import { LayoutSwitch, SortSelect, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
@@ -13,9 +13,10 @@ interface Props {
     invoices: Paginator<InvoiceRow>;
     filters: { q: string; status: 'all' | InvoiceStatus; sort: string | null; dir: 'asc' | 'desc' | null };
     can_create: boolean;
+    can_board: boolean;
 }
 
-export default function InvoicesIndex({ invoices, filters, can_create }: Props) {
+export default function InvoicesIndex({ invoices, filters, can_create, can_board }: Props) {
     const { t } = useLocale();
     const [layout, setLayout] = useListLayout();
     const order = { sort: filters.sort ?? 'date', dir: filters.dir ?? 'desc' } as const;
@@ -26,11 +27,14 @@ export default function InvoicesIndex({ invoices, filters, can_create }: Props) 
             title={t('invoices.title')}
             subtitle={t('invoices.subtitle')}
             actions={
-                can_create && (
-                    <LinkButton href="/invoices/create" icon={Plus}>
-                        {t('invoices.new')}
-                    </LinkButton>
-                )
+                <>
+                    {can_board && <ViewSwitch active="list" />}
+                    {can_create && (
+                        <LinkButton href="/invoices/create" icon={Plus}>
+                            {t('invoices.new')}
+                        </LinkButton>
+                    )}
+                </>
             }
         >
             <Card flush>

@@ -1,0 +1,175 @@
+import { router } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+
+import { confirmAction } from '@/components/ConfirmDialog';
+import { InvoiceNumber, invoiceStatuses, StatusBadge, ViewSwitch } from '@/components/InvoiceList';
+import { Button, Ltr, LinkButton, Money } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { useLocale } from '@/lib/i18n';
+import type { InvoiceRow, InvoiceStatus } from '@/types';
+
+interface Column {
+    status: InvoiceStatus;
+    total: number;
+    invoices: InvoiceRow[];
+}
+
+interface Props {
+    columns: Column[];
+    can: { finalize: boolean; cancel: boolean; record_payment: boolean };
+    can_create: boolean;
+}
+
+export default function InvoiceBoard({ columns, can, can_create }: Props) {
+    const { t } = useLocale();
+    const [dragging, setDragging] = useState<InvoiceRow | null>(null);
+    const [over, setOver] = useState<InvoiceStatus | null>(null);
+
+    const finalize = (invoice: InvoiceRow) =>
+        confirmAction(
+            t('invoices.finalize_confirm', { number: invoice.number }),
+            () => router.post(`/invoices/${invoice.id}/finalization`),
+            { confirmLabel: t('invoices.finalize') },
+        );
+    const cancel = (invoice: InvoiceRow) =>
+        confirmAction(
+            t('invoices.cancel_confirm', { number: invoice.number }),
+            () => router.post(`/invoices/${invoice.id}/cancellation`),
+            { confirmLabel: t('invoices.cancel'), danger: true },
+        );
+    const pay = (invoice: InvoiceRow) => router.visit(`/invoices/${invoice.id}`);
+
+    const canCancel = (invoice: InvoiceRow) =>
+        can.cancel && invoice.amount_paid === 0 && (invoice.status === 'proforma' || invoice.status === 'final');
+    const canFinalize = (invoice: InvoiceRow) => can.finalize && invoice.status === 'proforma';
+    const canPay = (invoice: InvoiceRow) => can.record_payment && invoice.status === 'final';
+
+    /** What dropping the dragged card on a column does; nothing for moves the invoice lifecycle doesn't allow. */
+    const move = (invoice: InvoiceRow, to: InvoiceStatus): (() => void) | null => {
+        if (to === 'final' && canFinalize(invoice)) return () => finalize(invoice);
+        if (to === 'paid' && canPay(invoice)) return () => pay(invoice);
+        if (to === 'cancelled' && canCancel(invoice)) return () => cancel(invoice);
+
+        return null;
+    };
+
+    return (
+        <AppLayout
+            title={t('invoices.title')}
+            subtitle={t('board.drag_hint')}
+            actions={
+                <>
+                    <ViewSwitch active="board" />
+                    {can_create && (
+                        <LinkButton href="/invoices/create" icon={Plus}>
+                            {t('invoices.new')}
+                        </LinkButton>
+                    )}
+                </>
+            }
+        >
+            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-4">
+                {invoiceStatuses.map((status) => {
+                    const column = columns.find((candidate) => candidate.status === status)!;
+                    const droppable = dragging !== null && move(dragging, status) !== null;
+
+                    return (
+                        <section
+                            key={status}
+                            aria-label={t(`invoices.status.${status}`)}
+                            onDragOver={(event) => {
+                                if (droppable) {
+                                    event.preventDefault();
+                                    setOver(status);
+                                }
+                            }}
+                            onDragLeave={() => setOver((current) => (current === status ? null : current))}
+                            onDrop={(event) => {
+                                event.preventDefault();
+                                setOver(null);
+                                if (dragging) move(dragging, status)?.();
+                                setDragging(null);
+                            }}
+                            className={`flex w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-canvas p-2 lg:w-auto ${over === status ? 'border-brand' : 'border-line'}`}
+                        >
+                            <header className="flex items-center justify-between px-2 py-1">
+                                <StatusBadge status={status} />
+                                <span className="text-sm text-muted">
+                                    <Ltr>{column.total}</Ltr>
+                                </span>
+                            </header>
+
+                            {column.invoices.length === 0 && (
+                                <p className="px-2 py-6 text-center text-sm text-muted">{t('board.empty')}</p>
+                            )}
+
+                            {column.invoices.map((invoice) => (
+                                <article
+                                    key={invoice.id}
+                                    draggable
+                                    onDragStart={() => setDragging(invoice)}
+                                    onDragEnd={() => {
+                                        setDragging(null);
+                                        setOver(null);
+                                    }}
+                                    className="grid gap-2 rounded-xl border border-line bg-surface p-3"
+                                >
+                                    <div className="grid gap-0.5">
+                                        <InvoiceNumber invoice={invoice} />
+                                        <span className="truncate font-medium">{invoice.customer_name}</span>
+                                    </div>
+                                    <div className="flex items-end justify-between gap-2 text-sm">
+                                        <span className="text-muted">
+                                            <Ltr>{invoice.issue_date}</Ltr>
+                                        </span>
+                                        <span className="text-end">
+                                            <span className="block font-semibold">
+                                                <Money value={invoice.total_amount} compact />
+                                            </span>
+                                            {invoice.status === 'final' && (
+                                                <span className="block text-xs font-semibold text-warning-text">
+                                                    {t('invoices.balance')}:{' '}
+                                                    <Money value={invoice.total_amount - invoice.amount_paid} compact />
+                                                </span>
+                                            )}
+                                        </span>
+                                    </div>
+                                    {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
+                                        <div className="flex flex-wrap gap-2">
+                                            {canFinalize(invoice) && (
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    onClick={() => finalize(invoice)}
+                                                >
+                                                    {t('invoices.finalize')}
+                                                </Button>
+                                            )}
+                                            {canPay(invoice) && (
+                                                <Button type="button" variant="secondary" onClick={() => pay(invoice)}>
+                                                    {t('board.pay')}
+                                                </Button>
+                                            )}
+                                            {canCancel(invoice) && (
+                                                <Button type="button" variant="ghost" onClick={() => cancel(invoice)}>
+                                                    {t('invoices.cancel')}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    )}
+                                </article>
+                            ))}
+
+                            {column.total > column.invoices.length && (
+                                <p className="px-2 py-1 text-xs text-muted">
+                                    {t('board.more', { shown: column.invoices.length, total: column.total })}
+                                </p>
+                            )}
+                        </section>
+                    );
+                })}
+            </div>
+        </AppLayout>
+    );
+}

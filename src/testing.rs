@@ -6,7 +6,7 @@ use laravel::model::create;
 
 use crate::actions;
 use crate::actions::invoices::{Draft, Line};
-use crate::models::{Customer, Invoice, Locale, Permission, Role, Tenant, TenantUser, User};
+use crate::models::{Customer, Invoice, Locale, Module, Permission, Role, Tenant, TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -94,6 +94,18 @@ pub async fn join(tenant: &Tenant, user: &User, role: &str) -> laravel::Result<T
         role_id: role.id
     })
     .await
+}
+
+/// Make `module` available to the tenant and turn it on, as the platform admin and then the owner would.
+pub async fn enable_module(tenant: &Tenant, module: Module) -> laravel::Result<()> {
+    let mut tenant = tenant.clone();
+    laravel::model::update!(tenant {
+        modules_available: laravel::db::Json(vec![module]),
+        modules_enabled: laravel::db::Json(vec![module]),
+    })
+    .await?;
+
+    Ok(())
 }
 
 /// Run `work` against the tenant's own database, as a request inside that tenant would.

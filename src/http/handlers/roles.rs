@@ -35,7 +35,7 @@ pub async fn create() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "settings/roles/Form",
-        props! { role => None::<Role>, permissions => Permission::ALL },
+        props! { role => None::<Role>, permissions => available(&member) },
     ))
 }
 
@@ -64,7 +64,7 @@ pub async fn edit(role: Role) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "settings/roles/Form",
-        props! { role => Some(role), permissions => Permission::ALL },
+        props! { role => Some(role), permissions => available(&member) },
     ))
 }
 
@@ -96,6 +96,13 @@ pub async fn destroy(role: Role) -> laravel::Result<Redirect> {
     activity::log("role.deleted", Some(("role", id, &name)), None).await;
 
     Ok(redirect!(index))
+}
+
+fn available(member: &TenantUser) -> Vec<Permission> {
+    Permission::ALL
+        .into_iter()
+        .filter(|permission| permission.is_active_for(&member.tenant))
+        .collect()
 }
 
 async fn is_taken(tenant_id: u64, name: &str, except: Option<u64>) -> laravel::Result<bool> {

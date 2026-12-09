@@ -2,11 +2,12 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { Copy, LogIn, MailPlus, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 
+import { Toggle } from '@/components/Toggle';
 import GeneratedPassword from '@/components/GeneratedPassword';
 import InvitationLink from '@/components/InvitationLink';
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { useLocale } from '@/lib/i18n';
+import { type TranslationKey, useLocale } from '@/lib/i18n';
 import type { Locale } from '@/types';
 
 interface Props {
@@ -17,13 +18,15 @@ interface Props {
         locale: Locale;
         disabledAt: string | null;
         createdAt: string;
+        modules: string[];
     };
+    modules: string[];
     members: { id: number; name: string; email: string; roleName: string }[];
     roles: { id: number; name: string }[];
     invitations: { id: number; email: string; roleName: string; expiresAt: string; pending: boolean; url: string }[];
 }
 
-export default function Company({ company, members, invitations, roles }: Props) {
+export default function Company({ company, modules, members, invitations, roles }: Props) {
     const { locale, t, tRole } = useLocale();
     const { flash } = usePage();
     const date = (value: string) => new Date(value).toLocaleDateString(locale === 'ar' ? 'ar-LY' : 'en-GB');
@@ -69,6 +72,19 @@ export default function Company({ company, members, invitations, roles }: Props)
                                     <option value="en">English</option>
                                 </Select>
                             </Field>
+                            <fieldset className="sm:col-span-2">
+                                <legend className="text-sm font-semibold text-muted">{t('companies.modules')}</legend>
+                                <p className="text-sm text-muted">{t('companies.modules_hint')}</p>
+                                {modules.map((module) => (
+                                    <Toggle
+                                        key={module}
+                                        name="modules[]"
+                                        value={module}
+                                        label={t(`module.${module}` as TranslationKey)}
+                                        defaultChecked={company.modules.includes(module)}
+                                    />
+                                ))}
+                            </fieldset>
                             <div className="flex items-center gap-3 sm:col-span-2">
                                 <Button disabled={processing}>{t('account.save')}</Button>
                                 <Badge tone={company.disabledAt ? 'danger' : 'success'}>

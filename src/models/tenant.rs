@@ -1,4 +1,5 @@
 use laravel::auth::policy;
+use laravel::db::Json;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -13,6 +14,17 @@ pub enum Locale {
     #[default]
     Ar,
     En,
+}
+
+/// An optional feature. The platform admin makes it available to a tenant; the tenant's owner then turns it on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Module {
+    InvoiceKanban,
+}
+
+impl Module {
+    pub const ALL: [Self; 1] = [Self::InvoiceKanban];
 }
 
 #[model(connection = "central")]
@@ -44,6 +56,10 @@ pub struct Tenant {
     /// The accent color of the business's screens, `#rrggbb`. Last, as the column was added after the others.
     #[default]
     pub brand_color: String,
+    #[default]
+    pub modules_available: Json<Vec<Module>>,
+    #[default]
+    pub modules_enabled: Json<Vec<Module>>,
 }
 
 impl Tenant {
@@ -54,6 +70,10 @@ impl Tenant {
     pub fn is_disabled(&self) -> bool {
         self.disabled_at.is_some()
     }
+
+    pub fn has(&self, module: Module) -> bool {
+        self.modules_available.contains(&module) && self.modules_enabled.contains(&module)
+    }
 }
 
 pub struct TenantPolicy;
@@ -62,6 +82,10 @@ pub struct TenantPolicy;
 impl TenantPolicy {
     pub fn update(member: &TenantUser, tenant: &Tenant) -> bool {
         member.tenant_id == tenant.id && member.can_do(Permission::TenantManageSettings)
+    }
+
+    pub fn manage_modules(member: &TenantUser, tenant: &Tenant) -> bool {
+        member.tenant_id == tenant.id && member.can_do(Permission::TenantManageModules)
     }
 }
 

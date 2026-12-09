@@ -373,6 +373,7 @@ pub async fn index(Query(filters): Query<InvoiceFilters>) -> laravel::Result<Pag
             invoices,
             filters,
             can_create => member.can_do(Permission::InvoicesCreateEdit),
+            can_board => member.authorize(InvoicePolicy::board, ()).await.is_ok(),
         },
     ))
 }

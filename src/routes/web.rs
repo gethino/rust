@@ -5,11 +5,11 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     activities, companies, company, company_invitations, company_logos, company_members, current_tenant,
     customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
-    invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
-    invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members, new_passwords,
-    password_resets, payment_reversals, payments, products, report_customers, report_ledger, report_pdfs,
-    report_profit_loss, report_summary, reports, roles, searches, sessions, settings, units, user_passwords,
-    user_profiles,
+    invitation_acceptances, invitation_resends, invitations, invoice_board, invoice_cancellations, invoice_exports,
+    invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members, modules,
+    new_passwords, password_resets, payment_reversals, payments, products, report_customers, report_ledger,
+    report_pdfs, report_profit_loss, report_summary, reports, roles, searches, sessions, settings, units,
+    user_passwords, user_profiles,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -80,6 +80,7 @@ pub fn routes(route: &mut Router) {
 
             route.get("/invoices", invoices::index);
             route.get("/invoices/create", invoices::create);
+            route.get("/invoices/board", invoice_board::show);
             route.post("/invoices", invoices::store);
             route.get("/invoices/{invoice}", invoices::show);
             route.get("/invoices/{invoice}/edit", invoices::edit);
@@ -130,6 +131,9 @@ pub fn routes(route: &mut Router) {
                 route.post("/invitations", invitations::store);
                 route.delete("/invitations/{tenant_invitation}", invitations::destroy);
                 route.post("/invitations/{tenant_invitation}/resend", invitation_resends::store);
+
+                route.get("/modules", modules::index);
+                route.put("/modules", modules::update);
 
                 route.get("/roles", roles::index);
                 route.get("/roles/create", roles::create);

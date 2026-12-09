@@ -198,6 +198,10 @@ impl InvoicePolicy {
         member.can_do(Permission::InvoicesCreateEdit)
     }
 
+    pub fn board(member: &TenantUser) -> bool {
+        member.can_do(Permission::InvoicesView) && member.can_do(Permission::InvoicesBoard)
+    }
+
     pub fn update(member: &TenantUser, invoice: &Invoice) -> Access {
         if !member.can_do(Permission::InvoicesCreateEdit) {
             return Access::from(false);
