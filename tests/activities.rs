@@ -1,5 +1,5 @@
 use app::models::{Activity, OWNER, User};
-use app::testing::{final_invoice, member_of_new_tenant};
+use app::testing::{final_invoice, member, member_of_new_tenant};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -153,8 +153,12 @@ async fn super_admins_see_platform_activity_and_impersonation_is_attributed(app:
     let admin = User::factory().super_admin().create().await?;
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
 
+    let membership = member(&tenant, &owner).await?;
     let response = app
-        .post(format!("/admin/companies/{}/impersonation", tenant.id))
+        .post(format!(
+            "/admin/companies/{}/members/{}/impersonation",
+            tenant.id, membership.id
+        ))
         .acting_as(&admin)
         .await;
     response.assert_redirect();

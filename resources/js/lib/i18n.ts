@@ -351,7 +351,6 @@ const en = {
     'impersonation.stop': 'Stop impersonating',
     'flash.company_disabled': 'Company disabled.',
     'flash.company_enabled': 'Company enabled.',
-    'flash.no_owner': 'This company has no owner yet, so there is no one to impersonate.',
     'error.company_disabled': 'This company is disabled. Contact the platform administrator.',
 
     'members.title': 'Members',
@@ -479,8 +478,6 @@ const en = {
     'account.save': 'Save',
     'companies.details': 'Company details',
     'companies.members': 'Members',
-    'companies.modules': 'Modules',
-    'companies.modules_hint': 'The modules this company may turn on. Its owner decides which of them to use.',
     'companies.invite_owner': 'Invite an owner',
     'members.resend': 'Resend',
     'companies.owner_mode': 'Owner setup',
@@ -986,7 +983,6 @@ const ar: Record<keyof typeof en, string> = {
     'impersonation.stop': 'إيقاف الانتحال',
     'flash.company_disabled': 'تم تعطيل الشركة.',
     'flash.company_enabled': 'تم تفعيل الشركة.',
-    'flash.no_owner': 'لا يوجد مالك لهذه الشركة بعد، فلا أحد للدخول باسمه.',
     'error.company_disabled': 'هذه الشركة معطّلة. تواصل مع مسؤول المنصة.',
 
     'members.title': 'الأعضاء',
@@ -1114,8 +1110,6 @@ const ar: Record<keyof typeof en, string> = {
     'account.save': 'حفظ',
     'companies.details': 'بيانات الشركة',
     'companies.members': 'الأعضاء',
-    'companies.modules': 'الوحدات',
-    'companies.modules_hint': 'الوحدات التي يمكن لهذه الشركة تفعيلها. يقرر مالكها أيها يستخدم.',
     'companies.invite_owner': 'دعوة مالك',
     'members.resend': 'إعادة الإرسال',
     'companies.owner_mode': 'إعداد المالك',

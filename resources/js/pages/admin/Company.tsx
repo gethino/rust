@@ -36,18 +36,6 @@ export default function Company({ company, modules, members, invitations, roles 
             title={company.name}
             subtitle={`${company.slug} · ${t('companies.created_at')}: ${date(company.createdAt)}`}
             parent={{ label: t('companies.title'), href: '/admin/companies' }}
-            actions={
-                !company.disabledAt && (
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        icon={LogIn}
-                        onClick={() => router.post(`/admin/companies/${company.id}/impersonation`)}
-                    >
-                        {t('companies.impersonate')}
-                    </Button>
-                )
-            }
         >
             {typeof flash.invitation_url === 'string' && <InvitationLink url={flash.invitation_url} />}
             {typeof flash.generated_password === 'string' && (
@@ -73,8 +61,10 @@ export default function Company({ company, modules, members, invitations, roles 
                                 </Select>
                             </Field>
                             <fieldset className="sm:col-span-2">
-                                <legend className="text-sm font-semibold text-muted">{t('companies.modules')}</legend>
-                                <p className="text-sm text-muted">{t('companies.modules_hint')}</p>
+                                <legend className="text-sm font-semibold text-muted">Modules</legend>
+                                <p className="text-sm text-muted">
+                                    The modules this company may turn on. Its owner decides which to use.
+                                </p>
                                 {modules.map((module) => (
                                     <Toggle
                                         key={module}
@@ -109,7 +99,23 @@ export default function Company({ company, modules, members, invitations, roles 
                                     <Ltr>{member.email}</Ltr>
                                 </p>
                             </div>
-                            <Badge>{tRole(member.roleName)}</Badge>
+                            <div className="flex items-center gap-2">
+                                <Badge>{tRole(member.roleName)}</Badge>
+                                {!company.disabledAt && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        icon={LogIn}
+                                        onClick={() =>
+                                            router.post(
+                                                `/admin/companies/${company.id}/members/${member.id}/impersonation`,
+                                            )
+                                        }
+                                    >
+                                        {t('companies.impersonate')}
+                                    </Button>
+                                )}
+                            </div>
                         </li>
                     ))}
                 </ul>

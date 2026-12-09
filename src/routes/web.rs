@@ -53,7 +53,10 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/companies/{tenant}/members", company_members::store);
             route.post("/admin/companies/{tenant}/disabled", disabled_companies::store);
             route.delete("/admin/companies/{tenant}/disabled", disabled_companies::destroy);
-            route.post("/admin/companies/{tenant}/impersonation", impersonations::store);
+            route.post(
+                "/admin/companies/{tenant}/members/{tenant_user}/impersonation",
+                impersonations::store,
+            );
         });
 
         route.middleware(resolve_tenant).group(|route| {

@@ -6,7 +6,7 @@ import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
 /** Flash messages that report something that did not work rather than something that did. */
-const failures = new Set(['no_owner']);
+const failures = new Set<string>();
 
 // Our colour tokens flip with the theme, so the toasts follow dark mode without a second palette.
 const colors = {
