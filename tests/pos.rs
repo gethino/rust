@@ -141,7 +141,7 @@ async fn owners_choose_the_extra_payment_methods(app: Application) -> laravel::R
     let tenant = Tenant::find_or_fail(tenant.id).await?;
     assert_eq!(
         tenant.pos_methods(),
-        [PaymentMethod::Cash, PaymentMethod::Cheque, PaymentMethod::Card]
+        [PaymentMethod::Cash, PaymentMethod::Card, PaymentMethod::Cheque]
     );
 
     Ok(())
