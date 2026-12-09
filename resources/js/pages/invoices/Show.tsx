@@ -24,7 +24,6 @@ import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
     Badge,
     Button,
-    AnchorButton,
     Card,
     EmptyState,
     Field,
@@ -121,11 +120,6 @@ export default function InvoiceShow({
                         templates={templates}
                         defaultTemplate={default_template}
                     />
-                    {can.record_payment && invoice.balance > 0 && (
-                        <AnchorButton href="#record-payment" icon={Banknote}>
-                            {t('payments.record')}
-                        </AnchorButton>
-                    )}
                     {can.update && (
                         <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
                             {t('app.edit')}
@@ -177,9 +171,7 @@ export default function InvoiceShow({
                 <div className="grid content-start gap-4 sm:gap-6">
                     <Totals invoice={invoice} />
                     {can.record_payment && invoice.balance > 0 && (
-                        <div id="record-payment" className="scroll-mt-20">
-                            <RecordPayment invoice={invoice} methods={payment_methods} today={today} />
-                        </div>
+                        <RecordPayment invoice={invoice} methods={payment_methods} today={today} />
                     )}
                 </div>
             </div>
