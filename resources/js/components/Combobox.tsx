@@ -2,6 +2,8 @@ import type { LucideIcon } from 'lucide-react';
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { usePortalRoot } from '@/components/PortalRoot';
+
 import { nameCase } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 
@@ -102,6 +104,7 @@ export function Combobox<T>({
     const free = text !== undefined;
     const [query, setQuery] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    const portalRoot = usePortalRoot();
     const listStyle = useListPosition(input, open);
     // -1 until the user types or arrows to an option, so a bare Enter picks nothing by accident.
     const [active, setActive] = useState(-1);
@@ -220,7 +223,7 @@ export function Combobox<T>({
                             ))
                         )}
                     </ul>,
-                    document.body,
+                    portalRoot ?? document.body,
                 )}
         </div>
     );

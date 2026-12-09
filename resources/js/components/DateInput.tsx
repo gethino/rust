@@ -2,6 +2,8 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ChangeEvent, type ComponentProps, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { usePortalRoot } from '@/components/PortalRoot';
+
 import { useFloating } from '@/components/useFloating';
 import { formatMonth } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
@@ -45,6 +47,7 @@ export function DateInput({
     const today = iso(now.getFullYear(), now.getMonth(), now.getDate());
     const [open, setOpen] = useState(false);
     const [view, setView] = useState<[number, number]>([0, 0]);
+    const portalRoot = usePortalRoot();
     const place = useFloating(button, open, dir, 288, 332);
 
     const show = () => {
@@ -173,7 +176,7 @@ export function DateInput({
                             )}
                         </div>
                     </div>,
-                    document.body,
+                    portalRoot ?? document.body,
                 )}
         </>
     );

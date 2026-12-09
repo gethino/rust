@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { usePortalRoot } from '@/components/PortalRoot';
+
 import { useFloating } from '@/components/useFloating';
 import { useLocale } from '@/lib/i18n';
 
@@ -71,6 +73,7 @@ export function Select({
     const selected = choices.find((choice) => choice.value === current);
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(-1);
+    const portalRoot = usePortalRoot();
     const place = useFloating(button, open, dir);
 
     const choose = (choice: Choice) => {
@@ -171,7 +174,7 @@ export function Select({
                             </li>
                         ))}
                     </ul>,
-                    document.body,
+                    portalRoot ?? document.body,
                 )}
         </>
     );
