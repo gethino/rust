@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
+import { Ban, BadgeCheck, Banknote, ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
@@ -181,7 +181,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                         <span className="truncate font-medium">{invoice.customer_name}</span>
                                         <div className="flex items-center justify-between gap-2 text-xs text-muted">
                                             <Ltr>{invoice.issue_date}</Ltr>
-                                            {invoice.status === 'final' && (
+                                            {invoice.status === 'final' && !canPay(invoice) && (
                                                 <span className="font-semibold text-warning-text">
                                                     {t('invoices.balance')}:{' '}
                                                     <Money value={invoice.total_amount - invoice.amount_paid} compact />
@@ -194,6 +194,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                                     <Button
                                                         type="button"
                                                         variant="secondary"
+                                                        icon={BadgeCheck}
                                                         onClick={() => finalize(invoice)}
                                                     >
                                                         {t('invoices.finalize')}
@@ -203,15 +204,23 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                                     <Button
                                                         type="button"
                                                         variant="secondary"
+                                                        icon={Banknote}
                                                         onClick={() => pay(invoice)}
                                                     >
-                                                        {t('board.pay')}
+                                                        <span>
+                                                            {t('board.pay')} ·{' '}
+                                                            <Money
+                                                                value={invoice.total_amount - invoice.amount_paid}
+                                                                compact
+                                                            />
+                                                        </span>
                                                     </Button>
                                                 )}
                                                 {canCancel(invoice) && (
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
+                                                        icon={Ban}
                                                         onClick={() => cancel(invoice)}
                                                     >
                                                         {t('invoices.cancel')}

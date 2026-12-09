@@ -1,10 +1,11 @@
 import { Form } from '@inertiajs/react';
 import { Check } from 'lucide-react';
+import { useState } from 'react';
 
 import { MethodPicker } from '@/components/MethodPicker';
-import { Button, Field, Input, MoneyInput } from '@/components/ui';
+import { Button, Field, Input, Money, MoneyInput } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
-import { decimalInput, moneyInput } from '@/lib/money';
+import { decimalInput, moneyInput, parseMilli } from '@/lib/money';
 import type { PaymentMethod } from '@/types';
 
 /** Records a payment against an invoice; the amount starts at the balance still owed. */
@@ -21,6 +22,8 @@ export function PaymentForm({
     onSuccess?: () => void;
 }) {
     const { t } = useLocale();
+    const [amount, setAmount] = useState(moneyInput(invoice.balance));
+    const collecting = parseMilli(amount) ?? 0;
 
     return (
         // Remount after each payment so the amount starts from the new balance.
@@ -41,6 +44,7 @@ export function PaymentForm({
                             name="amount"
                             defaultValue={moneyInput(invoice.balance)}
                             onFocus={(event) => event.target.select()}
+                            onChange={(event) => setAmount(event.target.value)}
                             className="min-h-12 text-lg font-semibold tabular-nums"
                             required
                             autoFocus={Boolean(onSuccess)}
@@ -54,7 +58,15 @@ export function PaymentForm({
                         <Input name="reference" maxLength={100} />
                     </Field>
                     <Button icon={Check} disabled={processing}>
-                        {t('payments.record')}
+                        <span>
+                            {t('payments.record')}
+                            {collecting > 0 && (
+                                <>
+                                    {' · '}
+                                    <Money value={collecting} compact />
+                                </>
+                            )}
+                        </span>
                     </Button>
                 </>
             )}

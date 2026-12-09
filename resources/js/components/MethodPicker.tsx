@@ -1,10 +1,17 @@
-import { MoreHorizontal } from 'lucide-react';
+import { Banknote, CreditCard, FileText, Landmark, type LucideIcon, MoreHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { useLocale } from '@/lib/i18n';
 import type { PaymentMethod } from '@/types';
 
 const everyday: PaymentMethod[] = ['cash', 'card'];
+
+export const methodIcons: Record<PaymentMethod, LucideIcon> = {
+    cash: Banknote,
+    card: CreditCard,
+    cheque: FileText,
+    bank_transfer: Landmark,
+};
 
 /** Every method shows when there is room for it; in a narrow space the less common ones fold into a three-dots menu. */
 export function MethodPicker({ methods, error }: { methods: PaymentMethod[]; error?: string }) {
@@ -52,6 +59,7 @@ export function MethodPicker({ methods, error }: { methods: PaymentMethod[]; err
                         onClick={() => setMethod(candidate)}
                         className={`${cell} ${hidden.includes(candidate) ? 'hidden @md:flex' : 'flex'} ${method === candidate ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
                     >
+                        <MethodIcon method={candidate} />
                         {t(`payments.method.${candidate}`)}
                     </button>
                 ))}
@@ -83,8 +91,9 @@ export function MethodPicker({ methods, error }: { methods: PaymentMethod[]; err
                                             setMethod(candidate);
                                             setOpen(false);
                                         }}
-                                        className={`flex min-h-11 items-center rounded-lg px-3 text-start text-sm hover:bg-canvas dark:hover:bg-white/5 ${method === candidate ? 'font-semibold text-brand-text' : ''}`}
+                                        className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-canvas dark:hover:bg-white/5 ${method === candidate ? 'font-semibold text-brand-text' : ''}`}
                                     >
+                                        <MethodIcon method={candidate} />
                                         {t(`payments.method.${candidate}`)}
                                     </button>
                                 ))}
@@ -96,4 +105,10 @@ export function MethodPicker({ methods, error }: { methods: PaymentMethod[]; err
             {error && <span className="text-sm text-danger-text">{tMessage(error)}</span>}
         </fieldset>
     );
+}
+
+export function MethodIcon({ method }: { method: PaymentMethod }) {
+    const Icon = methodIcons[method];
+
+    return <Icon aria-hidden className="size-4 shrink-0" />;
 }

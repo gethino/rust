@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
+import { MethodIcon } from '@/components/MethodPicker';
 import {
     AnchorButton,
     Button,
@@ -259,7 +260,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                             {payment_methods.map((candidate) => (
                                                 <label
                                                     key={candidate}
-                                                    className={`flex min-h-9 cursor-pointer items-center rounded-[10px] border px-3 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === candidate ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-canvas hover:bg-line/60'}`}
+                                                    className={`flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === candidate ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-canvas hover:bg-line/60'}`}
                                                 >
                                                     <input
                                                         type="radio"
@@ -269,6 +270,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                                         onChange={() => setMethod(candidate)}
                                                         className="sr-only"
                                                     />
+                                                    <MethodIcon method={candidate} />
                                                     {t(`payments.method.${candidate}`)}
                                                 </label>
                                             ))}

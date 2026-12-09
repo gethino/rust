@@ -23,6 +23,7 @@ import {
 } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
+import { MethodIcon } from '@/components/MethodPicker';
 import { PaymentForm } from '@/components/PaymentForm';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
@@ -690,7 +691,11 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     {payment.reversed_at && <Badge tone="danger">{t('payments.reversed')}</Badge>}
                                 </p>
                                 <p className="truncate text-xs text-muted">
-                                    <Ltr>{payment.paid_at}</Ltr> · {t(`payments.method.${payment.method}`)}
+                                    <Ltr>{payment.paid_at}</Ltr> ·{' '}
+                                    <span className="inline-flex items-center gap-1 align-middle">
+                                        <MethodIcon method={payment.method} />
+                                        {t(`payments.method.${payment.method}`)}
+                                    </span>
                                     {payment.reference && (
                                         <>
                                             {' · '}

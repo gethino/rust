@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { SquareKanban, List } from 'lucide-react';
+import { Ban, CircleCheck, Clock, FilePenLine, List, SquareKanban } from 'lucide-react';
 
 import { ItemCard, type ListLayout, ListView, type Order, Row, SortTh, td, th } from '@/components/ListView';
 import { InvoiceQuickLook } from '@/components/InvoiceQuickLook';
@@ -11,11 +11,16 @@ import type { InvoiceRow, InvoiceStatus } from '@/types';
 export const invoiceStatuses: InvoiceStatus[] = ['proforma', 'final', 'paid', 'cancelled'];
 
 const tones = { proforma: 'info', final: 'warning', paid: 'success', cancelled: 'gray' } as const;
+const statusIcons = { proforma: FilePenLine, final: Clock, paid: CircleCheck, cancelled: Ban } as const;
 
 export function StatusBadge({ status }: { status: InvoiceStatus }) {
     const { t } = useLocale();
 
-    return <Badge tone={tones[status]}>{t(`invoices.status.${status}`)}</Badge>;
+    return (
+        <Badge tone={tones[status]} icon={statusIcons[status]}>
+            {t(`invoices.status.${status}`)}
+        </Badge>
+    );
 }
 
 /** Status tab links for a list filtered by `?status=`, keeping the other query parameters. */
