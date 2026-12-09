@@ -92,6 +92,7 @@ export default function InvoiceShow({
             title={number}
             subtitle={invoice.customer.name}
             parent={{ label: t('invoices.title'), href: '/invoices' }}
+            icon={ReceiptText}
             actions={
                 <>
                     <span className="flex items-center">
@@ -339,14 +340,14 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
     const owing = invoice.status === 'final' && invoice.balance > 0;
 
     return (
-        <Card title={t('invoices.details')} icon={ReceiptText} actions={<StatusBadge status={invoice.status} />}>
+        <Card>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                 <div className="grid content-start gap-0.5">
                     <p className="text-xs text-muted">{t('invoices.customer')}</p>
                     {permissions.includes('customers.view') ? (
                         <Link
                             href={`/customers/${invoice.customer_id}`}
-                            className="inline-flex min-h-11 items-center gap-2 text-lg font-bold text-brand-text hover:underline"
+                            className="inline-flex items-center gap-2 py-1 text-lg font-bold text-brand-text hover:underline"
                         >
                             <UserRound aria-hidden className="size-5 shrink-0" />
                             {title}
@@ -357,7 +358,7 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                     {person && <p className="text-sm">{person}</p>}
                     {!isPlaceholderPhone(customer.phone) && (
                         <p className="text-sm">
-                            <WhatsApp phone={customer.phone} />
+                            <WhatsApp phone={customer.phone} tight />
                         </p>
                     )}
                     {customer.address && <p className="text-sm whitespace-pre-line text-muted">{customer.address}</p>}
@@ -373,6 +374,9 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                             {t('invoices.balance')}: <Money value={invoice.balance} compact />
                         </p>
                     )}
+                    <div className="mt-2 sm:flex sm:justify-end">
+                        <StatusBadge status={invoice.status} />
+                    </div>
                 </div>
             </div>
 
@@ -391,13 +395,6 @@ function Details({ invoice }: { invoice: InvoiceDetail }) {
                     </Fact>
                 )}
             </dl>
-
-            {invoice.notes && (
-                <div className="mt-3 rounded-xl bg-canvas p-3 text-sm dark:bg-white/5">
-                    <p className="mb-1 text-xs text-muted">{t('invoices.notes')}</p>
-                    <p className="whitespace-pre-line">{invoice.notes}</p>
-                </div>
-            )}
         </Card>
     );
 }
@@ -463,6 +460,12 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                     </ItemCard>
                 ))}
             />
+            {invoice.notes && (
+                <div className="border-t border-line p-4 text-sm">
+                    <p className="mb-1 text-xs text-muted">{t('invoices.notes')}</p>
+                    <p className="whitespace-pre-line">{invoice.notes}</p>
+                </div>
+            )}
         </Card>
     );
 }
@@ -481,7 +484,7 @@ function Totals({ invoice }: { invoice: InvoiceDetail }) {
                 <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
                     <dt className="font-semibold">{t('invoices.total')}</dt>
                     <dd className="text-xl font-bold">
-                        <Ltr>{formatMoney(invoice.total_amount)}</Ltr>{' '}
+                        <Ltr>{formatMoney(invoice.total_amount, true)}</Ltr>{' '}
                         <span className="text-sm font-semibold">{t('app.currency')}</span>
                     </dd>
                 </div>
@@ -493,7 +496,7 @@ function Totals({ invoice }: { invoice: InvoiceDetail }) {
                         >
                             <dt className="font-semibold">{t('invoices.balance')}</dt>
                             <dd className="text-lg font-bold">
-                                <Ltr>{formatMoney(invoice.balance)}</Ltr>
+                                <Ltr>{formatMoney(invoice.balance, true)}</Ltr>
                             </dd>
                         </div>
                     </>
@@ -508,7 +511,7 @@ function Line({ label, amount }: { label: string; amount: number }) {
         <div className="flex items-center justify-between gap-3">
             <dt className="text-muted">{label}</dt>
             <dd className="font-medium">
-                <Ltr>{formatMoney(amount)}</Ltr>
+                <Ltr>{formatMoney(amount, true)}</Ltr>
             </dd>
         </div>
     );

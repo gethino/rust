@@ -89,6 +89,7 @@ export default function AppLayout({
     title,
     subtitle,
     parent,
+    icon,
     actions,
     headerless = false,
     children,
@@ -97,6 +98,8 @@ export default function AppLayout({
     subtitle?: string;
     /** The list a form page belongs to, shown in the breadcrumb. */
     parent?: { label: string; href: string };
+    /** Shown above the title. */
+    icon?: LucideIcon;
     actions?: ReactNode;
     /** Skip the page header card, for pages that open with their own banner. */
     headerless?: boolean;
@@ -135,13 +138,19 @@ export default function AppLayout({
 
             <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:ps-18' : 'lg:ps-65'}`}>
                 <ImpersonationBanner />
-                <Header onMenu={() => setOpen(true)} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
+                <Header
+                    onMenu={() => setOpen(true)}
+                    collapsed={collapsed}
+                    onToggle={() => setCollapsed(!collapsed)}
+                    title={title}
+                    parent={parent}
+                />
 
                 <Toasts />
 
                 <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:gap-6 lg:p-6">
                     <InstallPrompt />
-                    {!headerless && <PageHeader title={title} subtitle={subtitle} parent={parent} actions={actions} />}
+                    {!headerless && <PageHeader title={title} subtitle={subtitle} icon={icon} actions={actions} />}
                     {children}
                 </main>
             </div>
@@ -319,7 +328,19 @@ function UserCard({ collapsed }: { collapsed: boolean }) {
     );
 }
 
-function Header({ onMenu, collapsed, onToggle }: { onMenu: () => void; collapsed: boolean; onToggle: () => void }) {
+function Header({
+    onMenu,
+    collapsed,
+    onToggle,
+    title,
+    parent,
+}: {
+    onMenu: () => void;
+    collapsed: boolean;
+    onToggle: () => void;
+    title: string;
+    parent?: { label: string; href: string };
+}) {
     const { tenant } = usePage().props;
     const { locale, t } = useLocale();
     const { dark, toggle } = useTheme();
@@ -335,6 +356,8 @@ function Header({ onMenu, collapsed, onToggle }: { onMenu: () => void; collapsed
                 onClick={onToggle}
                 className="hidden lg:inline-flex rtl:[&>svg]:-scale-x-100"
             />
+
+            <Breadcrumb title={title} parent={parent} />
 
             <div className="ms-auto flex items-center gap-2">
                 {tenant && <GlobalSearch />}
@@ -369,39 +392,51 @@ function Avatar({ name }: { name: string }) {
     );
 }
 
+function Breadcrumb({ title, parent }: { title: string; parent?: { label: string; href: string } }) {
+    const { t } = useLocale();
+    const separator = <ChevronLeft aria-hidden className="size-3.5 shrink-0 text-line ltr:rotate-180" />;
+
+    return (
+        <nav aria-label="breadcrumb" className="ms-2 hidden min-w-0 items-center gap-1.5 text-sm text-muted sm:flex">
+            <Link href="/" className="shrink-0 hover:text-brand-text">
+                {t('app.dashboard')}
+            </Link>
+            {separator}
+            {parent && (
+                <>
+                    <Link href={parent.href} className="shrink-0 hover:text-brand-text">
+                        {parent.label}
+                    </Link>
+                    {separator}
+                </>
+            )}
+            <span className="truncate font-semibold text-ink">{title}</span>
+        </nav>
+    );
+}
+
 function PageHeader({
     title,
     subtitle,
-    parent,
+    icon: Icon,
     actions,
 }: {
     title: string;
     subtitle?: string;
-    parent?: { label: string; href: string };
+    icon?: LucideIcon;
     actions?: ReactNode;
 }) {
-    const { t } = useLocale();
-    const separator = <ChevronLeft aria-hidden className="size-3.5 text-line ltr:rotate-180" />;
-
     return (
         <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-line bg-surface p-4 sm:px-6 sm:py-5">
             <div className="min-w-0">
-                <nav aria-label="breadcrumb" className="mb-1 flex items-center gap-1.5 text-xs text-muted">
-                    <Link href="/" className="hover:text-brand-text">
-                        {t('app.dashboard')}
-                    </Link>
-                    {separator}
-                    {parent && (
-                        <>
-                            <Link href={parent.href} className="hover:text-brand-text">
-                                {parent.label}
-                            </Link>
-                            {separator}
-                        </>
+                <div className="flex items-center gap-3">
+                    {Icon && (
+                        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-text">
+                            <Icon aria-hidden className="size-[18px]" />
+                        </span>
                     )}
-                    <span className="font-semibold text-ink">{title}</span>
-                </nav>
-                <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+                    <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+                </div>
                 {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
             </div>
             {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto *:flex-1 sm:*:flex-none">{actions}</div>}

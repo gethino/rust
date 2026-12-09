@@ -483,7 +483,8 @@ export function Phone({ phone }: { phone: string }) {
 }
 
 /** A phone number that opens a WhatsApp chat. */
-export function WhatsApp({ phone }: { phone: string }) {
+/** `tight` drops the 44px touch height for use inside a block of text lines. */
+export function WhatsApp({ phone, tight = false }: { phone: string; tight?: boolean }) {
     const { t } = useLocale();
 
     if (isPlaceholderPhone(phone)) {
@@ -495,7 +496,7 @@ export function WhatsApp({ phone }: { phone: string }) {
             href={`https://wa.me/${phone.replace('+', '')}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center font-medium text-brand-text hover:underline"
+            className={`inline-flex items-center font-medium text-brand-text hover:underline ${tight ? '' : 'min-h-11'}`}
             aria-label={`${t('customers.whatsapp')} ${phone}`}
         >
             <Ltr>{formatPhone(phone)}</Ltr>
