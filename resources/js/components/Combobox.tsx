@@ -16,7 +16,7 @@ export function searchable(text: string): string {
 
 /** Where the open list goes: under the input, or above it when the screen has no room below. */
 function useListPosition(input: React.RefObject<HTMLInputElement | null>, open: boolean) {
-    const [style, setStyle] = useState<React.CSSProperties>({});
+    const [style, setStyle] = useState<React.CSSProperties>({ position: 'fixed' });
 
     useLayoutEffect(() => {
         if (!open) return;

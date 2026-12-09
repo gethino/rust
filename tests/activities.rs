@@ -262,14 +262,20 @@ async fn customers_products_and_expenses_show_their_own_history(app: Application
             ("default_price", "12.5"),
         ])
         .await
-        .assert_redirect_to("/products");
+        .assert_redirect();
     app.post("/expenses")
         .acting_as(&owner)
         .form([("title", "Rent"), ("amount", "10"), ("spent_at", "2026-11-20")])
         .await
         .assert_redirect();
 
-    for (action, path) in [("product.created", "products"), ("expense.created", "expenses")] {
+    let product = Activity::query()
+        .filter(Activity::action.eq("product.created"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(product.subject_label.as_deref(), Some("Ceramic tiles"));
+
+    for (action, path) in [("expense.created", "expenses")] {
         let entry = Activity::query()
             .filter(Activity::action.eq(action))
             .first_or_fail()

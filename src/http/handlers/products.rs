@@ -8,7 +8,6 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
 use crate::activity;
-use crate::http::handlers::activities;
 use crate::models::{Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
 use crate::support::money;
 use crate::support::sort::Direction;
@@ -87,23 +86,24 @@ pub async fn index(Query(filters): Query<ProductFilters>) -> laravel::Result<Pag
         }
     };
     let products = ordered.paginate(20).await?.appends(&filters);
+    let categories: BTreeSet<String> = Product::query()
+        .filter(Product::category.is_not_null())
+        .pluck(Product::category)
+        .await?
+        .into_iter()
+        .flatten()
+        .collect();
 
     Ok(inertia::render(
         "products/Index",
         props! {
             products,
             filters,
+            categories,
             units => Unit::query().order_by(Unit::id).get().await?,
             can_manage => member.can_do(Permission::ProductsManage),
         },
     ))
-}
-
-pub async fn create() -> laravel::Result<Page> {
-    let member = TenantUser::current().await?;
-    member.authorize(ProductPolicy::create, ()).await?;
-
-    form_page(None).await
 }
 
 pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
@@ -123,14 +123,7 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
 
     inertia::flash("status", "saved")?;
 
-    Ok(redirect!(index))
-}
-
-pub async fn edit(product: Product) -> laravel::Result<Page> {
-    let member = TenantUser::current().await?;
-    member.authorize(ProductPolicy::update, &product).await?;
-
-    form_page(Some(product)).await
+    Ok(Redirect::back())
 }
 
 pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
@@ -150,27 +143,5 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
 
     inertia::flash("status", "saved")?;
 
-    Ok(redirect!(index))
-}
-
-async fn form_page(product: Option<Product>) -> laravel::Result<Page> {
-    let id = product.as_ref().map_or(0, |product| product.id);
-    let tenant_id: u64 = laravel::context::get("tenant_id").unwrap_or_default();
-    let categories: BTreeSet<String> = Product::query()
-        .filter(Product::category.is_not_null())
-        .pluck(Product::category)
-        .await?
-        .into_iter()
-        .flatten()
-        .collect();
-
-    Ok(inertia::render(
-        "products/Form",
-        props! {
-            product,
-            activity => inertia::optional(async move || activities::of(tenant_id, "product", id).await),
-            categories,
-            units => Unit::query().order_by(Unit::id).get().await?,
-        },
-    ))
+    Ok(Redirect::back())
 }

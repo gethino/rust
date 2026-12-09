@@ -76,9 +76,7 @@ pub fn routes(route: &mut Router) {
             route.get("/exports/{export}", exports::show);
 
             route.get("/products", products::index);
-            route.get("/products/create", products::create);
             route.post("/products", products::store);
-            route.get("/products/{product}/edit", products::edit);
             route.put("/products/{product}", products::update);
 
             route.get("/invoices", invoices::index);

@@ -17,7 +17,7 @@ async fn products_store_prices_as_dirhams(app: Application) -> laravel::Result<(
             ("default_price", "12.5"),
         ])
         .await
-        .assert_redirect_to("/products");
+        .assert_redirect();
 
     let product = in_tenant(&tenant, || Product::query().first_or_fail()).await?;
     assert_eq!(product.default_price, 12_500);
@@ -95,11 +95,10 @@ async fn products_are_edited_with_known_categories_offered(app: Application) -> 
     })
     .await?;
 
-    app.get(format!("/products/{}/edit", product.id))
+    app.get("/products")
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .component("products/Form")
         .equals("categories", json!(["Flooring", "Paint"]))
         .has_count("units", 11);
 
@@ -114,7 +113,7 @@ async fn products_are_edited_with_known_categories_offered(app: Application) -> 
             ("is_active", "1"),
         ])
         .await
-        .assert_redirect_to("/products");
+        .assert_redirect();
 
     let product = in_tenant(&tenant, || Product::find_or_fail(product.id)).await?;
     assert_eq!(product.name, "Labour");
@@ -133,9 +132,24 @@ async fn viewers_cannot_manage_products(app: Application) -> laravel::Result<()>
     let outsider = member_with(&tenant, &[Permission::CustomersView]).await?;
 
     app.get("/products").acting_as(&viewer).await.assert_ok();
-    app.get("/products/create").acting_as(&viewer).await.assert_forbidden();
-    app.get(format!("/products/{}/edit", product.id))
+    app.post("/products")
         .acting_as(&viewer)
+        .form([
+            ("name", "Labour"),
+            ("product_type", "service"),
+            ("unit_id", "9"),
+            ("default_price", "25"),
+        ])
+        .await
+        .assert_forbidden();
+    app.put(format!("/products/{}", product.id))
+        .acting_as(&viewer)
+        .form([
+            ("name", "Labour"),
+            ("product_type", "service"),
+            ("unit_id", "9"),
+            ("default_price", "25"),
+        ])
         .await
         .assert_forbidden();
     app.get("/products").acting_as(&outsider).await.assert_forbidden();

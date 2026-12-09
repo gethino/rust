@@ -100,16 +100,11 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
             .limit(PER_KIND)
             .get()
             .await?;
-        let manage = member.can_do(Permission::ProductsManage);
         results.products = products
             .into_iter()
             .map(|product| Hit {
                 id: product.id,
-                href: if manage {
-                    format!("/products/{}/edit", product.id)
-                } else {
-                    format!("/products?{}", encode_query(&product.name))
-                },
+                href: format!("/products?{}", encode_query(&product.name)),
                 title: product.name,
                 subtitle: product.category,
                 amount: Some(product.default_price),

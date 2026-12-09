@@ -254,9 +254,22 @@ export function rowLink(href: string | null | undefined) {
     };
 }
 
+/** Like `rowLink`, for a row or card that opens a dialog instead of a page. */
+export function rowAction(open: () => void) {
+    return {
+        className: 'cursor-pointer',
+        onClick: (event: MouseEvent) => {
+            if ((event.target as HTMLElement).closest(interactive) || window.getSelection()?.toString()) {
+                return;
+            }
+            open();
+        },
+    };
+}
+
 /** A table row in the template's list style; with `href` the whole row is clickable. */
-export function Row({ href, children }: { href?: string | null; children: ReactNode }) {
-    const link = rowLink(href);
+export function Row({ href, onOpen, children }: { href?: string | null; onOpen?: () => void; children: ReactNode }) {
+    const link = onOpen ? rowAction(onOpen) : rowLink(href);
 
     return (
         <tr onClick={link.onClick} className={`hover:bg-canvas/60 dark:hover:bg-white/[0.03] ${link.className}`}>
@@ -266,13 +279,21 @@ export function Row({ href, children }: { href?: string | null; children: ReactN
 }
 
 /** A list entry on phones (and on desktop when cards are chosen); with `href` the whole card is clickable. */
-export function ItemCard({ children, href }: { children: ReactNode; href?: string | null }) {
-    const link = rowLink(href);
+export function ItemCard({
+    children,
+    href,
+    onOpen,
+}: {
+    children: ReactNode;
+    href?: string | null;
+    onOpen?: () => void;
+}) {
+    const link = onOpen ? rowAction(onOpen) : rowLink(href);
 
     return (
         <article
             onClick={link.onClick}
-            className={`grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 ${href ? 'transition-shadow hover:shadow-md' : ''} ${link.className}`}
+            className={`grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 ${href || onOpen ? 'transition-shadow hover:shadow-md' : ''} ${link.className}`}
         >
             {children}
         </article>
