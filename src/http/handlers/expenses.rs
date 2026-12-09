@@ -12,7 +12,7 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
 use crate::activity;
-use crate::http::handlers::{activities, expense_receipts};
+use crate::http::handlers::expense_receipts;
 use crate::models::{Expense, ExpensePolicy, Permission, TenantUser};
 use crate::rules::MaxPixels;
 use crate::support::dates::{self, NotFuture};
@@ -96,17 +96,6 @@ struct ExpenseRow {
     amount: i64,
     spent_at: Date,
     notes: Option<String>,
-    receipt_url: Option<String>,
-}
-
-#[derive(Serialize)]
-struct ExpenseDetail {
-    id: u64,
-    title: String,
-    category: Option<String>,
-    amount: i64,
-    spent_at: Date,
-    notes: Option<String>,
     receipt: Option<Receipt>,
 }
 
@@ -163,16 +152,10 @@ pub async fn index(Query(mut filters): Query<ExpenseFilters>) -> laravel::Result
             filters,
             total,
             categories => categories().await?,
+            today => dates::today(),
             can_manage => member.can_do(Permission::ExpensesManage),
         },
     ))
-}
-
-pub async fn create() -> laravel::Result<Page> {
-    let member = TenantUser::current().await?;
-    member.authorize(ExpensePolicy::create, ()).await?;
-
-    form_page(None).await
 }
 
 pub async fn store(Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect> {
@@ -205,14 +188,7 @@ pub async fn store(Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect>
     activity::log("expense.created", Some(("expense", expense.id, &expense.title)), None).await;
     inertia::flash("status", "saved")?;
 
-    Ok(redirect!(index))
-}
-
-pub async fn edit(expense: Expense) -> laravel::Result<Page> {
-    let member = TenantUser::current().await?;
-    member.authorize(ExpensePolicy::update, &expense).await?;
-
-    form_page(Some(expense)).await
+    Ok(Redirect::back())
 }
 
 pub async fn update(mut expense: Expense, Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect> {
@@ -244,7 +220,7 @@ pub async fn update(mut expense: Expense, Valid(form): Valid<ExpenseForm>) -> la
     activity::log("expense.updated", Some(("expense", expense.id, &expense.title)), None).await;
     inertia::flash("status", "saved")?;
 
-    Ok(redirect!(index))
+    Ok(Redirect::back())
 }
 
 pub async fn destroy(expense: Expense) -> laravel::Result<Redirect> {
@@ -262,22 +238,6 @@ pub async fn destroy(expense: Expense) -> laravel::Result<Redirect> {
     inertia::flash("status", "expense_deleted")?;
 
     Ok(redirect!(index))
-}
-
-async fn form_page(expense: Option<Expense>) -> laravel::Result<Page> {
-    let id = expense.as_ref().map_or(0, |expense| expense.id);
-    let tenant_id: u64 = laravel::context::get("tenant_id").unwrap_or_default();
-    let expense = expense.map(ExpenseDetail::from);
-
-    Ok(inertia::render(
-        "expenses/Form",
-        props! {
-            expense,
-            activity => inertia::optional(async move || activities::of(tenant_id, "expense", id).await),
-            categories => categories().await?,
-            today => dates::today(),
-        },
-    ))
 }
 
 /// Every category the company has used, for the filter and the form's suggestions.
@@ -306,46 +266,25 @@ async fn store_receipt(member: &TenantUser, expense: &Expense, receipt: &Uploade
         .await
 }
 
-fn receipt_url(expense: &Expense) -> Option<String> {
-    expense
-        .receipt_path
-        .as_ref()
-        .map(|_| route!(expense_receipts::show, expense).expect("expense_receipts::show is routed"))
+fn receipt(expense: &Expense) -> Option<Receipt> {
+    let path = expense.receipt_path.as_deref()?;
+
+    Some(Receipt {
+        url: route!(expense_receipts::show, expense).expect("expense_receipts::show is routed"),
+        kind: if path.ends_with(".pdf") { "pdf" } else { "image" },
+    })
 }
 
 impl From<Expense> for ExpenseRow {
     fn from(expense: Expense) -> Self {
         Self {
-            receipt_url: receipt_url(&expense),
+            receipt: receipt(&expense),
             id: expense.id,
             title: expense.title,
             category: expense.category,
             amount: expense.amount,
             spent_at: expense.spent_at,
             notes: expense.notes,
-        }
-    }
-}
-
-impl From<Expense> for ExpenseDetail {
-    fn from(expense: Expense) -> Self {
-        let is_pdf = expense
-            .receipt_path
-            .as_deref()
-            .is_some_and(|path| path.ends_with(".pdf"));
-        let receipt = receipt_url(&expense).map(|url| Receipt {
-            url,
-            kind: if is_pdf { "pdf" } else { "image" },
-        });
-
-        Self {
-            id: expense.id,
-            title: expense.title,
-            category: expense.category,
-            amount: expense.amount,
-            spent_at: expense.spent_at,
-            notes: expense.notes,
-            receipt,
         }
     }
 }

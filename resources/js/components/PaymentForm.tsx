@@ -1,0 +1,63 @@
+import { Form } from '@inertiajs/react';
+import { Check } from 'lucide-react';
+
+import { MethodPicker } from '@/components/MethodPicker';
+import { Button, Field, Input, MoneyInput } from '@/components/ui';
+import { useLocale } from '@/lib/i18n';
+import { decimalInput, moneyInput } from '@/lib/money';
+import type { PaymentMethod } from '@/types';
+
+/** Records a payment against an invoice; the amount starts at the balance still owed. */
+export function PaymentForm({
+    invoice,
+    methods,
+    today,
+    onSuccess,
+}: {
+    invoice: { id: number; balance: number };
+    methods: PaymentMethod[];
+    /** Libya date: default and `max` of the date input. */
+    today: string;
+    onSuccess?: () => void;
+}) {
+    const { t } = useLocale();
+
+    return (
+        // Remount after each payment so the amount starts from the new balance.
+        <Form
+            key={invoice.balance}
+            action={`/invoices/${invoice.id}/payments`}
+            method="post"
+            transform={(data) => ({ ...data, amount: decimalInput(String(data.amount ?? '')) })}
+            options={{ preserveScroll: true }}
+            onSuccess={onSuccess}
+            noValidate
+            className="grid gap-4"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Field label={`${t('payments.amount')} (${t('app.currency')})`} error={errors.amount}>
+                        <MoneyInput
+                            name="amount"
+                            defaultValue={moneyInput(invoice.balance)}
+                            onFocus={(event) => event.target.select()}
+                            className="min-h-12 text-lg font-semibold tabular-nums"
+                            required
+                            autoFocus={Boolean(onSuccess)}
+                        />
+                    </Field>
+                    <Field label={t('payments.date')} error={errors.paid_at}>
+                        <Input name="paid_at" type="date" dir="ltr" max={today} defaultValue={today} required />
+                    </Field>
+                    <MethodPicker methods={methods} error={errors.method} />
+                    <Field label={t('payments.reference')} error={errors.reference}>
+                        <Input name="reference" maxLength={100} />
+                    </Field>
+                    <Button icon={Check} disabled={processing}>
+                        {t('payments.record')}
+                    </Button>
+                </>
+            )}
+        </Form>
+    );
+}

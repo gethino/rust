@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 
 import { mapUrl } from '@/lib/phone';
 
+import { CustomerDialog } from '@/components/CustomerDialog';
 import { InvoiceList, statusTabs } from '@/components/InvoiceList';
 import { LayoutSwitch, useListLayout } from '@/components/ListView';
 import { Tabs } from '@/components/ListToolbar';
@@ -59,6 +60,7 @@ interface Props {
     filters: { status: 'all' | InvoiceStatus };
     totals: { invoiced: number; paid: number; balance: number } | null;
     can_manage: boolean;
+    companies: string[];
     can_create_invoice: boolean;
     can_export: boolean;
     /** The current member's exports for this customer, newest first; null without the export permission. */
@@ -76,6 +78,7 @@ export default function CustomerShow({
     filters,
     totals,
     can_manage,
+    companies,
     can_create_invoice,
     can_export,
     exports,
@@ -84,6 +87,7 @@ export default function CustomerShow({
     const { t } = useLocale();
     const [layout, setLayout] = useListLayout();
     const [exporting, setExporting] = useState(false);
+    const [editing, setEditing] = useState(false);
     const filterLabel = filters.status === 'all' ? t('invoices.all') : t(`invoices.status.${filters.status}`);
 
     return (
@@ -98,9 +102,9 @@ export default function CustomerShow({
             actions={
                 <>
                     {can_manage && (
-                        <LinkButton href={`/customers/${customer.id}/edit`} variant="secondary" icon={Pencil}>
+                        <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>
                             {t('app.edit')}
-                        </LinkButton>
+                        </Button>
                     )}
                     {can_create_invoice && !customer.archived_at && (
                         <LinkButton href={`/invoices/create?customer_id=${customer.id}`} icon={Plus}>
@@ -242,6 +246,12 @@ export default function CustomerShow({
             )}
 
             <ActivityToggle rows={activity} />
+            <CustomerDialog
+                open={editing}
+                customer={customer}
+                companies={companies}
+                onClose={() => setEditing(false)}
+            />
         </AppLayout>
     );
 }

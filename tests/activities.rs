@@ -228,7 +228,9 @@ async fn a_records_history_is_hidden_until_requested_and_scoped_to_it(app: Appli
 }
 
 #[laravel::test]
-async fn customers_products_and_expenses_show_their_own_history(app: Application) -> laravel::Result<()> {
+async fn customers_show_their_own_history_and_products_and_expenses_are_logged(
+    app: Application,
+) -> laravel::Result<()> {
     let (_, owner) = member_of_new_tenant(OWNER).await?;
 
     app.post("/customers")
@@ -275,22 +277,11 @@ async fn customers_products_and_expenses_show_their_own_history(app: Application
         .await?;
     assert_eq!(product.subject_label.as_deref(), Some("Ceramic tiles"));
 
-    for (action, path) in [("expense.created", "expenses")] {
-        let entry = Activity::query()
-            .filter(Activity::action.eq(action))
-            .first_or_fail()
-            .await?;
-        let page = app
-            .get(format!("/{path}/{}/edit", entry.subject_id.unwrap()))
-            .acting_as(&owner)
-            .await
-            .assert_inertia();
-        page.missing("activity");
-        page.reload_only(&["activity"])
-            .await
-            .has_count("activity", 1)
-            .equals("activity.0.action", action);
-    }
+    let expense = Activity::query()
+        .filter(Activity::action.eq("expense.created"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(expense.subject_label.as_deref(), Some("Rent"));
 
     Ok(())
 }

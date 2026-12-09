@@ -3,11 +3,13 @@ import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
+import { FormDialog } from '@/components/FormDialog';
+import { PaymentForm } from '@/components/PaymentForm';
 import { invoiceStatuses, StatusBadge, ViewSwitch } from '@/components/InvoiceList';
 import { Button, IconButton, Ltr, LinkButton, Money } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
-import type { InvoiceRow, InvoiceStatus } from '@/types';
+import type { InvoiceRow, InvoiceStatus, PaymentMethod } from '@/types';
 
 interface Column {
     status: InvoiceStatus;
@@ -19,10 +21,14 @@ interface Props {
     columns: Column[];
     can: { finalize: boolean; cancel: boolean; record_payment: boolean };
     can_create: boolean;
+    payment_methods: PaymentMethod[];
+    /** Libya date. */
+    today: string;
 }
 
-export default function InvoiceBoard({ columns, can, can_create }: Props) {
+export default function InvoiceBoard({ columns, can, can_create, payment_methods, today }: Props) {
     const { t } = useLocale();
+    const [paying, setPaying] = useState<InvoiceRow | null>(null);
     const [dragging, setDragging] = useState<InvoiceRow | null>(null);
     const [over, setOver] = useState<InvoiceStatus | null>(null);
     const [voidFolded, setVoidFolded] = useState(() => {
@@ -53,7 +59,7 @@ export default function InvoiceBoard({ columns, can, can_create }: Props) {
             () => router.post(`/invoices/${invoice.id}/cancellation`),
             { confirmLabel: t('invoices.cancel'), danger: true },
         );
-    const pay = (invoice: InvoiceRow) => router.visit(`/invoices/${invoice.id}`);
+    const pay = (invoice: InvoiceRow) => setPaying(invoice);
 
     const canCancel = (invoice: InvoiceRow) =>
         can.cancel && invoice.amount_paid === 0 && (invoice.status === 'proforma' || invoice.status === 'final');
@@ -225,6 +231,23 @@ export default function InvoiceBoard({ columns, can, can_create }: Props) {
                     );
                 })}
             </div>
+
+            <FormDialog
+                open={paying !== null}
+                onClose={() => setPaying(null)}
+                title={`${t('payments.record')} · ${paying?.number ?? ''}`}
+            >
+                {(close) =>
+                    paying && (
+                        <PaymentForm
+                            invoice={{ id: paying.id, balance: paying.total_amount - paying.amount_paid }}
+                            methods={payment_methods}
+                            today={today}
+                            onSuccess={close}
+                        />
+                    )
+                }
+            </FormDialog>
         </AppLayout>
     );
 }

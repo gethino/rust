@@ -65,10 +65,8 @@ pub fn routes(route: &mut Router) {
             route.get("/search", searches::index);
 
             route.get("/customers", customers::index);
-            route.get("/customers/create", customers::create);
             route.post("/customers", customers::store);
             route.get("/customers/{customer}", customers::show);
-            route.get("/customers/{customer}/edit", customers::edit);
             route.put("/customers/{customer}", customers::update);
             route.post("/customers/{customer}/archive", customer_archives::store);
             route.delete("/customers/{customer}/archive", customer_archives::destroy);
@@ -98,9 +96,7 @@ pub fn routes(route: &mut Router) {
             route.post("/pos/sales", pos_sales::store);
 
             route.get("/expenses", expenses::index);
-            route.get("/expenses/create", expenses::create);
             route.post("/expenses", expenses::store);
-            route.get("/expenses/{expense}/edit", expenses::edit);
             route.put("/expenses/{expense}", expenses::update);
             route.delete("/expenses/{expense}", expenses::destroy);
             route.get("/expenses/{expense}/receipt", expense_receipts::show);

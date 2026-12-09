@@ -121,16 +121,11 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
             .limit(PER_KIND)
             .get()
             .await?;
-        let manage = member.can_do(Permission::ExpensesManage);
         results.expenses = expenses
             .into_iter()
             .map(|expense| Hit {
                 id: expense.id,
-                href: if manage {
-                    format!("/expenses/{}/edit", expense.id)
-                } else {
-                    format!("/expenses?month=all&{}", encode_query(&expense.title))
-                },
+                href: format!("/expenses?month=all&{}", encode_query(&expense.title)),
                 subtitle: Some(expense.spent_at.to_string()),
                 title: expense.title,
                 amount: Some(expense.amount),

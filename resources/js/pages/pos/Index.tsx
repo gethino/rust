@@ -1,8 +1,9 @@
 import { router, usePage } from '@inertiajs/react';
 import { Check, Minus, Pencil, Plus, Printer, Search, ShoppingCart, Trash2, UserRound } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
+import { CustomerDialog } from '@/components/CustomerDialog';
 import {
     AnchorButton,
     Button,
@@ -53,6 +54,15 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
     const [method, setMethod] = useState<PaymentMethod>(payment_methods[0] ?? 'cash');
     const [processing, setProcessing] = useState(false);
     const [editingDetails, setEditingDetails] = useState(false);
+    const [addingCustomer, setAddingCustomer] = useState(false);
+    const canAddCustomer = props.permissions.includes('customers.manage');
+    // A customer added from the dialog arrives flashed with the refreshed list; pick it.
+    const addedCustomer = flash.customer?.id;
+    useEffect(() => {
+        if (addedCustomer) {
+            setCustomerId(addedCustomer);
+        }
+    }, [addedCustomer]);
     const cartCard = useRef<HTMLDivElement>(null);
 
     const shown = useMemo(() => {
@@ -230,6 +240,16 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                             empty={t('app.no_results')}
                                             compact
                                         />
+                                        {canAddCustomer && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setAddingCustomer(true)}
+                                                className="inline-flex min-h-8 items-center gap-1 justify-self-start text-sm font-medium text-brand-text hover:underline"
+                                            >
+                                                <Plus aria-hidden className="size-4" />
+                                                {t('customers.new')}
+                                            </button>
+                                        )}
                                     </div>
                                     <fieldset className="grid gap-1.5">
                                         <legend className="mb-1.5 text-xs font-medium text-muted">
@@ -348,6 +368,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                     </Button>
                 </div>
             )}
+            <CustomerDialog open={addingCustomer} customer={null} onClose={() => setAddingCustomer(false)} />
         </AppLayout>
     );
 }

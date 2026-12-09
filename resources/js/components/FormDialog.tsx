@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { PortalRoot } from '@/components/PortalRoot';
 import { IconButton } from '@/components/ui';
@@ -35,13 +36,20 @@ export function FormDialog({
 
     const close = () => dialog.current?.close();
 
-    return (
+    // Portaled to the body so it never nests inside another form on the page; React still bubbles a portal's submit
+    // events to its parents, so they are stopped at the dialog.
+    if (typeof document === 'undefined') {
+        return null;
+    }
+
+    return createPortal(
         <dialog
             ref={(element) => {
                 dialog.current = element;
                 setRoot(element);
             }}
             onClose={onClose}
+            onSubmit={(event) => event.stopPropagation()}
             onClick={(event) => event.target === dialog.current && close()}
             className="m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink backdrop:bg-black/40"
         >
@@ -56,6 +64,7 @@ export function FormDialog({
                     </div>
                 </PortalRoot.Provider>
             )}
-        </dialog>
+        </dialog>,
+        document.body,
     );
 }

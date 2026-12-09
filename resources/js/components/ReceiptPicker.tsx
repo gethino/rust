@@ -1,144 +1,24 @@
-import { Form, router } from '@inertiajs/react';
-import { Check, ExternalLink, FileText, Paperclip, Trash2, Undo2, X } from 'lucide-react';
+import { ExternalLink, FileText, Paperclip, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { confirmAction } from '@/components/ConfirmDialog';
-import { SuggestInput } from '@/components/Combobox';
-import { AnchorButton, Button, Card, Field, Input, LinkButton, MoneyInput, Textarea } from '@/components/ui';
-import ActivityToggle from '@/components/ActivityToggle';
-import type { ActivityRow } from '@/components/ActivityList';
-import AppLayout from '@/layouts/AppLayout';
+import { AnchorButton, Button } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
-import { decimalInput, moneyInput } from '@/lib/money';
-import type { ExpenseDetail } from '@/types';
-
-interface Props {
-    activity?: ActivityRow[];
-    expense: ExpenseDetail | null;
-    categories: string[];
-    /** Libya date: default and `max` of the date input. */
-    today: string;
-}
+import type { ExpenseRow } from '@/types';
 
 const receiptTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const maxReceiptBytes = 5 * 1024 * 1024;
-
-export default function ExpenseForm({ activity, expense, categories, today }: Props) {
-    const { t } = useLocale();
-
-    return (
-        <AppLayout
-            title={expense ? t('expenses.edit') : t('expenses.new')}
-            parent={{ label: t('expenses.title'), href: '/expenses' }}
-        >
-            <Form
-                action={expense ? `/expenses/${expense.id}` : '/expenses'}
-                method={expense ? 'put' : 'post'}
-                transform={(data) => ({ ...data, amount: decimalInput(String(data.amount ?? '')) })}
-            >
-                {({ errors, processing, setError, clearErrors }) => (
-                    <Card>
-                        <div className="grid gap-4">
-                            <Field label={t('expenses.name')} error={errors.title}>
-                                <Input
-                                    name="title"
-                                    defaultValue={expense?.title}
-                                    maxLength={120}
-                                    required
-                                    autoFocus={!expense}
-                                />
-                            </Field>
-
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <Field label={`${t('expenses.amount')} (${t('app.currency')})`} error={errors.amount}>
-                                    <MoneyInput
-                                        name="amount"
-                                        className="tabular-nums"
-                                        defaultValue={expense ? moneyInput(expense.amount) : ''}
-                                        placeholder="0.000"
-                                        required
-                                    />
-                                </Field>
-                                <Field label={t('expenses.date')} error={errors.spent_at}>
-                                    <Input
-                                        name="spent_at"
-                                        type="date"
-                                        dir="ltr"
-                                        max={today}
-                                        defaultValue={expense?.spent_at ?? today}
-                                        required
-                                    />
-                                </Field>
-                            </div>
-
-                            <Field label={t('expenses.category')} error={errors.category}>
-                                <SuggestInput
-                                    name="category"
-                                    defaultValue={expense?.category ?? ''}
-                                    suggestions={categories}
-                                    maxLength={60}
-                                    label={t('expenses.category')}
-                                />
-                            </Field>
-
-                            <Field label={t('expenses.notes')} error={errors.notes}>
-                                <Textarea name="notes" maxLength={1000} defaultValue={expense?.notes ?? ''} />
-                            </Field>
-
-                            <ReceiptPicker
-                                current={expense?.receipt ?? null}
-                                error={errors.receipt}
-                                onProblem={(problem) => setError('receipt', problem)}
-                                onPicked={() => clearErrors('receipt')}
-                            />
-
-                            <div className="flex flex-wrap items-center gap-3">
-                                <Button icon={Check} disabled={processing}>
-                                    {t('app.save')}
-                                </Button>
-                                <LinkButton variant="ghost" href="/expenses">
-                                    {t('app.cancel')}
-                                </LinkButton>
-                                {expense && (
-                                    <Button
-                                        type="button"
-                                        variant="danger"
-                                        icon={Trash2}
-                                        disabled={processing}
-                                        className="ms-auto"
-                                        onClick={() =>
-                                            confirmAction(
-                                                t('expenses.delete_confirm'),
-                                                () => router.delete(`/expenses/${expense.id}`),
-                                                { confirmLabel: t('app.delete'), danger: true },
-                                            )
-                                        }
-                                    >
-                                        {t('app.delete')}
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    </Card>
-                )}
-            </Form>
-
-            {expense && <ActivityToggle rows={activity} />}
-        </AppLayout>
-    );
-}
 
 /**
  * One optional receipt: the file input always stays in the form so a picked file submits with it;
  * removing the saved receipt sends `remove_receipt=1`, and a newly picked file replaces it either way.
  */
-function ReceiptPicker({
+export function ReceiptPicker({
     current,
     error,
     onProblem,
     onPicked,
 }: {
-    current: ExpenseDetail['receipt'];
+    current: ExpenseRow['receipt'];
     error?: string;
     onProblem: (problem: 'receipt_type' | 'receipt_too_big') => void;
     onPicked: () => void;

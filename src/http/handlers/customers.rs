@@ -6,6 +6,7 @@ use laravel::model::{create, update as save};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::activity;
 use crate::http::handlers::invoices::InvoiceRow;
@@ -138,18 +139,9 @@ pub async fn index(Query(filters): Query<CustomerFilters>) -> laravel::Result<Pa
         props! {
             customers,
             filters,
+            companies => company_names().await?,
             can_manage => member.can_do(Permission::CustomersManage),
         },
-    ))
-}
-
-pub async fn create() -> laravel::Result<Page> {
-    let member = TenantUser::current().await?;
-    member.authorize(CustomerPolicy::create, ()).await?;
-
-    Ok(inertia::render(
-        "customers/Form",
-        props! { customer => None::<Customer>, companies => company_names().await? },
     ))
 }
 
@@ -175,8 +167,9 @@ pub async fn store(Valid(form): Valid<CustomerForm>) -> laravel::Result<Redirect
     .await;
 
     inertia::flash("status", "saved")?;
+    inertia::flash("customer", json!({ "id": customer.id }))?;
 
-    Ok(redirect!(index))
+    Ok(Redirect::back())
 }
 
 pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilters>) -> laravel::Result<Page> {
@@ -233,19 +226,10 @@ pub async fn show(customer: Customer, Query(filters): Query<CustomerInvoiceFilte
             }),
             can_export,
             default_template => member.tenant.default_template,
+            companies => company_names().await?,
             can_manage => member.can_do(Permission::CustomersManage),
             can_create_invoice => member.can_do(Permission::InvoicesCreateEdit),
         },
-    ))
-}
-
-pub async fn edit(customer: Customer) -> laravel::Result<Page> {
-    let member = TenantUser::current().await?;
-    member.authorize(CustomerPolicy::update, &customer).await?;
-
-    Ok(inertia::render(
-        "customers/Form",
-        props! { customer => Some(customer), companies => company_names().await? },
     ))
 }
 
@@ -272,7 +256,7 @@ pub async fn update(mut customer: Customer, Valid(form): Valid<CustomerForm>) ->
 
     inertia::flash("status", "saved")?;
 
-    Ok(redirect!(index))
+    Ok(Redirect::back())
 }
 
 /// Companies already on file, to suggest when entering a contact person: companies themselves and the

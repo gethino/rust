@@ -26,7 +26,7 @@ async fn payments_settle_a_final_invoice(app: Application) -> laravel::Result<()
         .acting_as(&owner)
         .json(json!({ "amount": "40.5", "paid_at": "2026-12-01", "method": "cheque", "reference": "CHQ-17" }))
         .await
-        .assert_redirect_to(format!("/invoices/{}", invoice.id));
+        .assert_redirect();
 
     let partly = reload(&tenant, &invoice).await?;
     assert_eq!((partly.status, partly.amount_paid), (InvoiceStatus::Final, 40_500));
@@ -126,7 +126,7 @@ async fn reversing_a_payment_keeps_it_but_reopens_the_invoice(app: Application) 
     app.post(format!("/payments/{}/reversal", six.id))
         .acting_as(&owner)
         .await
-        .assert_redirect_to(format!("/invoices/{}", invoice.id));
+        .assert_redirect();
 
     let reopened = reload(&tenant, &invoice).await?;
     assert_eq!((reopened.status, reopened.amount_paid), (InvoiceStatus::Final, 4_000));

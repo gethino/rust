@@ -169,13 +169,13 @@ function key(entry: LedgerEntry) {
     return entry.kind === 'in' ? `in-${entry.payment_id}` : `out-${entry.expense_id}`;
 }
 
-/** Where a ledger line leads: a payment to its invoice, an expense to its edit page, when the member may open it. */
+/** Where a ledger line leads: a payment to its invoice, an expense to its list entry, when the member may open it. */
 function entryHref(entry: LedgerEntry, permissions: Permission[]): string | null {
     if (entry.kind === 'in') {
         return permissions.includes('invoices.view') ? `/invoices/${entry.invoice_id}` : null;
     }
 
-    return permissions.includes('expenses.manage') ? `/expenses/${entry.expense_id}/edit` : null;
+    return permissions.includes('expenses.view') ? `/expenses?month=all&q=${encodeURIComponent(entry.title)}` : null;
 }
 
 function Entry({ entry }: { entry: LedgerEntry }) {

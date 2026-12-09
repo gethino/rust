@@ -8,6 +8,7 @@ declare module '@inertiajs/core' {
             account_email?: string;
             generated_password?: string;
             sale?: { id: number; number: string };
+            customer?: { id: number };
         };
         sharedPageProps: {
             name: string;

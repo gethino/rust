@@ -3,7 +3,8 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::http::handlers::invoices::InvoiceRow;
-use crate::models::{Invoice, InvoicePolicy, InvoiceStatus, Permission, TenantUser};
+use crate::models::{Invoice, InvoicePolicy, InvoiceStatus, PaymentMethod, Permission, TenantUser};
+use crate::support::dates;
 
 /// Each column shows the newest invoices; the rest stay reachable from the list.
 const PER_COLUMN: u64 = 50;
@@ -61,6 +62,12 @@ pub async fn show() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "invoices/Board",
-        props! { columns, can, can_create => member.can_do(Permission::InvoicesCreateEdit) },
+        props! {
+            columns,
+            can,
+            can_create => member.can_do(Permission::InvoicesCreateEdit),
+            payment_methods => PaymentMethod::ALL,
+            today => dates::today(),
+        },
     ))
 }

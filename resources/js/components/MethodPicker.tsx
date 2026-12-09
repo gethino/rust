@@ -1,0 +1,100 @@
+import { MoreHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import { useLocale } from '@/lib/i18n';
+import type { PaymentMethod } from '@/types';
+
+const everyday: PaymentMethod[] = ['cash', 'card'];
+
+/** Cash and card are one tap away; the other methods sit under a three-dots menu. */
+export function MethodPicker({ methods, error }: { methods: PaymentMethod[]; error?: string }) {
+    const { t, tMessage } = useLocale();
+    const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'cash');
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const shown = methods.filter((candidate) => everyday.includes(candidate));
+    const hidden = methods.filter((candidate) => !everyday.includes(candidate));
+    const other = hidden.includes(method);
+    const cell =
+        'flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-center text-sm font-medium';
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const outside = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape);
+
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    return (
+        <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 text-[13px] font-medium">{t('payments.method')}</legend>
+            <input type="hidden" name="method" value={method} />
+            <div
+                ref={root}
+                className="relative grid grid-cols-3 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5"
+            >
+                {shown.map((candidate) => (
+                    <button
+                        key={candidate}
+                        type="button"
+                        aria-pressed={method === candidate}
+                        onClick={() => setMethod(candidate)}
+                        className={`${cell} ${method === candidate ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
+                    >
+                        {t(`payments.method.${candidate}`)}
+                    </button>
+                ))}
+                {hidden.length > 0 && (
+                    <>
+                        <button
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={open}
+                            aria-label={t('app.more')}
+                            title={t('app.more')}
+                            onClick={() => setOpen(!open)}
+                            className={`${cell} ${other ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
+                        >
+                            {other ? t(`payments.method.${method}`) : <MoreHorizontal aria-hidden className="size-5" />}
+                        </button>
+                        {open && (
+                            <div
+                                role="menu"
+                                className="absolute end-0 top-full z-20 mt-1 grid min-w-44 gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
+                            >
+                                {hidden.map((candidate) => (
+                                    <button
+                                        key={candidate}
+                                        type="button"
+                                        role="menuitemradio"
+                                        aria-checked={method === candidate}
+                                        onClick={() => {
+                                            setMethod(candidate);
+                                            setOpen(false);
+                                        }}
+                                        className={`flex min-h-11 items-center rounded-lg px-3 text-start text-sm hover:bg-canvas dark:hover:bg-white/5 ${method === candidate ? 'font-semibold text-brand-text' : ''}`}
+                                    >
+                                        {t(`payments.method.${candidate}`)}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+            {error && <span className="text-sm text-danger-text">{tMessage(error)}</span>}
+        </fieldset>
+    );
+}

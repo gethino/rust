@@ -1,15 +1,13 @@
-import { Form, Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Ban,
     BadgeCheck,
     Banknote,
-    Check,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     FileDown,
     History,
-    MoreHorizontal,
     Pencil,
     ReceiptText,
     Undo2,
@@ -25,6 +23,7 @@ import {
 } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
+import { PaymentForm } from '@/components/PaymentForm';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
@@ -32,14 +31,11 @@ import {
     Button,
     Card,
     EmptyState,
-    Field,
     IconButton,
     IconLink,
-    Input,
     LinkButton,
     Ltr,
     Money,
-    MoneyInput,
     WhatsApp,
 } from '@/components/ui';
 import ActivityToggle from '@/components/ActivityToggle';
@@ -47,7 +43,7 @@ import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { isPlaceholderPhone } from '@/lib/phone';
-import { decimalInput, formatMoney, formatQuantity, moneyInput } from '@/lib/money';
+import { formatMoney, formatQuantity } from '@/lib/money';
 import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
 
 interface Neighbor {
@@ -665,143 +661,9 @@ function RecordPayment({
 
     return (
         <Card title={t('payments.record')} icon={Banknote}>
-            {/* Remount after each payment so the amount starts from the new balance. */}
-            <Form
-                key={invoice.balance}
-                action={`/invoices/${invoice.id}/payments`}
-                method="post"
-                transform={(data) => ({ ...data, amount: decimalInput(String(data.amount ?? '')) })}
-                options={{ preserveScroll: true }}
-                noValidate
-                className="grid gap-4"
-            >
-                {({ errors, processing }) => (
-                    <>
-                        <Field label={`${t('payments.amount')} (${t('app.currency')})`} error={errors.amount}>
-                            <MoneyInput
-                                name="amount"
-                                defaultValue={moneyInput(invoice.balance)}
-                                onFocus={(event) => event.target.select()}
-                                className="min-h-12 text-lg font-semibold tabular-nums"
-                                required
-                            />
-                        </Field>
-                        <Field label={t('payments.date')} error={errors.paid_at}>
-                            <Input name="paid_at" type="date" dir="ltr" max={today} defaultValue={today} required />
-                        </Field>
-                        <MethodPicker methods={methods} error={errors.method} />
-                        <Field label={t('payments.reference')} error={errors.reference}>
-                            <Input name="reference" maxLength={100} />
-                        </Field>
-                        <Button icon={Check} disabled={processing}>
-                            {t('payments.record')}
-                        </Button>
-                    </>
-                )}
-            </Form>
+            <PaymentForm invoice={invoice} methods={methods} today={today} />
         </Card>
     );
-}
-
-const everyday: PaymentMethod[] = ['cash', 'card'];
-
-/** Cash and card are one tap away; the other methods sit under a three-dots menu. */
-function MethodPicker({ methods, error }: { methods: PaymentMethod[]; error?: string }) {
-    const { t } = useLocale();
-    const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'cash');
-    const [open, setOpen] = useState(false);
-    const root = useRef<HTMLDivElement>(null);
-    const shown = methods.filter((candidate) => everyday.includes(candidate));
-    const hidden = methods.filter((candidate) => !everyday.includes(candidate));
-    const other = hidden.includes(method);
-    const cell =
-        'flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-center text-sm font-medium';
-
-    useEffect(() => {
-        if (!open) {
-            return;
-        }
-        const outside = (event: PointerEvent) => {
-            if (!root.current?.contains(event.target as Node)) {
-                setOpen(false);
-            }
-        };
-        const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-        document.addEventListener('pointerdown', outside);
-        document.addEventListener('keydown', escape);
-
-        return () => {
-            document.removeEventListener('pointerdown', outside);
-            document.removeEventListener('keydown', escape);
-        };
-    }, [open]);
-
-    return (
-        <fieldset className="grid gap-1.5">
-            <legend className="mb-1.5 text-[13px] font-medium">{t('payments.method')}</legend>
-            <input type="hidden" name="method" value={method} />
-            <div
-                ref={root}
-                className="relative grid grid-cols-3 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5"
-            >
-                {shown.map((candidate) => (
-                    <button
-                        key={candidate}
-                        type="button"
-                        aria-pressed={method === candidate}
-                        onClick={() => setMethod(candidate)}
-                        className={`${cell} ${method === candidate ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
-                    >
-                        {t(`payments.method.${candidate}`)}
-                    </button>
-                ))}
-                {hidden.length > 0 && (
-                    <>
-                        <button
-                            type="button"
-                            aria-haspopup="menu"
-                            aria-expanded={open}
-                            aria-label={t('app.more')}
-                            title={t('app.more')}
-                            onClick={() => setOpen(!open)}
-                            className={`${cell} ${other ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
-                        >
-                            {other ? t(`payments.method.${method}`) : <MoreHorizontal aria-hidden className="size-5" />}
-                        </button>
-                        {open && (
-                            <div
-                                role="menu"
-                                className="absolute end-0 top-full z-20 mt-1 grid min-w-44 gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
-                            >
-                                {hidden.map((candidate) => (
-                                    <button
-                                        key={candidate}
-                                        type="button"
-                                        role="menuitemradio"
-                                        aria-checked={method === candidate}
-                                        onClick={() => {
-                                            setMethod(candidate);
-                                            setOpen(false);
-                                        }}
-                                        className={`flex min-h-11 items-center rounded-lg px-3 text-start text-sm hover:bg-canvas dark:hover:bg-white/5 ${method === candidate ? 'font-semibold text-brand-text' : ''}`}
-                                    >
-                                        {t(`payments.method.${candidate}`)}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
-            {error && <FieldMessage message={error} />}
-        </fieldset>
-    );
-}
-
-function FieldMessage({ message }: { message: string }) {
-    const { tMessage } = useLocale();
-
-    return <span className="text-sm text-danger-text">{tMessage(message)}</span>;
 }
 
 function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse: boolean }) {

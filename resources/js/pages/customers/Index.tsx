@@ -1,5 +1,8 @@
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArchiveRestore, Mail, Pencil, Plus, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { CustomerDialog } from '@/components/CustomerDialog';
 
 import {
     ItemCard,
@@ -15,7 +18,7 @@ import {
 import { confirmAction } from '@/components/ConfirmDialog';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
-import { Card, EmptyState, IconButton, IconLink, LinkButton, Ltr, WhatsApp } from '@/components/ui';
+import { Button, Card, EmptyState, IconButton, Ltr, WhatsApp } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { isPlaceholderPhone } from '@/lib/phone';
@@ -24,11 +27,20 @@ import type { Customer, Paginator } from '@/types';
 interface Props {
     customers: Paginator<Customer>;
     filters: { q: string; archived: boolean; sort: string | null; dir: 'asc' | 'desc' | null };
+    companies: string[];
     can_manage: boolean;
 }
 
-export default function CustomersIndex({ customers, filters, can_manage }: Props) {
+export default function CustomersIndex({ customers, filters, companies, can_manage }: Props) {
     const { t } = useLocale();
+    const [dialog, setDialog] = useState<Customer | 'new' | null>(null);
+    const setAdding = (adding: boolean) => setDialog(adding ? 'new' : null);
+    // The dashboard's "add a customer" prompt arrives as `?new`.
+    useEffect(() => {
+        if (can_manage && new URLSearchParams(window.location.search).has('new')) {
+            setAdding(true);
+        }
+    }, [can_manage]);
     const [layout, setLayout] = useListLayout();
     const order = { sort: filters.sort ?? 'name', dir: filters.dir ?? 'asc' } as const;
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
@@ -39,9 +51,9 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
             subtitle={t('customers.subtitle')}
             actions={
                 can_manage && (
-                    <LinkButton href="/customers/create" icon={Plus}>
+                    <Button icon={Plus} onClick={() => setAdding(true)}>
                         {t('customers.new')}
-                    </LinkButton>
+                    </Button>
                 )
             }
         >
@@ -86,9 +98,9 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                             !filters.q &&
                             !filters.archived &&
                             can_manage && (
-                                <LinkButton href="/customers/create" icon={Plus}>
+                                <Button icon={Plus} onClick={() => setAdding(true)}>
                                     {t('customers.new')}
-                                </LinkButton>
+                                </Button>
                             )
                         }
                     >
@@ -132,7 +144,10 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                                             {can_manage && (
                                                 <td className={td}>
                                                     <div className="flex justify-end gap-1">
-                                                        <Actions customer={customer} />
+                                                        <Actions
+                                                            customer={customer}
+                                                            onEdit={() => setDialog(customer)}
+                                                        />
                                                     </div>
                                                 </td>
                                             )}
@@ -147,7 +162,7 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
                                     <Identity customer={customer} />
                                     {can_manage && (
                                         <div className="-my-2 -me-2 flex shrink-0">
-                                            <Actions customer={customer} withEdit={false} />
+                                            <Actions customer={customer} />
                                         </div>
                                     )}
                                 </div>
@@ -169,6 +184,12 @@ export default function CustomersIndex({ customers, filters, can_manage }: Props
 
                 <Pagination page={customers} />
             </Card>
+            <CustomerDialog
+                open={dialog !== null}
+                customer={typeof dialog === 'object' ? dialog : null}
+                companies={companies}
+                onClose={() => setDialog(null)}
+            />
         </AppLayout>
     );
 }
@@ -199,13 +220,13 @@ function Identity({ customer }: { customer: Customer }) {
     );
 }
 
-function Actions({ customer, withEdit = true }: { customer: Customer; withEdit?: boolean }) {
+function Actions({ customer, onEdit }: { customer: Customer; onEdit?: () => void }) {
     const { t } = useLocale();
     const archive = `/customers/${customer.id}/archive`;
 
     return (
         <>
-            {withEdit && <IconLink icon={Pencil} label={t('app.edit')} href={`/customers/${customer.id}/edit`} />}
+            {onEdit && <IconButton icon={Pencil} label={t('app.edit')} onClick={onEdit} />}
             {customer.archived_at ? (
                 <IconButton
                     icon={ArchiveRestore}
