@@ -17,6 +17,7 @@ import {
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
+import { InvoiceViewer } from '@/components/InvoiceViewer';
 import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
@@ -196,6 +197,7 @@ function PdfButton({
 }) {
     const { t } = useLocale();
     const [open, setOpen] = useState(false);
+    const [viewing, setViewing] = useState<string | null>(null);
     const root = useRef<HTMLDivElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
 
@@ -256,10 +258,22 @@ function PdfButton({
             }}
             className="relative flex rounded-[10px] border border-line bg-canvas text-ink dark:bg-white/[0.07]"
         >
-            <a href={htmlUrl ?? url} target="_blank" rel="noopener" className={`${part} flex-1 rounded-s-[10px] px-4`}>
-                <FileDown aria-hidden className="size-4 shrink-0" />
-                {t('pdf.open')}
-            </a>
+            {htmlUrl ? (
+                <button
+                    type="button"
+                    onClick={() => setViewing(htmlUrl)}
+                    className={`${part} flex-1 rounded-s-[10px] px-4`}
+                >
+                    <FileDown aria-hidden className="size-4 shrink-0" />
+                    {t('pdf.open')}
+                </button>
+            ) : (
+                <a href={url} target="_blank" rel="noopener" className={`${part} flex-1 rounded-s-[10px] px-4`}>
+                    <FileDown aria-hidden className="size-4 shrink-0" />
+                    {t('pdf.open')}
+                </a>
+            )}
+            <InvoiceViewer url={viewing} onClose={() => setViewing(null)} />
             <button
                 ref={toggle}
                 type="button"
@@ -280,17 +294,18 @@ function PdfButton({
                     className="absolute end-0 top-full z-20 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
                 >
                     {htmlUrl && (
-                        <a
+                        <button
+                            type="button"
                             role="menuitem"
-                            href={htmlUrl}
-                            target="_blank"
-                            rel="noopener"
-                            onClick={() => setOpen(false)}
-                            className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
+                            onClick={() => {
+                                setOpen(false);
+                                setViewing(htmlUrl);
+                            }}
+                            className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-start text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
                         >
                             {t('pdf.html')}
                             <Badge tone="success">{t('pdf.default')}</Badge>
-                        </a>
+                        </button>
                     )}
                     {templates.map((template) => (
                         <a

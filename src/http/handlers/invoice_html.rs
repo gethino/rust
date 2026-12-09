@@ -4,7 +4,8 @@ use crate::models::{Invoice, InvoiceItem, InvoicePolicy, TenantUser};
 use crate::pdf::{InvoiceDocument, Letterhead, html};
 
 /// The invoice in the company's own HTML layout. The layout is uploaded by a member, so the page runs in a CSP
-/// sandbox: no scripts, forms or network, only inline styles and the inlined logo and fonts.
+/// sandbox: no scripts, forms or network, only inline styles and the inlined logo and fonts. It shares our origin
+/// and may open the print dialog so the app's viewer can print it; it still can't run anything.
 pub async fn show(mut invoice: Invoice) -> laravel::Result<Response> {
     let member = TenantUser::current().await?;
     member.authorize(InvoicePolicy::view, &invoice).await?;
@@ -23,7 +24,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Response> {
         ("content-type", "text/html; charset=utf-8".to_owned()),
         (
             "content-security-policy",
-            "sandbox; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'".to_owned(),
+            "sandbox allow-same-origin allow-modals; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'".to_owned(),
         ),
     ]))
 }

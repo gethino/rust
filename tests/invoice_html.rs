@@ -31,7 +31,7 @@ async fn the_invoice_is_rendered_into_the_company_layout(app: Application) -> la
     let response = app.get(&url).acting_as(&owner).await;
     response.assert_ok().assert_header(
         "content-security-policy",
-        "sandbox; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'",
+        "sandbox allow-same-origin allow-modals; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'",
     );
     let page = response.text();
     assert!(page.contains("<h1>&lt;b&gt;Acme"), "{page}");
