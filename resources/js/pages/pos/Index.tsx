@@ -302,20 +302,22 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
 
                             {problem && <p className="text-sm text-danger-text">{tMessage(problem)}</p>}
 
-                            <div className="flex items-center justify-between border-t border-line pt-4 text-lg font-semibold">
-                                <span>{t('invoices.total')}</span>
-                                <span>
-                                    <Money value={Number(total)} compact />
-                                </span>
-                            </div>
-                            <div className="grid grid-cols-[1fr_auto] gap-2">
+                            <div className="grid grid-cols-[1fr_auto] gap-2 border-t border-line pt-4">
                                 <Button
                                     type="button"
                                     icon={Check}
                                     disabled={processing || lines.length === 0}
                                     onClick={charge}
                                 >
-                                    {t('pos.charge')}
+                                    <span>
+                                        {t('pos.charge')}
+                                        {lines.length > 0 && (
+                                            <>
+                                                {' · '}
+                                                <Money value={Number(total)} compact />
+                                            </>
+                                        )}
+                                    </span>
                                 </Button>
                                 <Button
                                     type="button"
