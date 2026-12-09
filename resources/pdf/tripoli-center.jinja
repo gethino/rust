@@ -1,0 +1,177 @@
+{#
+  Tripoli Center's invoice: red brand colour, bilingual Arabic / English captions, logo watermark, amount in words.
+  Upload it in Settings > Company > HTML layout. The company's own logo (same Settings page) is used in the header
+  and, faded, as the watermark. Contact details below are fixed text: edit them here.
+#}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<title>{{ invoice.number }}</title>
+<style>
+  :root { --brand: #e54128; --line: #d0d7e0; --soft: #e5e9ef; --paper: #fafbfc; --ink: #17202a; --muted: #5e6f88; }
+  @page { size: A4; margin: 9mm 11mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: var(--ink); background: #eef1f5; font: 12px/1.55 "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", Arial, sans-serif; }
+  .sheet { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 9mm 11mm; background: #fff; position: relative; }
+  @media print { body { background: #fff; } .sheet { width: auto; min-height: 0; margin: 0; padding: 0; } }
+  bdi, .ltr { unicode-bidi: isolate; }
+  .num { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10mm; padding-bottom: 8px; border-bottom: 3px solid var(--brand); }
+  .brand { flex: 1; }
+  .brand h2 { margin: 0; color: var(--brand); font-size: 24px; font-weight: 800; line-height: 1.25; }
+  .tagline { margin-top: 2px; color: #2c3e50; font-size: 12px; font-weight: 700; }
+  .services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 8px; margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--line); color: #3d4a5c; font-size: 10.5px; }
+  .services span::before { content: "• "; color: var(--brand); font-weight: 800; }
+  .logo { flex: 0 0 42%; text-align: start; }
+  .logo img { max-width: 100%; max-height: 26mm; }
+
+  .title { display: flex; align-items: center; gap: 12px; margin: 10px auto 9px; width: 62%; }
+  .title::before, .title::after { content: ""; flex: 1; border-top: 2px solid var(--line); }
+  .title h1 { margin: 0; color: var(--brand); font-size: 21px; font-weight: 800; white-space: nowrap; }
+  .mark { text-align: center; margin: -4px 0 8px; color: var(--brand); font-weight: 800; letter-spacing: 3px; }
+
+  .meta { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); margin-bottom: 10px; }
+  .meta > div { display: flex; gap: 6px; padding: 6px 9px; background: var(--paper); border: 1px solid var(--soft); align-items: baseline; }
+  .meta .wide { grid-column: 1 / -1; }
+  .meta b { flex: 0 0 auto; color: var(--brand); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+  .meta span { font-size: 13px; font-weight: 700; }
+
+  .items { position: relative; }
+  .watermark { position: absolute; inset-inline-start: 50%; top: 18mm; width: 100mm; transform: translateX(-50%); opacity: .07; z-index: 0; pointer-events: none; }
+  [dir="rtl"] .watermark { transform: translateX(50%); }
+  table { position: relative; z-index: 1; width: 100%; border-collapse: collapse; border: 1px solid var(--line); }
+  th { background: var(--brand); border: 1px solid var(--brand); color: #fff; padding: 5px 4px; font-size: 11.5px; font-weight: 800; line-height: 1.35; text-align: center; }
+  td { border: 1px solid var(--soft); padding: 6px 6px; text-align: center; vertical-align: top; font-size: 11.5px; }
+  tbody tr:nth-child(even) td { background: rgba(240, 243, 250, .55); }
+  td.desc { text-align: start; font-weight: 700; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+
+  .totals { display: grid; grid-template-columns: 18% 32% 18% 32%; margin-top: 8px; border: 1px solid var(--line); break-inside: avoid; }
+  .totals > div { display: flex; align-items: center; justify-content: center; min-height: 31px; padding: 5px 7px; border: 1px solid var(--soft); text-align: center; }
+  .totals .cap { flex-direction: column; font-size: 11.5px; font-weight: 700; line-height: 1.3; }
+  .totals .val { background: var(--paper); font-size: 13px; font-weight: 700; }
+  .totals .span3 { grid-column: span 3; }
+  .totals .words { justify-content: flex-start; text-align: start; font-weight: 600; }
+  .totals .grand { background: var(--brand); color: #fff; font-size: 19px; font-weight: 800; }
+  .discount { color: #1e7e34; }
+  .paid-cap { color: #d35400; }
+  .sign { display: block; width: 75%; border-bottom: 1px solid #8b96a5; height: 14px; }
+
+  .box { display: flex; gap: 10px; margin-top: 8px; padding: 7px 10px; background: var(--paper); border: 1px solid var(--line); break-inside: avoid; }
+  .box b { flex: 0 0 auto; color: var(--brand); font-weight: 800; }
+  .contact { justify-content: space-between; font-size: 11px; font-weight: 700; }
+  .contact b { margin-inline-end: 4px; }
+  footer { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; break-inside: avoid; }
+  footer strong { display: block; color: var(--brand); font-size: 14px; }
+  footer span { color: var(--muted); font-size: 10.5px; }
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <div class="logo">{% if logo %}<img src="{{ logo }}" alt="">{% endif %}</div>
+  <div class="brand">
+    <h2>شركة طرابلس الأولى</h2>
+    <div class="tagline">للخدمات الإعلامية والفنية والدعاية والإعلان</div>
+    <div class="services">
+      <span>تصوير مستندات</span><span>طباعة كمبيوتر</span><span>سحب وتصوير خرائط</span>
+      <span>تجليد حراري وحلزوني</span><span>طباعة كروت الهوية</span><span>بحوث ومشاريع تخرج</span>
+    </div>
+  </div>
+</header>
+
+<div class="title">
+  <h1>
+    {% if invoice.status == "proforma" %}فاتورة مبدئية / Proforma Invoice
+    {% elif invoice.status == "paid" %}إيصال استلام / Payment Receipt
+    {% elif invoice.status == "cancelled" %}فاتورة ملغاة / Cancelled Invoice
+    {% else %}الفاتورة النهائية / Final Invoice{% endif %}
+  </h1>
+</div>
+{% if invoice.mark %}<div class="mark">{{ invoice.mark }}</div>{% endif %}
+
+<section class="meta">
+  <div><b>التاريخ / Issue Date:</b><span class="num">{{ invoice.issue_date }}</span></div>
+  <div><b>رقم الفاتورة / Invoice No:</b><span class="num">{{ invoice.number }}</span></div>
+  <div>{% if invoice.due_date %}<b>الاستحقاق / Due Date:</b><span class="num">{{ invoice.due_date }}</span>{% endif %}</div>
+  <div><b>العميل / Customer:</b><span><bdi>{{ invoice.customer.name }}</bdi></span></div>
+  {% if invoice.customer.company %}<div class="wide"><b>الجهة / Company:</b><span><bdi>{{ invoice.customer.company }}</bdi></span></div>{% endif %}
+</section>
+
+<div class="items">
+  {% if logo %}<img class="watermark" src="{{ logo }}" alt="">{% endif %}
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 7%">الرقم<br>No.</th>
+        <th style="width: 41%">الصنف / Description</th>
+        <th style="width: 12%">الكمية<br>Qty</th>
+        <th style="width: 18%">سعر الوحدة<br>Unit Price</th>
+        <th style="width: 22%">المجموع<br>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in invoice.items %}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <td class="desc"><bdi>{{ item.description }}</bdi></td>
+        <td class="num">{{ item.quantity }}{% if item.unit %} <bdi>{{ item.unit }}</bdi>{% endif %}</td>
+        <td class="num">LYD {{ item.unit_price }}</td>
+        <td class="num">LYD {{ item.amount }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<section class="totals">
+  <div class="cap">المجموع الفرعي<br>Subtotal</div>
+  <div class="val num{% if not invoice.discount %} span3{% endif %}">LYD {{ invoice.subtotal }}</div>
+  {% if invoice.discount %}
+  <div class="cap">الخصم<br>Discount</div>
+  <div class="val num discount">LYD {{ invoice.discount }}</div>
+  {% endif %}
+
+  {% if invoice.total_in_words %}
+  <div class="cap">المبلغ بالحروف<br>Amount in words</div>
+  <div class="val words span3"><bdi>{{ invoice.total_in_words }}</bdi></div>
+  {% endif %}
+
+  <div class="cap">الإجمالي<br>Total</div>
+  <div class="grand num span3">LYD {{ invoice.total }}</div>
+
+  {% if invoice.paid %}
+  <div class="cap">التوقيع<br>Signature</div>
+  <div class="val"><span class="sign"></span></div>
+  <div class="cap paid-cap">المدفوع<br>Paid</div>
+  <div class="val num">LYD {{ invoice.paid }}</div>
+
+  <div class="cap">حالة السداد<br>Payment Status</div>
+  <div class="val">{% if invoice.payment_status == "paid" %}مدفوع / Paid{% elif invoice.payment_status == "partial" %}مدفوع جزئياً / Partially paid{% else %}متبقي / Due{% endif %}</div>
+  <div class="cap">الباقي<br>Balance</div>
+  <div class="val num">LYD {{ invoice.balance }}</div>
+  {% else %}
+  <div class="cap">التوقيع<br>Signature</div>
+  <div class="val span3"><span class="sign"></span></div>
+  {% endif %}
+</section>
+
+{% if invoice.notes %}<div class="box"><b>ملاحظات / Notes:</b><span><bdi>{{ invoice.notes }}</bdi></span></div>{% endif %}
+
+<div class="box contact">
+  <span><b>Phone:</b><span class="num">{{ company.phone or "094-582-1748 / 091-024-4048" }}</span></span>
+  <span><b>Email:</b><span class="num">Tripoli.center11@gmail.com</span></span>
+  <span><b>Web:</b><span class="num">tripolicenter.com</span></span>
+</div>
+
+<footer>
+  <strong>شركة طرابلس الأولى</strong>
+  <span>للخدمات الإعلامية والفنية والدعاية والإعلان</span>
+</footer>
+</div>
+</body>
+</html>

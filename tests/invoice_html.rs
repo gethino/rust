@@ -222,3 +222,34 @@ async fn the_ai_instructions_list_every_field_and_label_a_layout_can_use(app: Ap
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_tripoli_center_layout_prints_the_amount_in_words_and_payment_status(
+    app: Application,
+) -> laravel::Result<()> {
+    let layout = include_str!("../resources/pdf/tripoli-center.jinja");
+    html::check(layout).expect("layout parses");
+
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+    update!(tenant {
+        locale: Locale::Ar,
+        html_template: Some(layout.to_owned())
+    })
+    .await?;
+
+    let response = app
+        .get(format!("/invoices/{}/html", invoice.id))
+        .acting_as(&owner)
+        .await;
+
+    response.assert_ok();
+    let page = response.text();
+    assert!(page.contains("الفاتورة النهائية / Final Invoice"), "{page}");
+    assert!(page.contains("خمسة دنانير ليبية"), "{page}");
+    assert!(page.contains("متبقي / Due"), "{page}");
+    assert!(page.contains("Tripoli.center11@gmail.com"), "{page}");
+    assert!(!page.contains("None"), "{page}");
+
+    Ok(())
+}

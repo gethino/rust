@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::models::{Invoice, InvoiceStatus, Locale, Tenant};
 use crate::support::money::MILLI;
 use crate::support::phone;
+use crate::support::words;
 
 /// The business printed on every page: its name, contacts, bank details and logo.
 pub struct Letterhead {
@@ -64,8 +65,11 @@ pub struct InvoiceDocument {
     subtotal: String,
     discount: Option<String>,
     total: String,
+    total_in_words: String,
     paid: Option<String>,
     balance: Option<String>,
+    /// `paid`, `partial` or `due` once the invoice is issued; absent on proformas and cancelled invoices.
+    payment_status: Option<&'static str>,
     notes: Option<String>,
 }
 
@@ -107,8 +111,10 @@ impl InvoiceDocument {
             subtotal: String::new(),
             discount: None,
             total: String::new(),
+            total_in_words: String::new(),
             paid: None,
             balance: None,
+            payment_status: None,
             notes: None,
         }
     }
@@ -162,10 +168,21 @@ impl InvoiceDocument {
             subtotal: money(invoice.subtotal()),
             discount: (invoice.discount_amount > 0).then(|| money(invoice.discount_amount)),
             total: money(invoice.total_amount),
+            total_in_words: words::amount(invoice.total_amount, locale),
             paid: billed.then(|| money(invoice.amount_paid)),
             balance: billed.then(|| money(invoice.balance())),
+            payment_status: payment_status(invoice),
             notes: invoice.notes.clone(),
         }
+    }
+}
+
+fn payment_status(invoice: &Invoice) -> Option<&'static str> {
+    match invoice.status {
+        InvoiceStatus::Paid => Some("paid"),
+        InvoiceStatus::Final if invoice.amount_paid > 0 => Some("partial"),
+        InvoiceStatus::Final => Some("due"),
+        InvoiceStatus::Proforma | InvoiceStatus::Cancelled => None,
     }
 }
 
