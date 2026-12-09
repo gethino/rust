@@ -114,7 +114,7 @@ export function HeroBoard({ text, currency }: { text: Copy['live']; currency: st
 
     return (
         <div ref={ref} className="rounded-2xl border border-line bg-surface p-4 shadow-xl sm:p-5">
-            <div className="relative h-[370px] select-none" aria-hidden>
+            <div className="relative h-[300px] sm:h-[370px] select-none" aria-hidden>
                 {text.board.columns.map((name, stage) => (
                     <div
                         key={name}
@@ -271,7 +271,7 @@ export function PosVisual({ text, currency }: { text: Copy['live']; currency: st
                     </button>
                 ))}
             </div>
-            <div className="min-h-[104px] rounded-xl bg-canvas p-3">
+            <div className="min-h-[150px] rounded-xl bg-canvas p-3">
                 <p className="mb-1 flex items-center gap-1.5 text-sm font-bold text-muted">
                     <ShoppingCart aria-hidden className="size-4" />
                     {text.pos.cart}
