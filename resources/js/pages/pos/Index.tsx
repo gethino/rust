@@ -52,6 +52,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
     const [customerId, setCustomerId] = useState(walk_in_id);
     const [method, setMethod] = useState<PaymentMethod>(payment_methods[0] ?? 'cash');
     const [processing, setProcessing] = useState(false);
+    const [editingDetails, setEditingDetails] = useState(false);
     const cartCard = useRef<HTMLDivElement>(null);
 
     const shown = useMemo(() => {
@@ -94,6 +95,8 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                 onSuccess: () => {
                     setCart(new Map());
                     setCustomerId(walk_in_id);
+                    setMethod(payment_methods[0] ?? 'cash');
+                    setEditingDetails(false);
                 },
             },
         );
@@ -182,32 +185,76 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                 <div ref={cartCard} className="scroll-mt-20">
                     <Card title={t('pos.cart')} icon={ShoppingCart}>
                         <div className="grid gap-4">
-                            <div className="grid gap-1.5">
-                                <span className="text-[13px] font-medium">{t('pos.customer')}</span>
-                                <Combobox
-                                    items={customers}
-                                    matches={(option, term) =>
-                                        searchable(`${option.name} ${option.company_name ?? ''}`).includes(term) ||
-                                        option.phone.includes(term.replace(/^0/, ''))
-                                    }
-                                    itemKey={(option) => option.id}
-                                    renderItem={(option) => (
-                                        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                                            <span className="truncate font-medium">{option.name}</span>
-                                            <span className="text-xs text-muted">
-                                                <Phone phone={option.phone} />
-                                            </span>
-                                        </span>
-                                    )}
-                                    onSelect={(option) => setCustomerId(option.id)}
-                                    selectedText={customer?.name}
-                                    icon={UserRound}
-                                    label={t('pos.customer')}
-                                    placeholder={t('invoices.choose_customer')}
-                                    empty={t('app.no_results')}
-                                    compact
-                                />
+                            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                    <UserRound aria-hidden className="size-3.5 shrink-0" />
+                                    <span className="truncate">
+                                        {customer?.name} · {t(`payments.method.${method}`)}
+                                    </span>
+                                </span>
+                                <button
+                                    type="button"
+                                    aria-expanded={editingDetails}
+                                    onClick={() => setEditingDetails((open) => !open)}
+                                    className="shrink-0 rounded px-1.5 py-1 font-medium underline-offset-2 hover:text-brand-text hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                                >
+                                    {t('pos.change')}
+                                </button>
                             </div>
+
+                            {editingDetails && (
+                                <div className="grid gap-3 rounded-xl bg-canvas p-3">
+                                    <div className="grid gap-1.5">
+                                        <Combobox
+                                            items={customers}
+                                            matches={(option, term) =>
+                                                searchable(`${option.name} ${option.company_name ?? ''}`).includes(
+                                                    term,
+                                                ) || option.phone.includes(term.replace(/^0/, ''))
+                                            }
+                                            itemKey={(option) => option.id}
+                                            renderItem={(option) => (
+                                                <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                                    <span className="truncate font-medium">{option.name}</span>
+                                                    <span className="text-xs text-muted">
+                                                        <Phone phone={option.phone} />
+                                                    </span>
+                                                </span>
+                                            )}
+                                            onSelect={(option) => setCustomerId(option.id)}
+                                            selectedText={customer?.name}
+                                            icon={UserRound}
+                                            label={t('pos.customer')}
+                                            placeholder={t('invoices.choose_customer')}
+                                            empty={t('app.no_results')}
+                                            compact
+                                        />
+                                    </div>
+                                    <fieldset className="grid gap-1.5">
+                                        <legend className="mb-1.5 text-xs font-medium text-muted">
+                                            {t('pos.payment')}
+                                        </legend>
+                                        <div className="flex flex-wrap gap-2">
+                                            {payment_methods.map((candidate) => (
+                                                <label
+                                                    key={candidate}
+                                                    className={`flex min-h-9 cursor-pointer items-center rounded-[10px] border px-3 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === candidate ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-canvas hover:bg-line/60'}`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="method"
+                                                        value={candidate}
+                                                        checked={method === candidate}
+                                                        onChange={() => setMethod(candidate)}
+                                                        className="sr-only"
+                                                    />
+                                                    {t(`payments.method.${candidate}`)}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+                                </div>
+                            )}
 
                             {lines.length === 0 ? (
                                 <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
@@ -252,28 +299,6 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                     ))}
                                 </ul>
                             )}
-
-                            <fieldset className="grid gap-1.5">
-                                <legend className="mb-1.5 text-[13px] font-medium">{t('pos.payment')}</legend>
-                                <div className="flex flex-wrap gap-2">
-                                    {payment_methods.map((candidate) => (
-                                        <label
-                                            key={candidate}
-                                            className={`flex min-h-11 cursor-pointer items-center rounded-[10px] border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === candidate ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-canvas hover:bg-line/60'}`}
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="method"
-                                                value={candidate}
-                                                checked={method === candidate}
-                                                onChange={() => setMethod(candidate)}
-                                                className="sr-only"
-                                            />
-                                            {t(`payments.method.${candidate}`)}
-                                        </label>
-                                    ))}
-                                </div>
-                            </fieldset>
 
                             {problem && <p className="text-sm text-danger-text">{tMessage(problem)}</p>}
 
