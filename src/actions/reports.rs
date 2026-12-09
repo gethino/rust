@@ -123,7 +123,7 @@ struct MonthTotal {
     total: i64,
 }
 
-async fn month_totals(query: db::AnyQuery<'_>) -> laravel::Result<HashMap<String, i64>> {
+async fn month_totals(query: db::Query<'_>) -> laravel::Result<HashMap<String, i64>> {
     Ok(query
         .select_as::<MonthTotal>()
         .await?

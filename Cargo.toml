@@ -12,7 +12,7 @@ name = "app"
 [dependencies]
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-laravel-rust = { version = "0.2", features = ["database-sqlite"] }
+laravel-rust = { version = "0.3", features = ["database-sqlite"] }
 mimalloc = "0.1"
 minijinja = "2"
 serde = { version = "1", features = ["derive"] }

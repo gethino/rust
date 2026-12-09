@@ -3,7 +3,7 @@
 #[path = "2026_12_03_000000_create_business_tables.rs"]
 mod create_business_tables;
 
-use laravel::db::{self, AnyTransaction};
+use laravel::db::{self, Transaction};
 
 const MIGRATIONS: [&str; 1] = ["2026_12_03_000000_create_business_tables"];
 
@@ -57,7 +57,7 @@ pub async fn run(connection: &str) -> laravel::Result<usize> {
     Ok(pending.len())
 }
 
-async fn apply(name: &str, tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+async fn apply(name: &str, tx: &mut Transaction<'_>) -> laravel::Result<()> {
     match name {
         "2026_12_03_000000_create_business_tables" => create_business_tables::migrate(tx).await,
         _ => unreachable!("tenant migration `{name}` isn't listed in `apply`"),

@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use laravel::db::{self, AnyConnection};
+use laravel::db::{self, Connection};
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 use laravel::time::civil::Date;
@@ -141,7 +141,7 @@ pub fn root() -> PathBuf {
 }
 
 /// A consistent copy of a live SQLite database, written while others keep using it.
-async fn vacuum_into(connection: &AnyConnection, target: &Path) -> laravel::Result<()> {
+async fn vacuum_into(connection: &Connection, target: &Path) -> laravel::Result<()> {
     let target = target.display().to_string();
 
     db::query!(connection, "VACUUM INTO {target}").statement().await?;
