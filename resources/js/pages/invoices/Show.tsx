@@ -9,7 +9,6 @@ import {
     ChevronRight,
     FileDown,
     History,
-    LayoutTemplate,
     Pencil,
     ReceiptText,
     Undo2,
@@ -21,7 +20,6 @@ import { confirmAction } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/InvoiceList';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
-    AnchorButton,
     Badge,
     Button,
     Card,
@@ -114,18 +112,12 @@ export default function InvoiceShow({
                             <IconButton icon={Older} label={t('invoices.older')} disabled className="opacity-40" />
                         )}
                     </span>
-                    <PdfButton url={pdf_url} templates={templates} defaultTemplate={default_template} />
-                    {html_url && (
-                        <AnchorButton
-                            href={html_url}
-                            target="_blank"
-                            rel="noopener"
-                            variant="secondary"
-                            icon={LayoutTemplate}
-                        >
-                            {t('pdf.html')}
-                        </AnchorButton>
-                    )}
+                    <PdfButton
+                        url={pdf_url}
+                        htmlUrl={html_url}
+                        templates={templates}
+                        defaultTemplate={default_template}
+                    />
                     {can.update && (
                         <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
                             {t('app.edit')}
@@ -187,13 +179,18 @@ export default function InvoiceShow({
     );
 }
 
-/** Opens the PDF in the default template, with a menu to open it once in another one. */
+/**
+ * Opens the invoice in the default template, with a menu to open it once in another one. A company's own HTML layout
+ * is the default when it has one.
+ */
 function PdfButton({
     url,
+    htmlUrl,
     templates,
     defaultTemplate,
 }: {
     url: string;
+    htmlUrl: string | null;
     templates: PdfTemplate[];
     defaultTemplate: PdfTemplate;
 }) {
@@ -259,7 +256,7 @@ function PdfButton({
             }}
             className="relative flex rounded-[10px] border border-line bg-canvas text-ink dark:bg-white/[0.07]"
         >
-            <a href={url} target="_blank" rel="noopener" className={`${part} flex-1 rounded-s-[10px] px-4`}>
+            <a href={htmlUrl ?? url} target="_blank" rel="noopener" className={`${part} flex-1 rounded-s-[10px] px-4`}>
                 <FileDown aria-hidden className="size-4 shrink-0" />
                 {t('pdf.open')}
             </a>
@@ -282,6 +279,19 @@ function PdfButton({
                     onKeyDown={moveFocus}
                     className="absolute end-0 top-full z-20 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
                 >
+                    {htmlUrl && (
+                        <a
+                            role="menuitem"
+                            href={htmlUrl}
+                            target="_blank"
+                            rel="noopener"
+                            onClick={() => setOpen(false)}
+                            className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
+                        >
+                            {t('pdf.html')}
+                            <Badge tone="success">{t('pdf.default')}</Badge>
+                        </a>
+                    )}
                     {templates.map((template) => (
                         <a
                             key={template}
@@ -293,7 +303,9 @@ function PdfButton({
                             className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
                         >
                             {t(`pdf.template.${template}`)}
-                            {template === defaultTemplate && <Badge tone="success">{t('pdf.default')}</Badge>}
+                            {!htmlUrl && template === defaultTemplate && (
+                                <Badge tone="success">{t('pdf.default')}</Badge>
+                            )}
                         </a>
                     ))}
                 </div>
