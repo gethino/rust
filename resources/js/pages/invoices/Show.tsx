@@ -9,6 +9,7 @@ import {
     ChevronRight,
     FileDown,
     History,
+    MoreHorizontal,
     Pencil,
     ReceiptText,
     Undo2,
@@ -162,15 +163,15 @@ export default function InvoiceShow({
                 <div className="grid content-start gap-4 sm:gap-6 lg:col-span-2">
                     <Details invoice={invoice} />
                     <Items invoice={invoice} />
+                    {payments !== null && invoice.status !== 'proforma' && (
+                        <Payments payments={payments} canReverse={can.reverse_payment} />
+                    )}
                 </div>
 
                 <div className="grid content-start gap-4 sm:gap-6">
                     <Totals invoice={invoice} />
                     {can.record_payment && invoice.balance > 0 && (
                         <RecordPayment invoice={invoice} methods={payment_methods} today={today} />
-                    )}
-                    {payments !== null && invoice.status !== 'proforma' && (
-                        <Payments payments={payments} canReverse={can.reverse_payment} />
                     )}
                 </div>
             </div>
@@ -550,27 +551,7 @@ function RecordPayment({
                         <Field label={t('payments.date')} error={errors.paid_at}>
                             <Input name="paid_at" type="date" dir="ltr" max={today} defaultValue={today} required />
                         </Field>
-                        <fieldset className="grid gap-1.5">
-                            <legend className="mb-1.5 text-[13px] font-medium">{t('payments.method')}</legend>
-                            <div className="grid grid-cols-2 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5">
-                                {methods.map((method, index) => (
-                                    <label
-                                        key={method}
-                                        className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-medium text-muted has-checked:bg-surface has-checked:text-brand-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand"
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="method"
-                                            value={method}
-                                            defaultChecked={index === 0}
-                                            className="sr-only"
-                                        />
-                                        {t(`payments.method.${method}`)}
-                                    </label>
-                                ))}
-                            </div>
-                            {errors.method && <FieldMessage message={errors.method} />}
-                        </fieldset>
+                        <MethodPicker methods={methods} error={errors.method} />
                         <Field label={t('payments.reference')} error={errors.reference}>
                             <Input name="reference" maxLength={100} />
                         </Field>
@@ -581,6 +562,101 @@ function RecordPayment({
                 )}
             </Form>
         </Card>
+    );
+}
+
+const everyday: PaymentMethod[] = ['cash', 'card'];
+
+/** Cash and card are one tap away; the other methods sit under a three-dots menu. */
+function MethodPicker({ methods, error }: { methods: PaymentMethod[]; error?: string }) {
+    const { t } = useLocale();
+    const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'cash');
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const shown = methods.filter((candidate) => everyday.includes(candidate));
+    const hidden = methods.filter((candidate) => !everyday.includes(candidate));
+    const other = hidden.includes(method);
+    const cell =
+        'flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-center text-sm font-medium';
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const outside = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape);
+
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    return (
+        <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 text-[13px] font-medium">{t('payments.method')}</legend>
+            <input type="hidden" name="method" value={method} />
+            <div
+                ref={root}
+                className="relative grid grid-cols-3 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5"
+            >
+                {shown.map((candidate) => (
+                    <button
+                        key={candidate}
+                        type="button"
+                        aria-pressed={method === candidate}
+                        onClick={() => setMethod(candidate)}
+                        className={`${cell} ${method === candidate ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
+                    >
+                        {t(`payments.method.${candidate}`)}
+                    </button>
+                ))}
+                {hidden.length > 0 && (
+                    <>
+                        <button
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={open}
+                            aria-label={t('app.more')}
+                            title={t('app.more')}
+                            onClick={() => setOpen(!open)}
+                            className={`${cell} ${other ? 'bg-surface text-brand-text shadow-sm' : 'text-muted'}`}
+                        >
+                            {other ? t(`payments.method.${method}`) : <MoreHorizontal aria-hidden className="size-5" />}
+                        </button>
+                        {open && (
+                            <div
+                                role="menu"
+                                className="absolute end-0 top-full z-20 mt-1 grid min-w-44 gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
+                            >
+                                {hidden.map((candidate) => (
+                                    <button
+                                        key={candidate}
+                                        type="button"
+                                        role="menuitemradio"
+                                        aria-checked={method === candidate}
+                                        onClick={() => {
+                                            setMethod(candidate);
+                                            setOpen(false);
+                                        }}
+                                        className={`flex min-h-11 items-center rounded-lg px-3 text-start text-sm hover:bg-canvas dark:hover:bg-white/5 ${method === candidate ? 'font-semibold text-brand-text' : ''}`}
+                                    >
+                                        {t(`payments.method.${candidate}`)}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+            {error && <FieldMessage message={error} />}
+        </fieldset>
     );
 }
 
