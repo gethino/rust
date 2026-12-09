@@ -561,7 +561,7 @@ async fn the_invoice_page_shows_totals_payments_and_what_the_member_may_do(app: 
             "can",
             json!({ "update": true, "finalize": false, "cancel": false, "record_payment": true, "reverse_payment": true }),
         )
-        .equals("payment_methods", json!(["cash", "bank_transfer", "cheque", "card"]));
+        .equals("payment_methods", json!(["cash", "card", "cheque", "bank_transfer"]));
 
     let viewer = member_with(&tenant, &[Permission::InvoicesView]).await?;
     app.get(format!("/invoices/{}", invoice.id))

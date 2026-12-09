@@ -1,20 +1,21 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
+use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
     activities, companies, company, company_invitations, company_logos, company_members, current_tenant,
-    customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
-    invitation_acceptances, invitation_resends, invitations, invoice_cancellations, invoice_exports,
-    invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members, new_passwords,
-    password_resets, payment_reversals, payments, products, report_customers, report_ledger, report_pdfs,
-    report_profit_loss, report_summary, reports, roles, searches, sessions, settings, units, user_passwords,
-    user_profiles,
+    customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, home,
+    impersonations, invitation_acceptances, invitation_resends, invitations, invoice_board, invoice_cancellations,
+    invoice_exports, invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members,
+    modules, new_passwords, password_resets, payment_reversals, payments, pos, pos_sales, products, report_customers,
+    report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, searches, sessions, settings,
+    units, user_passwords, user_profiles, waitlist_entries,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/", home::show);
         route.get("/login", sessions::create);
         route.post("/login", sessions::store);
         route.get("/forgot-password", password_resets::create);
@@ -33,6 +34,9 @@ pub fn routes(route: &mut Router) {
         )
         .middleware(ValidateSignature);
     route.put("/locale", locale::update);
+    route
+        .post("/waitlist", waitlist_entries::store)
+        .middleware(Throttle::per_minute(5));
 
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", sessions::destroy);
@@ -45,6 +49,7 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(require_super_admin).group(|route| {
             route.get("/admin/activity", activities::platform);
+            route.get("/admin/waitlist", waitlist_entries::index);
             route.get("/admin/companies", companies::index);
             route.post("/admin/companies", companies::store);
             route.get("/admin/companies/{tenant}", companies::show);
@@ -53,19 +58,20 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/companies/{tenant}/members", company_members::store);
             route.post("/admin/companies/{tenant}/disabled", disabled_companies::store);
             route.delete("/admin/companies/{tenant}/disabled", disabled_companies::destroy);
-            route.post("/admin/companies/{tenant}/impersonation", impersonations::store);
+            route.post(
+                "/admin/companies/{tenant}/members/{tenant_user}/impersonation",
+                impersonations::store,
+            );
         });
 
         route.middleware(resolve_tenant).group(|route| {
-            route.get("/", dashboard::show);
+            route.get("/dashboard", dashboard::show);
 
             route.get("/search", searches::index);
 
             route.get("/customers", customers::index);
-            route.get("/customers/create", customers::create);
             route.post("/customers", customers::store);
             route.get("/customers/{customer}", customers::show);
-            route.get("/customers/{customer}/edit", customers::edit);
             route.put("/customers/{customer}", customers::update);
             route.post("/customers/{customer}/archive", customer_archives::store);
             route.delete("/customers/{customer}/archive", customer_archives::destroy);
@@ -73,13 +79,12 @@ pub fn routes(route: &mut Router) {
             route.get("/exports/{export}", exports::show);
 
             route.get("/products", products::index);
-            route.get("/products/create", products::create);
             route.post("/products", products::store);
-            route.get("/products/{product}/edit", products::edit);
             route.put("/products/{product}", products::update);
 
             route.get("/invoices", invoices::index);
             route.get("/invoices/create", invoices::create);
+            route.get("/invoices/board", invoice_board::show);
             route.post("/invoices", invoices::store);
             route.get("/invoices/{invoice}", invoices::show);
             route.get("/invoices/{invoice}/edit", invoices::edit);
@@ -92,10 +97,11 @@ pub fn routes(route: &mut Router) {
             route.post("/invoices/{invoice}/payments", payments::store);
             route.post("/payments/{payment}/reversal", payment_reversals::store);
 
+            route.get("/pos", pos::show);
+            route.post("/pos/sales", pos_sales::store);
+
             route.get("/expenses", expenses::index);
-            route.get("/expenses/create", expenses::create);
             route.post("/expenses", expenses::store);
-            route.get("/expenses/{expense}/edit", expenses::edit);
             route.put("/expenses/{expense}", expenses::update);
             route.delete("/expenses/{expense}", expenses::destroy);
             route.get("/expenses/{expense}/receipt", expense_receipts::show);
@@ -130,6 +136,9 @@ pub fn routes(route: &mut Router) {
                 route.post("/invitations", invitations::store);
                 route.delete("/invitations/{tenant_invitation}", invitations::destroy);
                 route.post("/invitations/{tenant_invitation}/resend", invitation_resends::store);
+
+                route.get("/modules", modules::index);
+                route.put("/modules", modules::update);
 
                 route.get("/roles", roles::index);
                 route.get("/roles/create", roles::create);

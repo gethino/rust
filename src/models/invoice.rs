@@ -198,6 +198,18 @@ impl InvoicePolicy {
         member.can_do(Permission::InvoicesCreateEdit)
     }
 
+    /// A counter sale creates, finalizes and settles an invoice in one go, so the member needs all three powers.
+    pub fn sell(member: &TenantUser) -> bool {
+        member.can_do(Permission::PosSell)
+            && member.can_do(Permission::InvoicesCreateEdit)
+            && member.can_do(Permission::InvoicesFinalize)
+            && member.can_do(Permission::PaymentsRecord)
+    }
+
+    pub fn board(member: &TenantUser) -> bool {
+        member.can_do(Permission::InvoicesView) && member.can_do(Permission::InvoicesBoard)
+    }
+
     pub fn update(member: &TenantUser, invoice: &Invoice) -> Access {
         if !member.can_do(Permission::InvoicesCreateEdit) {
             return Access::from(false);

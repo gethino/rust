@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react';
+import { Ban, CircleCheck, Clock, FilePenLine, List, SquareKanban } from 'lucide-react';
 
 import { ItemCard, type ListLayout, ListView, type Order, Row, SortTh, td, th } from '@/components/ListView';
 import { InvoiceQuickLook } from '@/components/InvoiceQuickLook';
-import { Badge, Ltr, Money } from '@/components/ui';
+import { Badge, LinkButton, Ltr, Money } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import type { InvoiceRow, InvoiceStatus } from '@/types';
@@ -10,11 +11,16 @@ import type { InvoiceRow, InvoiceStatus } from '@/types';
 export const invoiceStatuses: InvoiceStatus[] = ['proforma', 'final', 'paid', 'cancelled'];
 
 const tones = { proforma: 'info', final: 'warning', paid: 'success', cancelled: 'gray' } as const;
+const statusIcons = { proforma: FilePenLine, final: Clock, paid: CircleCheck, cancelled: Ban } as const;
 
 export function StatusBadge({ status }: { status: InvoiceStatus }) {
     const { t } = useLocale();
 
-    return <Badge tone={tones[status]}>{t(`invoices.status.${status}`)}</Badge>;
+    return (
+        <Badge tone={tones[status]} icon={statusIcons[status]}>
+            {t(`invoices.status.${status}`)}
+        </Badge>
+    );
 }
 
 /** Status tab links for a list filtered by `?status=`, keeping the other query parameters. */
@@ -157,7 +163,7 @@ export function InvoiceList({
     );
 }
 
-function InvoiceNumber({ invoice }: { invoice: InvoiceRow }) {
+export function InvoiceNumber({ invoice }: { invoice: InvoiceRow }) {
     return (
         <Link
             href={`/invoices/${invoice.id}`}
@@ -165,5 +171,31 @@ function InvoiceNumber({ invoice }: { invoice: InvoiceRow }) {
         >
             <Ltr>{invoice.number}</Ltr>
         </Link>
+    );
+}
+
+/** Switch between the invoice list and the board; only offered where the board module is on. */
+export function ViewSwitch({ active }: { active: 'list' | 'board' }) {
+    const { t } = useLocale();
+
+    return (
+        <div className="flex gap-1">
+            <LinkButton
+                href="/invoices"
+                icon={List}
+                variant={active === 'list' ? 'secondary' : 'ghost'}
+                aria-current={active === 'list' ? 'page' : undefined}
+            >
+                {t('invoices.view_list')}
+            </LinkButton>
+            <LinkButton
+                href="/invoices/board"
+                icon={SquareKanban}
+                variant={active === 'board' ? 'secondary' : 'ghost'}
+                aria-current={active === 'board' ? 'page' : undefined}
+            >
+                {t('invoices.view_board')}
+            </LinkButton>
+        </div>
     );
 }

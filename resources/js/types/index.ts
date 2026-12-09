@@ -151,17 +151,6 @@ export interface ExpenseRow {
     spent_at: string;
     notes: string | null;
     /** `/expenses/{id}/receipt`, opened in a new tab; null without a receipt. */
-    receipt_url: string | null;
-}
-
-/** An expense on its edit page. */
-export interface ExpenseDetail {
-    id: number;
-    title: string;
-    category: string | null;
-    amount: number;
-    spent_at: string;
-    notes: string | null;
     receipt: { url: string; kind: 'image' | 'pdf' } | null;
 }
 

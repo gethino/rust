@@ -1,5 +1,5 @@
 use app::models::{Activity, OWNER, User};
-use app::testing::{final_invoice, member_of_new_tenant};
+use app::testing::{final_invoice, member, member_of_new_tenant};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -51,7 +51,7 @@ async fn sign_ins_and_password_changes_are_recorded(app: Application) -> laravel
     app.post("/login")
         .form([("email", user.email.as_str()), ("password", "password")])
         .await
-        .assert_redirect_to("/");
+        .assert_redirect_to("/dashboard");
     app.put("/account/password")
         .acting_as(&user)
         .form([
@@ -153,8 +153,12 @@ async fn super_admins_see_platform_activity_and_impersonation_is_attributed(app:
     let admin = User::factory().super_admin().create().await?;
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
 
+    let membership = member(&tenant, &owner).await?;
     let response = app
-        .post(format!("/admin/companies/{}/impersonation", tenant.id))
+        .post(format!(
+            "/admin/companies/{}/members/{}/impersonation",
+            tenant.id, membership.id
+        ))
         .acting_as(&admin)
         .await;
     response.assert_redirect();
@@ -224,7 +228,9 @@ async fn a_records_history_is_hidden_until_requested_and_scoped_to_it(app: Appli
 }
 
 #[laravel::test]
-async fn customers_products_and_expenses_show_their_own_history(app: Application) -> laravel::Result<()> {
+async fn customers_show_their_own_history_and_products_and_expenses_are_logged(
+    app: Application,
+) -> laravel::Result<()> {
     let (_, owner) = member_of_new_tenant(OWNER).await?;
 
     app.post("/customers")
@@ -258,29 +264,24 @@ async fn customers_products_and_expenses_show_their_own_history(app: Application
             ("default_price", "12.5"),
         ])
         .await
-        .assert_redirect_to("/products");
+        .assert_redirect();
     app.post("/expenses")
         .acting_as(&owner)
         .form([("title", "Rent"), ("amount", "10"), ("spent_at", "2026-11-20")])
         .await
         .assert_redirect();
 
-    for (action, path) in [("product.created", "products"), ("expense.created", "expenses")] {
-        let entry = Activity::query()
-            .filter(Activity::action.eq(action))
-            .first_or_fail()
-            .await?;
-        let page = app
-            .get(format!("/{path}/{}/edit", entry.subject_id.unwrap()))
-            .acting_as(&owner)
-            .await
-            .assert_inertia();
-        page.missing("activity");
-        page.reload_only(&["activity"])
-            .await
-            .has_count("activity", 1)
-            .equals("activity.0.action", action);
-    }
+    let product = Activity::query()
+        .filter(Activity::action.eq("product.created"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(product.subject_label.as_deref(), Some("Ceramic tiles"));
+
+    let expense = Activity::query()
+        .filter(Activity::action.eq("expense.created"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(expense.subject_label.as_deref(), Some("Rent"));
 
     Ok(())
 }

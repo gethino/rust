@@ -87,7 +87,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                                 <BannerLink primary href="/invoices/create" label={t('invoices.new')} />
                             )}
                             {permissions.includes('customers.manage') && (
-                                <BannerLink href="/customers/create" label={t('customers.new')} />
+                                <BannerLink href="/customers?new=1" label={t('customers.new')} />
                             )}
                             {permissions.includes('products.manage') && (
                                 <BannerLink href="/products/create" label={t('products.new')} />

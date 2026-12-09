@@ -365,11 +365,20 @@ const badges = {
     gray: 'bg-canvas text-muted dark:bg-white/10',
 };
 
-export function Badge({ tone = 'gray', children }: { tone?: keyof typeof badges; children: ReactNode }) {
+export function Badge({
+    tone = 'gray',
+    icon: Icon,
+    children,
+}: {
+    tone?: keyof typeof badges;
+    icon?: LucideIcon;
+    children: ReactNode;
+}) {
     return (
         <span
-            className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${badges[tone]}`}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${badges[tone]}`}
         >
+            {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
             {children}
         </span>
     );

@@ -1,0 +1,262 @@
+import { Link, router } from '@inertiajs/react';
+import { Ban, BadgeCheck, Banknote, ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
+import { useState } from 'react';
+
+import { confirmAction } from '@/components/ConfirmDialog';
+import { FormDialog } from '@/components/FormDialog';
+import { PaymentForm } from '@/components/PaymentForm';
+import { invoiceStatuses, StatusBadge, ViewSwitch } from '@/components/InvoiceList';
+import { Button, IconButton, Ltr, LinkButton, Money } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { useLocale } from '@/lib/i18n';
+import type { InvoiceRow, InvoiceStatus, PaymentMethod } from '@/types';
+
+interface Column {
+    status: InvoiceStatus;
+    total: number;
+    invoices: InvoiceRow[];
+}
+
+interface Props {
+    columns: Column[];
+    can: { finalize: boolean; cancel: boolean; record_payment: boolean };
+    can_create: boolean;
+    payment_methods: PaymentMethod[];
+    /** Libya date. */
+    today: string;
+}
+
+export default function InvoiceBoard({ columns, can, can_create, payment_methods, today }: Props) {
+    const { t } = useLocale();
+    const [paying, setPaying] = useState<InvoiceRow | null>(null);
+    const [dragging, setDragging] = useState<InvoiceRow | null>(null);
+    const [over, setOver] = useState<InvoiceStatus | null>(null);
+    const [voidFolded, setVoidFolded] = useState(() => {
+        try {
+            return localStorage.getItem('board.void.folded') === '1';
+        } catch {
+            return false;
+        }
+    });
+    const foldVoid = (folded: boolean) => {
+        try {
+            localStorage.setItem('board.void.folded', folded ? '1' : '0');
+        } catch {
+            // Storage can be refused; the choice still applies to this page.
+        }
+        setVoidFolded(folded);
+    };
+
+    const finalize = (invoice: InvoiceRow) =>
+        confirmAction(
+            t('invoices.finalize_confirm', { number: invoice.number }),
+            () => router.post(`/invoices/${invoice.id}/finalization`),
+            { confirmLabel: t('invoices.finalize') },
+        );
+    const cancel = (invoice: InvoiceRow) =>
+        confirmAction(
+            t('invoices.cancel_confirm', { number: invoice.number }),
+            () => router.post(`/invoices/${invoice.id}/cancellation`),
+            { confirmLabel: t('invoices.cancel'), danger: true },
+        );
+    const pay = (invoice: InvoiceRow) => setPaying(invoice);
+
+    const canCancel = (invoice: InvoiceRow) =>
+        can.cancel && invoice.amount_paid === 0 && (invoice.status === 'proforma' || invoice.status === 'final');
+    const canFinalize = (invoice: InvoiceRow) => can.finalize && invoice.status === 'proforma';
+    const canPay = (invoice: InvoiceRow) => can.record_payment && invoice.status === 'final';
+
+    /** What dropping the dragged card on a column does; nothing for moves the invoice lifecycle doesn't allow. */
+    const move = (invoice: InvoiceRow, to: InvoiceStatus): (() => void) | null => {
+        if (to === 'final' && canFinalize(invoice)) return () => finalize(invoice);
+        if (to === 'paid' && canPay(invoice)) return () => pay(invoice);
+        if (to === 'cancelled' && canCancel(invoice)) return () => cancel(invoice);
+
+        return null;
+    };
+
+    return (
+        <AppLayout
+            title={t('invoices.title')}
+            subtitle={t('board.drag_hint')}
+            actions={
+                <>
+                    <ViewSwitch active="board" />
+                    {can_create && (
+                        <LinkButton href="/invoices/create" icon={Plus}>
+                            {t('invoices.new')}
+                        </LinkButton>
+                    )}
+                </>
+            }
+        >
+            <div
+                className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid ${voidFolded ? 'lg:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : 'lg:grid-cols-4'}`}
+            >
+                {invoiceStatuses.map((status) => {
+                    const column = columns.find((candidate) => candidate.status === status)!;
+                    const folded = status === 'cancelled' && voidFolded;
+                    const droppable = dragging !== null && move(dragging, status) !== null;
+
+                    return (
+                        <section
+                            key={status}
+                            aria-label={t(`invoices.status.${status}`)}
+                            onDragOver={(event) => {
+                                if (droppable) {
+                                    event.preventDefault();
+                                    setOver(status);
+                                }
+                            }}
+                            onDragLeave={() => setOver((current) => (current === status ? null : current))}
+                            onDrop={(event) => {
+                                event.preventDefault();
+                                setOver(null);
+                                if (dragging) move(dragging, status)?.();
+                                setDragging(null);
+                            }}
+                            className={`flex shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-canvas p-2 lg:w-auto ${folded ? 'w-14 items-center' : 'w-72'} ${over === status ? 'border-brand' : 'border-line'}`}
+                        >
+                            {folded ? (
+                                <>
+                                    <IconButton
+                                        icon={ChevronsLeft}
+                                        label={t('board.expand')}
+                                        aria-expanded={false}
+                                        onClick={() => foldVoid(false)}
+                                        className="rtl:[&>svg]:-scale-x-100"
+                                    />
+                                    <span className="text-sm text-muted">
+                                        <Ltr>{column.total}</Ltr>
+                                    </span>
+                                    <span className="mt-2 text-sm font-semibold text-muted [writing-mode:vertical-rl]">
+                                        {t(`invoices.status.${status}`)}
+                                    </span>
+                                </>
+                            ) : (
+                                <header className="flex items-center justify-between px-2 py-1">
+                                    <StatusBadge status={status} />
+                                    <span className="flex items-center gap-1 text-sm text-muted">
+                                        <Ltr>{column.total}</Ltr>
+                                        {status === 'cancelled' && (
+                                            <IconButton
+                                                icon={ChevronsRight}
+                                                label={t('board.collapse')}
+                                                aria-expanded
+                                                onClick={() => foldVoid(true)}
+                                                className="rtl:[&>svg]:-scale-x-100"
+                                            />
+                                        )}
+                                    </span>
+                                </header>
+                            )}
+
+                            {!folded && column.invoices.length === 0 && (
+                                <p className="px-2 py-6 text-center text-sm text-muted">{t('board.empty')}</p>
+                            )}
+
+                            {!folded &&
+                                column.invoices.map((invoice) => (
+                                    <article
+                                        key={invoice.id}
+                                        draggable
+                                        onDragStart={() => setDragging(invoice)}
+                                        onDragEnd={() => {
+                                            setDragging(null);
+                                            setOver(null);
+                                        }}
+                                        className="grid gap-2 rounded-xl border border-line bg-surface p-3"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <Link
+                                                href={`/invoices/${invoice.id}`}
+                                                className="font-semibold text-brand-text hover:underline"
+                                            >
+                                                <Ltr>{invoice.number}</Ltr>
+                                            </Link>
+                                            <span className="font-semibold">
+                                                <Money value={invoice.total_amount} compact />
+                                            </span>
+                                        </div>
+                                        <span className="truncate font-medium">{invoice.customer_name}</span>
+                                        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                                            <Ltr>{invoice.issue_date}</Ltr>
+                                            {invoice.status === 'final' && !canPay(invoice) && (
+                                                <span className="font-semibold text-warning-text">
+                                                    {t('invoices.balance')}:{' '}
+                                                    <Money value={invoice.total_amount - invoice.amount_paid} compact />
+                                                </span>
+                                            )}
+                                        </div>
+                                        {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
+                                            <div className="flex flex-wrap gap-2">
+                                                {canFinalize(invoice) && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        icon={BadgeCheck}
+                                                        onClick={() => finalize(invoice)}
+                                                    >
+                                                        {t('invoices.finalize')}
+                                                    </Button>
+                                                )}
+                                                {canPay(invoice) && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        icon={Banknote}
+                                                        onClick={() => pay(invoice)}
+                                                    >
+                                                        <span>
+                                                            {t('board.pay')} ·{' '}
+                                                            <Money
+                                                                value={invoice.total_amount - invoice.amount_paid}
+                                                                compact
+                                                            />
+                                                        </span>
+                                                    </Button>
+                                                )}
+                                                {canCancel(invoice) && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        icon={Ban}
+                                                        onClick={() => cancel(invoice)}
+                                                    >
+                                                        {t('invoices.cancel')}
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </article>
+                                ))}
+
+                            {!folded && column.total > column.invoices.length && (
+                                <p className="px-2 py-1 text-xs text-muted">
+                                    {t('board.more', { shown: column.invoices.length, total: column.total })}
+                                </p>
+                            )}
+                        </section>
+                    );
+                })}
+            </div>
+
+            <FormDialog
+                open={paying !== null}
+                onClose={() => setPaying(null)}
+                title={`${t('payments.record')} · ${paying?.number ?? ''}`}
+            >
+                {(close) =>
+                    paying && (
+                        <PaymentForm
+                            invoice={{ id: paying.id, balance: paying.total_amount - paying.amount_paid }}
+                            methods={payment_methods}
+                            today={today}
+                            onSuccess={close}
+                        />
+                    )
+                }
+            </FormDialog>
+        </AppLayout>
+    );
+}

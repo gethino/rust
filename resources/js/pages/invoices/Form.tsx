@@ -15,11 +15,12 @@ import {
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { Check, GripVertical, PackagePlus, Plus, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
+import { CustomerDialog } from '@/components/CustomerDialog';
 import {
     Button,
     Card,
@@ -143,6 +144,16 @@ export default function InvoiceForm({ invoice, customers, products, units, today
     const form = useForm(draft ? { ...draft, customer_id: customer_id ?? draft.customer_id } : blank);
     const { data, setData, processing } = form;
     const [restored, setRestored] = useState(draft !== null);
+    const { flash, props } = usePage();
+    const canAddCustomer = props.permissions.includes('customers.manage');
+    const [addingCustomer, setAddingCustomer] = useState(false);
+    // A customer added from the dialog arrives flashed with the refreshed list; pick it.
+    const addedCustomer = flash.customer?.id;
+    useEffect(() => {
+        if (addedCustomer) {
+            setData('customer_id', addedCustomer);
+        }
+    }, [addedCustomer]);
     const saved = useRef(false);
     const pristine = JSON.stringify(data) === JSON.stringify(blank);
 
@@ -329,6 +340,16 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                 </span>
                             )}
                             <FieldError message={errors.customer_id} />
+                            {canAddCustomer && (
+                                <button
+                                    type="button"
+                                    onClick={() => setAddingCustomer(true)}
+                                    className="inline-flex min-h-8 items-center gap-1 justify-self-start text-sm font-medium text-brand-text hover:underline"
+                                >
+                                    <Plus aria-hidden className="size-4" />
+                                    {t('customers.new')}
+                                </button>
+                            )}
                         </div>
                         <Field label={t('invoices.issue_date')} error={errors.issue_date}>
                             <Input
@@ -632,6 +653,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                     {saveButton}
                 </div>
             </form>
+            <CustomerDialog open={addingCustomer} customer={null} onClose={() => setAddingCustomer(false)} />
         </AppLayout>
     );
 }

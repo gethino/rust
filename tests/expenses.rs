@@ -29,7 +29,7 @@ async fn owners_record_expenses_in_dirhams(app: Application) -> laravel::Result<
         .acting_as(&owner)
         .form(expense_form("1250.5", "2026-11-20"))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
 
     let expense = in_tenant(&tenant, || Expense::query().first_or_fail()).await?;
     assert_eq!(expense.amount, 1_250_500);
@@ -49,7 +49,7 @@ async fn owners_record_expenses_in_dirhams(app: Application) -> laravel::Result<
             ("notes", "November"),
         ])
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
 
     let expense = in_tenant(&tenant, || Expense::find_or_fail(expense.id)).await?;
     assert_eq!(expense.title, "Rent");
@@ -57,13 +57,12 @@ async fn owners_record_expenses_in_dirhams(app: Application) -> laravel::Result<
     assert_eq!(expense.amount, 900_000);
     assert_eq!(expense.notes.as_deref(), Some("November"));
 
-    app.get(format!("/expenses/{}/edit", expense.id))
+    app.get("/expenses?month=all")
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .component("expenses/Form")
-        .equals("expense.amount", 900_000)
-        .equals("expense.receipt", serde_json::Value::Null)
+        .equals("expenses.data.0.amount", 900_000)
+        .equals("expenses.data.0.receipt", serde_json::Value::Null)
         .equals("today", "2026-11-20");
 
     app.delete(format!("/expenses/{}", expense.id))
@@ -103,7 +102,7 @@ async fn expenses_need_a_title_a_positive_amount_and_a_past_date(app: Applicatio
         .acting_as(&owner)
         .form(expense_form("10", "2026-11-21"))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
 
     Ok(())
 }
@@ -123,14 +122,9 @@ async fn viewers_list_expenses_but_only_managers_change_them(app: Application) -
         .equals("can_manage", false);
     app.get("/expenses").acting_as(&outsider).await.assert_forbidden();
 
-    app.get("/expenses/create").acting_as(&viewer).await.assert_forbidden();
     app.post("/expenses")
         .acting_as(&viewer)
         .form(expense_form("10", "2026-01-01"))
-        .await
-        .assert_forbidden();
-    app.get(format!("/expenses/{}/edit", expense.id))
-        .acting_as(&viewer)
         .await
         .assert_forbidden();
     app.put(format!("/expenses/{}", expense.id))
@@ -219,7 +213,7 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .form(expense_form("10", "2026-01-01"))
         .attach("receipt", Attachment::fake_image("receipt.png", 600, 800))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
 
     let expense = in_tenant(&tenant, || Expense::query().first_or_fail()).await?;
     let png = format!("files/{}/receipts/{}.png", tenant.id, expense.id);
@@ -235,7 +229,7 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .satisfies("expenses.data.0.receipt_url", |url: String| {
+        .satisfies("expenses.data.0.receipt.url", |url: String| {
             url.ends_with(&format!("/expenses/{}/receipt", expense.id))
         });
 
@@ -244,7 +238,7 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .form(expense_form("10", "2026-01-01"))
         .attach("receipt", Attachment::from_data(PDF.to_vec(), "receipt.pdf"))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
 
     let pdf = format!("files/{}/receipts/{}.pdf", tenant.id, expense.id);
     disk.assert_missing(&png).await;
@@ -254,17 +248,17 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .await
         .assert_ok()
         .assert_header("content-type", "application/pdf");
-    app.get(format!("/expenses/{}/edit", expense.id))
+    app.get("/expenses?month=all")
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .equals("expense.receipt.kind", "pdf");
+        .equals("expenses.data.0.receipt.kind", "pdf");
 
     app.put(format!("/expenses/{}", expense.id))
         .acting_as(&owner)
         .form(expense_form("10", "2026-01-01"))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
     disk.assert_exists(&pdf).await;
 
     let mut removal = expense_form("10", "2026-01-01").to_vec();
@@ -273,7 +267,7 @@ async fn a_photo_or_pdf_receipt_is_kept_privately_with_the_expense(app: Applicat
         .acting_as(&owner)
         .form(removal)
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
     disk.assert_missing(&pdf).await;
     assert_eq!(
         in_tenant(&tenant, || Expense::find_or_fail(expense.id))
@@ -299,7 +293,7 @@ async fn deleting_an_expense_deletes_its_receipt(app: Application) -> laravel::R
         .form(expense_form("10", "2026-01-01"))
         .attach("receipt", Attachment::from_data(PDF.to_vec(), "scan.pdf"))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
     let expense = in_tenant(&tenant, || Expense::query().first_or_fail()).await?;
     let path = expense.receipt_path.clone().unwrap();
     disk.assert_exists(&path).await;
@@ -373,7 +367,7 @@ async fn receipts_are_only_shown_to_expense_viewers_of_the_tenant(app: Applicati
         .form(expense_form("10", "2026-01-01"))
         .attach("receipt", Attachment::fake_image("receipt.png", 60, 80))
         .await
-        .assert_redirect_to("/expenses");
+        .assert_redirect();
     let expense = in_tenant(&tenant, || Expense::query().first_or_fail()).await?;
 
     app.get(format!("/expenses/{}/receipt", expense.id))

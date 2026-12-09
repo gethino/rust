@@ -5,7 +5,6 @@ use laravel::time::civil::Date;
 use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 
 use crate::actions::invoices::{self as actions, NewPayment};
-use crate::http::handlers::invoices;
 use crate::models::{Invoice, InvoiceStatus, PaymentMethod, PaymentPolicy, TenantUser};
 use crate::rules::Rejected;
 use crate::support::dates::NotFuture;
@@ -69,8 +68,8 @@ impl PaymentForm {
 
 pub async fn store(invoice: Invoice, Valid(form): Valid<PaymentForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
-    let invoice = actions::record_payment(&member, &invoice, form.into_payment()?).await?;
+    actions::record_payment(&member, &invoice, form.into_payment()?).await?;
     inertia::flash("status", "payment_recorded")?;
 
-    Ok(redirect!(invoices::show, &invoice))
+    Ok(Redirect::back())
 }

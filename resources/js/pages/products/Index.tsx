@@ -1,4 +1,10 @@
-import { BriefcaseBusiness, Package, Pencil, Plus, Ruler } from 'lucide-react';
+import { Form, Link } from '@inertiajs/react';
+import { BriefcaseBusiness, Check, Package, Pencil, Plus, Ruler } from 'lucide-react';
+import { useState } from 'react';
+
+import { SuggestInput } from '@/components/Combobox';
+import { FormDialog } from '@/components/FormDialog';
+import { Toggle } from '@/components/Toggle';
 
 import {
     ItemCard,
@@ -13,20 +19,34 @@ import {
 } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
-import { Badge, Card, EmptyState, IconLink, LinkButton, Ltr } from '@/components/ui';
+import {
+    Badge,
+    Button,
+    Card,
+    EmptyState,
+    Field,
+    IconButton,
+    Input,
+    LinkButton,
+    Ltr,
+    MoneyInput,
+    Segmented,
+    Select,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
-import { formatMoney } from '@/lib/money';
-import type { Paginator, Product, Unit } from '@/types';
+import { formatMoney, moneyInput } from '@/lib/money';
+import type { Paginator, Product, ProductType, Unit } from '@/types';
 
 interface Props {
     products: Paginator<Product>;
     filters: { q: string; inactive: boolean; sort: string | null; dir: 'asc' | 'desc' | null };
     units: Unit[];
+    categories: string[];
     can_manage: boolean;
 }
 
-export default function ProductsIndex({ products, filters, units, can_manage }: Props) {
+export default function ProductsIndex({ products, filters, units, categories, can_manage }: Props) {
     const { t, unitName } = useLocale();
     const unit = (product: Product) => {
         const found = units.find((candidate) => candidate.id === product.unit_id);
@@ -36,8 +56,10 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
     const [layout, setLayout] = useListLayout();
     const order = { sort: filters.sort ?? 'name', dir: filters.dir ?? 'asc' } as const;
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
+    const [editing, setEditing] = useState<Product | 'new' | null>(null);
     const edit = (product: Product) =>
-        can_manage && <IconLink icon={Pencil} label={t('app.edit')} href={`/products/${product.id}/edit`} />;
+        can_manage && <IconButton icon={Pencil} label={t('app.edit')} onClick={() => setEditing(product)} />;
+    const open = (product: Product) => (can_manage ? () => setEditing(product) : undefined);
 
     return (
         <AppLayout
@@ -49,9 +71,9 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                         <LinkButton href="/settings/units" icon={Ruler} variant="secondary">
                             {t('units.title')}
                         </LinkButton>
-                        <LinkButton href="/products/create" icon={Plus}>
+                        <Button icon={Plus} onClick={() => setEditing('new')}>
                             {t('products.new')}
-                        </LinkButton>
+                        </Button>
                     </>
                 )
             }
@@ -97,9 +119,9 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                             !filters.q &&
                             !filters.inactive &&
                             can_manage && (
-                                <LinkButton href="/products/create" icon={Plus}>
+                                <Button icon={Plus} onClick={() => setEditing('new')}>
                                     {t('products.new')}
-                                </LinkButton>
+                                </Button>
                             )
                         }
                     >
@@ -131,7 +153,7 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                                 </thead>
                                 <tbody>
                                     {products.data.map((product) => (
-                                        <Row key={product.id} href={can_manage ? `/products/${product.id}/edit` : null}>
+                                        <Row key={product.id} onOpen={open(product)}>
                                             <td className={td}>
                                                 <Identity product={product} />
                                             </td>
@@ -151,7 +173,7 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
                             </table>
                         }
                         cards={products.data.map((product) => (
-                            <ItemCard key={product.id} href={can_manage ? `/products/${product.id}/edit` : null}>
+                            <ItemCard key={product.id} onOpen={open(product)}>
                                 <div className="flex items-center justify-between gap-3">
                                     <Identity
                                         product={product}
@@ -179,7 +201,115 @@ export default function ProductsIndex({ products, filters, units, can_manage }: 
 
                 <Pagination page={products} />
             </Card>
+
+            <ProductDialog product={editing} categories={categories} units={units} onClose={() => setEditing(null)} />
         </AppLayout>
+    );
+}
+
+const types: ProductType[] = ['product', 'service'];
+
+function ProductDialog({
+    product,
+    categories,
+    units,
+    onClose,
+}: {
+    product: Product | 'new' | null;
+    categories: string[];
+    units: Unit[];
+    onClose: () => void;
+}) {
+    const { t, unitName } = useLocale();
+    const existing = typeof product === 'object' ? product : null;
+
+    return (
+        <FormDialog open={product !== null} onClose={onClose} title={existing ? t('products.edit') : t('products.new')}>
+            {(close) => (
+                <Form
+                    action={existing ? `/products/${existing.id}` : '/products'}
+                    method={existing ? 'put' : 'post'}
+                    onSuccess={close}
+                >
+                    {({ errors, processing }) => (
+                        <div className="grid gap-4">
+                            <Field label={t('products.name')} error={errors.name}>
+                                <Input name="name" defaultValue={existing?.name} required autoFocus />
+                            </Field>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Field label={t('products.category')} error={errors.category}>
+                                    <SuggestInput
+                                        name="category"
+                                        defaultValue={existing?.category ?? ''}
+                                        suggestions={categories}
+                                        maxLength={100}
+                                        label={t('products.category')}
+                                    />
+                                </Field>
+                                <Field label={t('products.type')} error={errors.product_type}>
+                                    <Segmented
+                                        name="product_type"
+                                        label={t('products.type')}
+                                        defaultValue={existing?.product_type ?? 'product'}
+                                        options={types.map((type) => ({
+                                            value: type,
+                                            label: t(`products.type.${type}`),
+                                        }))}
+                                    />
+                                </Field>
+                            </div>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Field
+                                    label={`${t('products.price')} (${t('app.currency')})`}
+                                    error={errors.default_price}
+                                >
+                                    <MoneyInput
+                                        name="default_price"
+                                        className="tabular-nums"
+                                        defaultValue={existing ? moneyInput(existing.default_price) : ''}
+                                        placeholder="0.000"
+                                        required
+                                    />
+                                </Field>
+                                <Field label={t('products.scale')} error={errors.unit_id}>
+                                    <Select name="unit_id" defaultValue={existing?.unit_id ?? units[0]?.id}>
+                                        {units.map((unit) => (
+                                            <option key={unit.id} value={unit.id}>
+                                                {unitName(unit)}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                    <Link
+                                        href="/settings/units"
+                                        className="mt-1.5 inline-block text-sm text-brand-text"
+                                    >
+                                        {t('units.title')}
+                                    </Link>
+                                </Field>
+                            </div>
+
+                            <Toggle
+                                name="is_active"
+                                value="1"
+                                label={t('products.active')}
+                                defaultChecked={existing?.is_active ?? true}
+                            />
+
+                            <div className="flex items-center gap-3">
+                                <Button icon={Check} disabled={processing}>
+                                    {t('app.save')}
+                                </Button>
+                                <Button type="button" variant="ghost" onClick={close}>
+                                    {t('app.cancel')}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </Form>
+            )}
+        </FormDialog>
     );
 }
 

@@ -2,11 +2,12 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { Copy, LogIn, MailPlus, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 
+import { Toggle } from '@/components/Toggle';
 import GeneratedPassword from '@/components/GeneratedPassword';
 import InvitationLink from '@/components/InvitationLink';
 import { Badge, Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { useLocale } from '@/lib/i18n';
+import { translate, useLocale } from '@/lib/i18n';
 import type { Locale } from '@/types';
 
 interface Props {
@@ -17,13 +18,15 @@ interface Props {
         locale: Locale;
         disabledAt: string | null;
         createdAt: string;
+        modules: string[];
     };
+    modules: string[];
     members: { id: number; name: string; email: string; roleName: string }[];
     roles: { id: number; name: string }[];
     invitations: { id: number; email: string; roleName: string; expiresAt: string; pending: boolean; url: string }[];
 }
 
-export default function Company({ company, members, invitations, roles }: Props) {
+export default function Company({ company, modules, members, invitations, roles }: Props) {
     const { locale, t, tRole } = useLocale();
     const { flash } = usePage();
     const date = (value: string) => new Date(value).toLocaleDateString(locale === 'ar' ? 'ar-LY' : 'en-GB');
@@ -33,18 +36,6 @@ export default function Company({ company, members, invitations, roles }: Props)
             title={company.name}
             subtitle={`${company.slug} · ${t('companies.created_at')}: ${date(company.createdAt)}`}
             parent={{ label: t('companies.title'), href: '/admin/companies' }}
-            actions={
-                !company.disabledAt && (
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        icon={LogIn}
-                        onClick={() => router.post(`/admin/companies/${company.id}/impersonation`)}
-                    >
-                        {t('companies.impersonate')}
-                    </Button>
-                )
-            }
         >
             {typeof flash.invitation_url === 'string' && <InvitationLink url={flash.invitation_url} />}
             {typeof flash.generated_password === 'string' && (
@@ -69,6 +60,21 @@ export default function Company({ company, members, invitations, roles }: Props)
                                     <option value="en">English</option>
                                 </Select>
                             </Field>
+                            <fieldset className="sm:col-span-2">
+                                <legend className="text-sm font-semibold text-muted">Modules</legend>
+                                <p className="text-sm text-muted">
+                                    The modules this company may turn on. Its owner decides which to use.
+                                </p>
+                                {modules.map((module) => (
+                                    <Toggle
+                                        key={module}
+                                        name="modules[]"
+                                        value={module}
+                                        label={translate('en', `module.${module}`)}
+                                        defaultChecked={company.modules.includes(module)}
+                                    />
+                                ))}
+                            </fieldset>
                             <div className="flex items-center gap-3 sm:col-span-2">
                                 <Button disabled={processing}>{t('account.save')}</Button>
                                 <Badge tone={company.disabledAt ? 'danger' : 'success'}>
@@ -93,7 +99,23 @@ export default function Company({ company, members, invitations, roles }: Props)
                                     <Ltr>{member.email}</Ltr>
                                 </p>
                             </div>
-                            <Badge>{tRole(member.roleName)}</Badge>
+                            <div className="flex items-center gap-2">
+                                <Badge>{tRole(member.roleName)}</Badge>
+                                {!company.disabledAt && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        icon={LogIn}
+                                        onClick={() =>
+                                            router.post(
+                                                `/admin/companies/${company.id}/members/${member.id}/impersonation`,
+                                            )
+                                        }
+                                    >
+                                        {t('companies.impersonate')}
+                                    </Button>
+                                )}
+                            </div>
                         </li>
                     ))}
                 </ul>

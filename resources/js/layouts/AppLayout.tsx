@@ -7,8 +7,8 @@ import {
     History,
     Languages,
     LayoutDashboard,
+    ListChecks,
     LogOut,
-    type LucideIcon,
     Menu,
     Moon,
     Package,
@@ -16,7 +16,9 @@ import {
     PanelLeftOpen,
     ReceiptText,
     Settings,
+    ShoppingCart,
     Sun,
+    type LucideIcon,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -47,13 +49,15 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
         label: 'app.platform',
         items: [
             { href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true },
+            { href: '/admin/waitlist', label: 'app.waitlist', icon: ListChecks, superAdmin: true },
             { href: '/admin/activity', label: 'app.activity', icon: History, superAdmin: true },
         ],
     },
-    { label: 'app.overview', items: [{ href: '/', label: 'app.dashboard', icon: LayoutDashboard }] },
+    { label: 'app.overview', items: [{ href: '/dashboard', label: 'app.dashboard', icon: LayoutDashboard }] },
     {
         label: 'app.sales',
         items: [
+            { href: '/pos', label: 'app.pos', icon: ShoppingCart, permission: 'pos.sell' },
             { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
@@ -78,7 +82,12 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
                 href: '/settings',
                 label: 'app.settings',
                 icon: Settings,
-                permission: ['tenant.manage_settings', 'tenant.manage_members_roles', 'products.manage'],
+                permission: [
+                    'tenant.manage_settings',
+                    'tenant.manage_members_roles',
+                    'tenant.manage_modules',
+                    'products.manage',
+                ],
             },
         ],
     },
@@ -161,7 +170,7 @@ function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; c
     const { props, url } = usePage();
     const { t } = useLocale();
     const path = url.split('?')[0];
-    const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+    const isActive = (href: string) => path.startsWith(href);
 
     const groups = navigation
         .map((group) => ({
@@ -351,7 +360,7 @@ function Header({
                 label={collapsed ? t('app.sidebar_expand') : t('app.sidebar_collapse')}
                 aria-expanded={!collapsed}
                 onClick={onToggle}
-                className="hidden lg:inline-flex rtl:[&>svg]:-scale-x-100"
+                className="max-lg:hidden rtl:[&>svg]:-scale-x-100"
             />
 
             <Breadcrumb title={title} parent={parent} />

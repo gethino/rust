@@ -1,38 +1,24 @@
 use laravel::auth::{Auth, Authenticated};
-use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::activity;
 use crate::http::handlers::{companies, dashboard};
-use crate::models::{OWNER, Role, Tenant, TenantUser, User};
+use crate::models::{Tenant, TenantUser, User};
 
-/// Sign the super admin in as the company's first owner, remembering who they really are.
+/// Sign the super admin in as one of the company's members, remembering who they really are.
 pub async fn store(
     admin: Authenticated<User>,
     auth: Auth<User>,
     session: Session,
     tenant: Tenant,
+    tenant_user: TenantUser,
 ) -> laravel::Result<Redirect> {
-    laravel::abort_unless(!tenant.is_disabled(), 404)?;
+    laravel::abort_unless(!tenant.is_disabled() && tenant_user.tenant_id == tenant.id, 404)?;
 
-    let owner_role = Role::query()
-        .filter(Role::tenant_id.eq(tenant.id) & Role::is_system.eq(true) & Role::name.eq(OWNER))
-        .first_or_fail()
-        .await?;
-    let Some(owner) = TenantUser::query()
-        .with(TenantUser::user)
-        .filter(TenantUser::role_id.eq(owner_role.id))
-        .order_by(TenantUser::id)
-        .first()
-        .await?
-    else {
-        inertia::flash("status", "no_owner")?;
+    let member = User::find_or_fail(tenant_user.user_id).await?;
+    laravel::abort_unless(!member.is_super_admin, 404)?;
 
-        return Ok(Redirect::back());
-    };
-    laravel::abort_unless(!owner.user.is_super_admin, 404)?;
-
-    auth.login(&owner.user).await?;
+    auth.login(&member).await?;
     session.put("impersonator_id", admin.id);
     session.put("tenant_id", tenant.id);
 
@@ -40,13 +26,13 @@ pub async fn store(
         Some(admin.id),
         Some(tenant.id),
         "impersonation.started",
-        Some(("member", owner.user.id, &owner.user.email)),
+        Some(("member", member.id, &member.email)),
         None,
     )
     .await;
     tracing::info!(
         admin_id = admin.id,
-        user_id = owner.user_id,
+        user_id = member.id,
         tenant_id = tenant.id,
         "impersonation started"
     );

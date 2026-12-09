@@ -1,5 +1,11 @@
-import { Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Wallet } from 'lucide-react';
+import { Form, router } from '@inertiajs/react';
+import { Check, ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { useState } from 'react';
+
+import { SuggestInput } from '@/components/Combobox';
+import { confirmAction } from '@/components/ConfirmDialog';
+import { FormDialog } from '@/components/FormDialog';
+import { ReceiptPicker } from '@/components/ReceiptPicker';
 
 import {
     ItemCard,
@@ -15,10 +21,25 @@ import {
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
 import { StepLink } from '@/components/PeriodPicker';
-import { Badge, Card, EmptyState, IconAnchor, IconLink, LinkButton, Ltr, Money, Select } from '@/components/ui';
+import {
+    Badge,
+    Button,
+    Card,
+    EmptyState,
+    Field,
+    IconAnchor,
+    IconButton,
+    Input,
+    Ltr,
+    Money,
+    MoneyInput,
+    Select,
+    Textarea,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatMonth, shiftMonth } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
+import { decimalInput, moneyInput } from '@/lib/money';
 import type { ExpenseRow, Paginator } from '@/types';
 
 interface Filters {
@@ -38,13 +59,17 @@ interface Props {
     total: number;
     /** Distinct categories this company used, sorted. */
     categories: string[];
+    /** Libya date: default and `max` of the date input. */
+    today: string;
     can_manage: boolean;
 }
 
-export default function ExpensesIndex({ expenses, filters, total, categories, can_manage }: Props) {
+export default function ExpensesIndex({ expenses, filters, total, categories, today, can_manage }: Props) {
     const { t, locale } = useLocale();
     const [layout, setLayout] = useListLayout();
     const order = { sort: filters.sort ?? 'date', dir: filters.dir ?? 'desc' } as const;
+    const [editing, setEditing] = useState<ExpenseRow | 'new' | null>(null);
+    const open = (expense: ExpenseRow) => (can_manage ? () => setEditing(expense) : undefined);
     const allTime = filters.month === 'all';
     const href = (changes: Partial<Filters>) => {
         const query = Object.entries({ ...filters, ...changes }).filter(
@@ -55,16 +80,16 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
     };
     const actions = (expense: ExpenseRow) => (
         <div className="flex justify-end">
-            {expense.receipt_url && (
+            {expense.receipt && (
                 <IconAnchor
                     icon={Paperclip}
                     label={t('expenses.receipt_view')}
-                    href={expense.receipt_url}
+                    href={expense.receipt.url}
                     target="_blank"
                     rel="noopener"
                 />
             )}
-            {can_manage && <IconLink icon={Pencil} label={t('app.edit')} href={`/expenses/${expense.id}/edit`} />}
+            {can_manage && <IconButton icon={Pencil} label={t('app.edit')} onClick={() => setEditing(expense)} />}
         </div>
     );
 
@@ -74,9 +99,9 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
             subtitle={t('expenses.subtitle')}
             actions={
                 can_manage && (
-                    <LinkButton href="/expenses/create" icon={Plus}>
+                    <Button icon={Plus} onClick={() => setEditing('new')}>
                         {t('expenses.new')}
-                    </LinkButton>
+                    </Button>
                 )
             }
         >
@@ -169,9 +194,9 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                             !filters.q &&
                             !filters.category &&
                             can_manage && (
-                                <LinkButton href="/expenses/create" icon={Plus}>
+                                <Button icon={Plus} onClick={() => setEditing('new')}>
                                     {t('expenses.new')}
-                                </LinkButton>
+                                </Button>
                             )
                         }
                     >
@@ -203,12 +228,12 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                                 </thead>
                                 <tbody>
                                     {expenses.data.map((expense) => (
-                                        <Row key={expense.id} href={can_manage ? `/expenses/${expense.id}/edit` : null}>
+                                        <Row key={expense.id} onOpen={open(expense)}>
                                             <td className={`${td} whitespace-nowrap text-muted`}>
                                                 <Ltr>{expense.spent_at}</Ltr>
                                             </td>
                                             <td className={td}>
-                                                <Title expense={expense} canManage={can_manage} />
+                                                <Title expense={expense} />
                                             </td>
                                             <td className={`${td} w-px`}>
                                                 {expense.category ? (
@@ -227,14 +252,14 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
                             </table>
                         }
                         cards={expenses.data.map((expense) => (
-                            <ItemCard key={expense.id} href={can_manage ? `/expenses/${expense.id}/edit` : null}>
+                            <ItemCard key={expense.id} onOpen={open(expense)}>
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="grid min-w-0 gap-0.5">
-                                        <Title expense={expense} canManage={can_manage} />
+                                        <Title expense={expense} />
                                         <p className="flex items-center gap-1.5 text-xs text-muted">
                                             <Ltr>{expense.spent_at}</Ltr>
                                             {expense.category && <>· {expense.category}</>}
-                                            {expense.receipt_url && <Paperclip aria-hidden className="size-3.5" />}
+                                            {expense.receipt && <Paperclip aria-hidden className="size-3.5" />}
                                         </p>
                                     </div>
                                     <p className="shrink-0 font-bold">
@@ -248,24 +273,123 @@ export default function ExpensesIndex({ expenses, filters, total, categories, ca
 
                 <Pagination page={expenses} />
             </Card>
+
+            <ExpenseDialog expense={editing} categories={categories} today={today} onClose={() => setEditing(null)} />
         </AppLayout>
     );
 }
 
-function Title({ expense, canManage }: { expense: ExpenseRow; canManage: boolean }) {
+function Title({ expense }: { expense: ExpenseRow }) {
     return (
         <div className="min-w-0">
-            {canManage ? (
-                <Link
-                    href={`/expenses/${expense.id}/edit`}
-                    className="font-semibold break-words text-brand-text hover:underline"
-                >
-                    {expense.title}
-                </Link>
-            ) : (
-                <p className="font-semibold break-words">{expense.title}</p>
-            )}
+            <p className="font-semibold break-words">{expense.title}</p>
             {expense.notes && <p className="line-clamp-1 text-xs text-muted">{expense.notes}</p>}
         </div>
+    );
+}
+
+function ExpenseDialog({
+    expense,
+    categories,
+    today,
+    onClose,
+}: {
+    expense: ExpenseRow | 'new' | null;
+    categories: string[];
+    today: string;
+    onClose: () => void;
+}) {
+    const { t } = useLocale();
+    const existing = typeof expense === 'object' ? expense : null;
+
+    return (
+        <FormDialog open={expense !== null} onClose={onClose} title={existing ? t('expenses.edit') : t('expenses.new')}>
+            {(close) => (
+                <Form
+                    action={existing ? `/expenses/${existing.id}` : '/expenses'}
+                    method={existing ? 'put' : 'post'}
+                    transform={(data) => ({ ...data, amount: decimalInput(String(data.amount ?? '')) })}
+                    onSuccess={close}
+                >
+                    {({ errors, processing, setError, clearErrors }) => (
+                        <div className="grid gap-4">
+                            <Field label={t('expenses.name')} error={errors.title}>
+                                <Input name="title" defaultValue={existing?.title} maxLength={120} required autoFocus />
+                            </Field>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Field label={`${t('expenses.amount')} (${t('app.currency')})`} error={errors.amount}>
+                                    <MoneyInput
+                                        name="amount"
+                                        className="tabular-nums"
+                                        defaultValue={existing ? moneyInput(existing.amount) : ''}
+                                        placeholder="0.000"
+                                        required
+                                    />
+                                </Field>
+                                <Field label={t('expenses.date')} error={errors.spent_at}>
+                                    <Input
+                                        name="spent_at"
+                                        type="date"
+                                        dir="ltr"
+                                        max={today}
+                                        defaultValue={existing?.spent_at ?? today}
+                                        required
+                                    />
+                                </Field>
+                            </div>
+
+                            <Field label={t('expenses.category')} error={errors.category}>
+                                <SuggestInput
+                                    name="category"
+                                    defaultValue={existing?.category ?? ''}
+                                    suggestions={categories}
+                                    maxLength={60}
+                                    label={t('expenses.category')}
+                                />
+                            </Field>
+
+                            <Field label={t('expenses.notes')} error={errors.notes}>
+                                <Textarea name="notes" maxLength={1000} defaultValue={existing?.notes ?? ''} />
+                            </Field>
+
+                            <ReceiptPicker
+                                current={existing?.receipt ?? null}
+                                error={errors.receipt}
+                                onProblem={(problem) => setError('receipt', problem)}
+                                onPicked={() => clearErrors('receipt')}
+                            />
+
+                            <div className="flex flex-wrap items-center gap-3">
+                                <Button icon={Check} disabled={processing}>
+                                    {t('app.save')}
+                                </Button>
+                                <Button type="button" variant="ghost" onClick={close}>
+                                    {t('app.cancel')}
+                                </Button>
+                                {existing && (
+                                    <Button
+                                        type="button"
+                                        variant="danger"
+                                        icon={Trash2}
+                                        disabled={processing}
+                                        className="ms-auto"
+                                        onClick={() =>
+                                            confirmAction(
+                                                t('expenses.delete_confirm'),
+                                                () => router.delete(`/expenses/${existing.id}`, { onSuccess: close }),
+                                                { confirmLabel: t('app.delete'), danger: true },
+                                            )
+                                        }
+                                    >
+                                        {t('app.delete')}
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </Form>
+            )}
+        </FormDialog>
     );
 }

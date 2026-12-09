@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Locale, Tenant, TenantUser};
+use crate::models::{Locale, Module, Tenant, TenantUser};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum)]
 pub enum Permission {
@@ -27,6 +27,10 @@ pub enum Permission {
     InvoicesVoid,
     #[serde(rename = "invoices.bulk_export")]
     InvoicesBulkExport,
+    #[serde(rename = "invoices.board")]
+    InvoicesBoard,
+    #[serde(rename = "pos.sell")]
+    PosSell,
     #[serde(rename = "payments.view")]
     PaymentsView,
     #[serde(rename = "payments.record")]
@@ -45,10 +49,12 @@ pub enum Permission {
     TenantManageSettings,
     #[serde(rename = "tenant.manage_members_roles")]
     TenantManageMembersRoles,
+    #[serde(rename = "tenant.manage_modules")]
+    TenantManageModules,
 }
 
 impl Permission {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 21] = [
         Self::CustomersView,
         Self::CustomersManage,
         Self::ProductsView,
@@ -58,6 +64,8 @@ impl Permission {
         Self::InvoicesFinalize,
         Self::InvoicesVoid,
         Self::InvoicesBulkExport,
+        Self::InvoicesBoard,
+        Self::PosSell,
         Self::PaymentsView,
         Self::PaymentsRecord,
         Self::PaymentsReverse,
@@ -67,7 +75,21 @@ impl Permission {
         Self::ReportsViewProfitLoss,
         Self::TenantManageSettings,
         Self::TenantManageMembersRoles,
+        Self::TenantManageModules,
     ];
+
+    /// The module that must be active for this permission to count; none for core permissions.
+    pub fn module(self) -> Option<Module> {
+        match self {
+            Self::InvoicesBoard => Some(Module::InvoiceKanban),
+            Self::PosSell => Some(Module::Pos),
+            _ => None,
+        }
+    }
+
+    pub fn is_active_for(self, tenant: &Tenant) -> bool {
+        self.module().is_none_or(|module| tenant.has(module))
+    }
 }
 
 pub const OWNER: &str = "Owner";
@@ -122,6 +144,8 @@ impl Role {
                     InvoicesFinalize,
                     InvoicesVoid,
                     InvoicesBulkExport,
+                    InvoicesBoard,
+                    PosSell,
                     PaymentsView,
                     PaymentsRecord,
                     PaymentsReverse,

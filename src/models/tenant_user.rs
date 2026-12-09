@@ -39,7 +39,7 @@ impl TenantUser {
     }
 
     pub fn can_do(&self, permission: Permission) -> bool {
-        self.role.allows(permission)
+        permission.is_active_for(&self.tenant) && self.role.allows(permission)
     }
 
     pub fn is_owner(&self) -> bool {

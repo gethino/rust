@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;
@@ -6,7 +7,7 @@ use serde_json::json;
 
 use crate::actions;
 use crate::activity;
-use crate::models::{Locale, OWNER, Role, Tenant, TenantInvitation, TenantUser};
+use crate::models::{Locale, Module, OWNER, Role, Tenant, TenantInvitation, TenantUser};
 use crate::services::tenant_databases::TenantDatabases;
 
 #[laravel::input]
@@ -64,6 +65,8 @@ pub struct EditCompany {
     name: String,
     #[validate(required.message("required"), invalid = "invalid")]
     locale: Locale,
+    #[serde(default)]
+    modules: Vec<Module>,
 }
 
 #[laravel::input]
@@ -129,7 +132,9 @@ pub async fn show(tenant: Tenant) -> laravel::Result<Page> {
                 "locale": tenant.locale,
                 "disabledAt": tenant.disabled_at,
                 "createdAt": tenant.created_at,
+                "modules": tenant.modules_available,
             }),
+            modules => Module::ALL,
             members,
             invitations,
             roles,
@@ -141,6 +146,12 @@ pub async fn update(mut tenant: Tenant, Valid(form): Valid<EditCompany>) -> lara
     update!(tenant {
         name: form.name,
         locale: form.locale,
+        modules_available: Json(
+            Module::ALL
+                .into_iter()
+                .filter(|module| form.modules.contains(module))
+                .collect()
+        ),
     })
     .await?;
     activity::log_in(

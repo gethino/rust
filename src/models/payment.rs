@@ -18,7 +18,8 @@ pub enum PaymentMethod {
 }
 
 impl PaymentMethod {
-    pub const ALL: [Self; 4] = [Self::Cash, Self::BankTransfer, Self::Cheque, Self::Card];
+    /// Most used first: every list of methods follows this order.
+    pub const ALL: [Self; 4] = [Self::Cash, Self::Card, Self::Cheque, Self::BankTransfer];
 }
 
 /// Lives in the tenant database. A reversed payment stays in the history but no longer counts.

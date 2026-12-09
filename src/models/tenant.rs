@@ -1,10 +1,11 @@
 use laravel::auth::policy;
+use laravel::db::Json;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Permission, TenantUser};
+use crate::models::{PaymentMethod, Permission, TenantUser};
 use crate::pdf::PdfTemplate;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
@@ -13,6 +14,18 @@ pub enum Locale {
     #[default]
     Ar,
     En,
+}
+
+/// An optional feature. The platform admin makes it available to a tenant; the tenant's owner then turns it on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Module {
+    InvoiceKanban,
+    Pos,
+}
+
+impl Module {
+    pub const ALL: [Self; 2] = [Self::InvoiceKanban, Self::Pos];
 }
 
 #[model(connection = "central")]
@@ -44,6 +57,13 @@ pub struct Tenant {
     /// The accent color of the business's screens, `#rrggbb`. Last, as the column was added after the others.
     #[default]
     pub brand_color: String,
+    #[default]
+    pub modules_available: Json<Vec<Module>>,
+    #[default]
+    pub modules_enabled: Json<Vec<Module>>,
+    /// Besides cash, which the point of sale always accepts.
+    #[default]
+    pub pos_payment_methods: Json<Vec<PaymentMethod>>,
 }
 
 impl Tenant {
@@ -54,6 +74,17 @@ impl Tenant {
     pub fn is_disabled(&self) -> bool {
         self.disabled_at.is_some()
     }
+
+    pub fn pos_methods(&self) -> Vec<PaymentMethod> {
+        PaymentMethod::ALL
+            .into_iter()
+            .filter(|method| *method == PaymentMethod::Cash || self.pos_payment_methods.contains(method))
+            .collect()
+    }
+
+    pub fn has(&self, module: Module) -> bool {
+        self.modules_available.contains(&module) && self.modules_enabled.contains(&module)
+    }
 }
 
 pub struct TenantPolicy;
@@ -62,6 +93,10 @@ pub struct TenantPolicy;
 impl TenantPolicy {
     pub fn update(member: &TenantUser, tenant: &Tenant) -> bool {
         member.tenant_id == tenant.id && member.can_do(Permission::TenantManageSettings)
+    }
+
+    pub fn manage_modules(member: &TenantUser, tenant: &Tenant) -> bool {
+        member.tenant_id == tenant.id && member.can_do(Permission::TenantManageModules)
     }
 }
 

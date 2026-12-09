@@ -12,7 +12,7 @@ export function useFloating(
     minWidth = 160,
     height = 360,
 ) {
-    const [style, setStyle] = useState<CSSProperties>({});
+    const [style, setStyle] = useState<CSSProperties>({ position: 'fixed' });
 
     useLayoutEffect(() => {
         if (!open) {

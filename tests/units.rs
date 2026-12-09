@@ -90,7 +90,7 @@ async fn a_unit_in_use_is_kept_and_issued_invoices_keep_their_wording(app: Appli
             ("default_price", "1"),
         ])
         .await
-        .assert_redirect_to("/products");
+        .assert_redirect();
     app.delete("/settings/units/6")
         .acting_as(&owner)
         .await

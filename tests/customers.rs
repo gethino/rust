@@ -65,7 +65,7 @@ async fn customers_are_stored_whatsapp_ready(app: Application) -> laravel::Resul
             ("address", ""),
         ])
         .await
-        .assert_redirect_to("/customers");
+        .assert_redirect();
 
     let [customer] = customers_of(&tenant).await?.try_into().unwrap();
     assert_eq!(customer.kind, CustomerKind::PersonInCompany);
@@ -133,7 +133,7 @@ async fn a_location_is_kept_and_the_form_suggests_companies_already_on_file(app:
     assert_eq!(customers[0].location.as_deref(), Some("https://maps.app.goo.gl/abc123"));
     assert_eq!(customers[1].location, None);
 
-    app.get("/customers/create")
+    app.get("/customers")
         .acting_as(&owner)
         .await
         .assert_inertia()
@@ -171,7 +171,7 @@ async fn phones_typed_on_an_arabic_keyboard_are_understood(app: Application) -> 
         .acting_as(&owner)
         .form([("kind", "person"), ("name", "علي"), ("phone", "٠٩١٢٣٤٥٦٧٨")])
         .await
-        .assert_redirect_to("/customers");
+        .assert_redirect();
 
     let [customer] = customers_of(&tenant).await?.try_into().unwrap();
     assert_eq!(customer.phone, "+218912345678");
@@ -190,18 +190,11 @@ async fn customers_are_edited_archived_and_restored(app: Application) -> laravel
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
     let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
 
-    app.get(format!("/customers/{}/edit", customer.id))
-        .acting_as(&owner)
-        .await
-        .assert_inertia()
-        .component("customers/Form")
-        .equals("customer.name", customer.name.as_str());
-
     app.put(format!("/customers/{}", customer.id))
         .acting_as(&owner)
         .form([("kind", "person"), ("name", "Renamed"), ("phone", "+44 20 7946 0958")])
         .await
-        .assert_redirect_to("/customers");
+        .assert_redirect();
 
     app.post(format!("/customers/{}/archive", customer.id))
         .acting_as(&owner)
@@ -235,7 +228,11 @@ async fn permissions_gate_viewing_and_managing(app: Application) -> laravel::Res
         .assert_ok()
         .assert_inertia()
         .equals("can_manage", false);
-    app.get("/customers/create").acting_as(&viewer).await.assert_forbidden();
+    app.post("/customers")
+        .acting_as(&viewer)
+        .form([("kind", "person"), ("name", "Sara"), ("phone", "0912345678")])
+        .await
+        .assert_forbidden();
     app.post(format!("/customers/{}/archive", customer.id))
         .acting_as(&viewer)
         .await
@@ -252,8 +249,9 @@ async fn another_companys_customers_are_not_found(app: Application) -> laravel::
     let (other, _) = member_of_new_tenant(OWNER).await?;
     let foreign = in_tenant(&other, || Customer::factory().create()).await?;
 
-    app.get(format!("/customers/{}/edit", foreign.id))
+    app.put(format!("/customers/{}", foreign.id))
         .acting_as(&owner)
+        .form([("kind", "person"), ("name", "Renamed"), ("phone", "0912345678")])
         .await
         .assert_not_found();
 
