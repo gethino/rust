@@ -97,39 +97,13 @@ export default function Company({
                                     />
                                 </Field>
                             </div>
-                            <fieldset className="grid gap-1.5">
-                                <legend className="mb-1.5 text-[13px] font-medium">{t('company.template')}</legend>
-                                <div className="grid gap-3 sm:grid-cols-3">
-                                    {templates.map((template) => (
-                                        <label
-                                            key={template}
-                                            className="flex min-h-11 cursor-pointer gap-3 rounded-xl border border-line p-4 has-checked:border-brand has-checked:bg-brand-soft has-focus-visible:outline-2 has-focus-visible:outline-brand"
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="default_template"
-                                                value={template}
-                                                defaultChecked={template === default_template}
-                                                className="mt-0.5 size-4 shrink-0 accent-brand"
-                                            />
-                                            <span className="grid gap-0.5">
-                                                <span className="text-sm font-semibold">
-                                                    {t(`pdf.template.${template}`)}
-                                                </span>
-                                                <span className="text-xs text-muted">
-                                                    {t(`pdf.template.${template}.hint`)}
-                                                </span>
-                                            </span>
-                                        </label>
-                                    ))}
-                                </div>
-                                {errors.default_template && <FieldError message={errors.default_template} />}
-                            </fieldset>
-                            <HtmlTemplate
-                                initial={html_template}
-                                sample={html_sample}
-                                instructions={html_ai_instructions}
-                                error={errors.html_template}
+                            <TemplateChoice
+                                templates={templates}
+                                defaultTemplate={default_template}
+                                htmlTemplate={html_template}
+                                htmlSample={html_sample}
+                                htmlInstructions={html_ai_instructions}
+                                errors={errors}
                             />
                             <div>
                                 <Button icon={Check} disabled={processing}>
@@ -144,79 +118,122 @@ export default function Company({
     );
 }
 
-function HtmlTemplate({
-    initial,
-    sample,
-    instructions,
-    error,
+function TemplateChoice({
+    templates,
+    defaultTemplate,
+    htmlTemplate,
+    htmlSample,
+    htmlInstructions,
+    errors,
 }: {
-    initial: string | null;
-    sample: string;
-    instructions: string;
-    error?: string;
+    templates: PdfTemplate[];
+    defaultTemplate: PdfTemplate;
+    htmlTemplate: string | null;
+    htmlSample: string;
+    htmlInstructions: string;
+    errors: Record<string, string>;
 }) {
     const { t } = useLocale();
-    const [value, setValue] = useState(initial ?? '');
+    const [choice, setChoice] = useState<PdfTemplate | 'custom'>(htmlTemplate ? 'custom' : defaultTemplate);
+    const [html, setHtml] = useState(htmlTemplate ?? '');
     const file = useRef<HTMLInputElement>(null);
+    const custom = choice === 'custom';
     const replace = (text: string) =>
-        value.trim()
-            ? confirmAction(t('company.html_template_replace_confirm'), () => setValue(text), { danger: true })
-            : setValue(text);
+        html.trim()
+            ? confirmAction(t('company.html_template_replace_confirm'), () => setHtml(text), { danger: true })
+            : setHtml(text);
+    const options: { value: PdfTemplate | 'custom'; title: string; hint: string }[] = [
+        ...templates.map((template) => ({
+            value: template,
+            title: t(`pdf.template.${template}`),
+            hint: t(`pdf.template.${template}.hint`),
+        })),
+        { value: 'custom', title: t('pdf.html'), hint: t('company.html_template_card') },
+    ];
 
     return (
-        <Field label={t('company.html_template')} error={error}>
-            <div className="grid gap-2">
-                <p className="text-sm text-muted">{t('company.html_template_hint')}</p>
-                <Textarea
-                    name="html_template"
-                    dir="ltr"
-                    rows={10}
-                    spellCheck={false}
-                    value={value}
-                    onChange={(event) => setValue(event.target.value)}
-                    className="font-mono text-xs"
-                />
-                <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="secondary" icon={FileUp} onClick={() => file.current?.click()}>
-                        {t('company.html_template_upload')}
-                    </Button>
-                    <Button type="button" variant="secondary" onClick={() => replace(sample)}>
-                        {t('company.html_template_sample')}
-                    </Button>
-                    <Button type="button" variant="secondary" icon={Download} onClick={() => download(sample)}>
-                        {t('company.html_template_download')}
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        icon={Copy}
-                        onClick={() =>
-                            navigator.clipboard
-                                .writeText(instructions)
-                                .then(() => toast.success(t('company.html_template_copied')))
-                                .catch(() => toast.error(t('company.html_template_copy_failed')))
-                        }
+        <fieldset className="grid gap-3">
+            <legend className="mb-1.5 text-[13px] font-medium">{t('company.template')}</legend>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {options.map((option) => (
+                    <label
+                        key={option.value}
+                        className="flex min-h-11 cursor-pointer gap-3 rounded-xl border border-line p-4 has-checked:border-brand has-checked:bg-brand-soft has-focus-visible:outline-2 has-focus-visible:outline-brand"
                     >
-                        {t('company.html_template_copy')}
-                    </Button>
-                    <input
-                        ref={file}
-                        type="file"
-                        accept=".html,.htm,text/html"
-                        className="sr-only"
-                        tabIndex={-1}
-                        onChange={async (event) => {
-                            const picked = event.target.files?.[0];
-                            event.target.value = '';
-                            if (picked) {
-                                replace(await picked.text());
-                            }
-                        }}
-                    />
-                </div>
-                <p className="text-sm text-muted">{t('company.html_template_copy_hint')}</p>
+                        <input
+                            type="radio"
+                            name="template_choice"
+                            value={option.value}
+                            checked={choice === option.value}
+                            onChange={() => {
+                                setChoice(option.value);
+                                if (option.value === 'custom' && !html.trim()) {
+                                    setHtml(htmlSample);
+                                }
+                            }}
+                            className="mt-0.5 size-4 shrink-0 accent-brand"
+                        />
+                        <span className="grid gap-0.5">
+                            <span className="text-sm font-semibold">{option.title}</span>
+                            <span className="text-xs text-muted">{option.hint}</span>
+                        </span>
+                    </label>
+                ))}
             </div>
-        </Field>
+            <input type="hidden" name="default_template" value={custom ? defaultTemplate : choice} />
+            {errors.default_template && <FieldError message={errors.default_template} />}
+            {custom && (
+                <div className="grid gap-2">
+                    <p className="text-sm text-muted">{t('company.html_template_hint')}</p>
+                    <Textarea
+                        name="html_template"
+                        dir="ltr"
+                        rows={10}
+                        spellCheck={false}
+                        value={html}
+                        onChange={(event) => setHtml(event.target.value)}
+                        className="font-mono text-xs"
+                    />
+                    {errors.html_template && <FieldError message={errors.html_template} />}
+                    <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="secondary" icon={FileUp} onClick={() => file.current?.click()}>
+                            {t('company.html_template_upload')}
+                        </Button>
+                        <Button type="button" variant="secondary" icon={Download} onClick={() => download(htmlSample)}>
+                            {t('company.html_template_download')}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon={Copy}
+                            onClick={() =>
+                                navigator.clipboard
+                                    .writeText(htmlInstructions)
+                                    .then(() => toast.success(t('company.html_template_copied')))
+                                    .catch(() => toast.error(t('company.html_template_copy_failed')))
+                            }
+                        >
+                            {t('company.html_template_copy')}
+                        </Button>
+                        <input
+                            ref={file}
+                            type="file"
+                            accept=".html,.htm,.jinja,text/html"
+                            className="sr-only"
+                            tabIndex={-1}
+                            onChange={async (event) => {
+                                const picked = event.target.files?.[0];
+                                event.target.value = '';
+                                if (picked) {
+                                    replace(await picked.text());
+                                }
+                            }}
+                        />
+                    </div>
+                    <p className="text-sm text-muted">{t('company.html_template_copy_hint')}</p>
+                </div>
+            )}
+        </fieldset>
     );
 }
 
