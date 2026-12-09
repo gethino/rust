@@ -19,7 +19,7 @@ async fn members_can_log_in(app: Application) -> laravel::Result<()> {
     app.post("/login")
         .form([("email", user.email.as_str()), ("password", "password")])
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
 
     Ok(())
@@ -95,7 +95,7 @@ async fn members_can_change_their_password(app: Application) -> laravel::Result<
     app.post("/login")
         .form([("email", user.email.as_str()), ("password", "a-new-password")])
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
     app.post("/login")
         .form([("email", user.email.as_str()), ("password", "password")])

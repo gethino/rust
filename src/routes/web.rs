@@ -1,20 +1,21 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
+use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
     activities, companies, company, company_invitations, company_logos, company_members, current_tenant,
-    customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, impersonations,
-    invitation_acceptances, invitation_resends, invitations, invoice_board, invoice_cancellations, invoice_exports,
-    invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members, modules,
-    new_passwords, password_resets, payment_reversals, payments, pos, pos_sales, products, report_customers,
+    customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports, home,
+    impersonations, invitation_acceptances, invitation_resends, invitations, invoice_board, invoice_cancellations,
+    invoice_exports, invoice_finalizations, invoice_html, invoice_items, invoice_pdfs, invoices, locale, members,
+    modules, new_passwords, password_resets, payment_reversals, payments, pos, pos_sales, products, report_customers,
     report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, searches, sessions, settings,
-    units, user_passwords, user_profiles,
+    units, user_passwords, user_profiles, waitlist_entries,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/", home::show);
         route.get("/login", sessions::create);
         route.post("/login", sessions::store);
         route.get("/forgot-password", password_resets::create);
@@ -33,6 +34,9 @@ pub fn routes(route: &mut Router) {
         )
         .middleware(ValidateSignature);
     route.put("/locale", locale::update);
+    route
+        .post("/waitlist", waitlist_entries::store)
+        .middleware(Throttle::per_minute(5));
 
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", sessions::destroy);
@@ -45,6 +49,7 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(require_super_admin).group(|route| {
             route.get("/admin/activity", activities::platform);
+            route.get("/admin/waitlist", waitlist_entries::index);
             route.get("/admin/companies", companies::index);
             route.post("/admin/companies", companies::store);
             route.get("/admin/companies/{tenant}", companies::show);
@@ -60,7 +65,7 @@ pub fn routes(route: &mut Router) {
         });
 
         route.middleware(resolve_tenant).group(|route| {
-            route.get("/", dashboard::show);
+            route.get("/dashboard", dashboard::show);
 
             route.get("/search", searches::index);
 

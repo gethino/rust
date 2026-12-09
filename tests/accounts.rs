@@ -31,7 +31,7 @@ async fn users_can_reset_a_forgotten_password(app: Application) -> laravel::Resu
             ("password_confirmation", "a-brand-new-password"),
         ])
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
 
     app.post("/login")

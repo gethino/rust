@@ -21,7 +21,7 @@ async fn the_dashboard_counts_active_customers_and_products(app: Application) ->
     })
     .await?;
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&owner)
         .await
         .assert_inertia()
@@ -50,7 +50,7 @@ async fn the_dashboard_hides_counts_a_member_may_not_view(app: Application) -> l
         }
     });
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&member)
         .await
         .assert_inertia()
@@ -103,7 +103,7 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
     })
     .await?;
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&owner)
         .await
         .assert_inertia()
@@ -123,7 +123,7 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .equals("cash_profit_month", 35_000 - 12_000);
 
     let clerk = member_with(&tenant, &[Permission::InvoicesView]).await?;
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&clerk)
         .await
         .assert_inertia()
@@ -133,7 +133,7 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .equals("cash_profit_month", serde_json::Value::Null);
 
     let bookkeeper = member_with(&tenant, &[Permission::ExpensesView]).await?;
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&bookkeeper)
         .await
         .assert_inertia()
@@ -142,7 +142,7 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .equals("cash_profit_month", serde_json::Value::Null);
 
     let analyst = member_with(&tenant, &[Permission::ReportsViewProfitLoss]).await?;
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&analyst)
         .await
         .assert_inertia()

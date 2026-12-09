@@ -5,14 +5,14 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn guests_are_sent_to_login(app: Application) {
-    app.get("/").await.assert_redirect_to("/login");
+    app.get("/dashboard").await.assert_redirect_to("/login");
 }
 
 #[laravel::test]
 async fn members_see_their_tenant_dashboard(app: Application) -> laravel::Result<()> {
     let (tenant, user) = member_of_new_tenant(OWNER).await?;
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&user)
         .await
         .assert_ok()
@@ -36,7 +36,7 @@ async fn members_see_their_tenant_dashboard(app: Application) -> laravel::Result
 async fn users_without_a_tenant_are_forbidden(app: Application) -> laravel::Result<()> {
     let user = app::models::User::factory().create().await?;
 
-    app.get("/").acting_as(&user).await.assert_forbidden();
+    app.get("/dashboard").acting_as(&user).await.assert_forbidden();
 
     Ok(())
 }
@@ -59,9 +59,9 @@ async fn members_switch_only_to_their_own_tenants(app: Application) -> laravel::
         .acting_as(&user)
         .form([("tenant_id", second.id.to_string())])
         .await;
-    response.assert_redirect_to("/");
+    response.assert_redirect_to("/dashboard");
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&user)
         .with_cookies_from(&response)
         .await

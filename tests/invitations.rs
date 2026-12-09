@@ -138,7 +138,7 @@ async fn new_people_accept_by_creating_an_account(app: Application) -> laravel::
             ("password_confirmation", "correct-horse-battery"),
         ])
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated();
 
     let user = User::query()
@@ -185,7 +185,7 @@ async fn existing_users_accept_with_their_password(app: Application) -> laravel:
     app.post(&accept_url)
         .form([("password", "password")])
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
 
     assert_eq!(

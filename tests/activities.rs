@@ -51,7 +51,7 @@ async fn sign_ins_and_password_changes_are_recorded(app: Application) -> laravel
     app.post("/login")
         .form([("email", user.email.as_str()), ("password", "password")])
         .await
-        .assert_redirect_to("/");
+        .assert_redirect_to("/dashboard");
     app.put("/account/password")
         .acting_as(&user)
         .form([

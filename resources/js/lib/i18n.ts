@@ -515,6 +515,7 @@ const en = {
     'companies.add_member_hint':
         'No invitation is sent. If the email already has an account, it is added with its existing password.',
     'flash.member_added': 'Member added.',
+    'app.waitlist': 'Waitlist',
     'app.activity': 'Activity',
     'activity.subtitle': 'Who did what in this company. Entries cannot be edited or deleted.',
     'activity.platform_subtitle': 'Everything that happens across companies, plus sign-ins and administrator actions.',
@@ -1171,6 +1172,7 @@ const ar: Record<keyof typeof en, string> = {
     'companies.add_member': 'إضافة عضو',
     'companies.add_member_hint': 'لا تُرسل دعوة. إذا كان للبريد حساب فسيُضاف بكلمة مروره الحالية.',
     'flash.member_added': 'تمت إضافة العضو.',
+    'app.waitlist': 'قائمة الانتظار',
     'app.activity': 'سجل النشاط',
     'activity.subtitle': 'من فعل ماذا في هذه الشركة. لا يمكن تعديل السجلات أو حذفها.',
     'activity.platform_subtitle': 'كل ما يحدث في الشركات، إضافة إلى تسجيلات الدخول وإجراءات المسؤولين.',

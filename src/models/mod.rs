@@ -11,6 +11,7 @@ mod tenant_invitation;
 mod tenant_user;
 mod unit;
 mod user;
+mod waitlist_entry;
 
 pub use activity::Activity;
 pub use customer::{Customer, CustomerFactory, CustomerKind, CustomerPolicy};
@@ -25,3 +26,4 @@ pub use tenant_invitation::{InvitationPolicy, TenantInvitation, TenantInvitation
 pub use tenant_user::{MemberPolicy, TenantUser, TenantUserFactory};
 pub use unit::{Unit, UnitPolicy};
 pub use user::{User, UserFactory};
+pub use waitlist_entry::WaitlistEntry;

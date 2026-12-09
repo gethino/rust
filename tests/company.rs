@@ -41,7 +41,7 @@ async fn owners_update_company_settings(app: Application) -> laravel::Result<()>
     assert_eq!(tenant.proforma_prefix, "PF");
     assert_eq!(tenant.default_template, PdfTemplate::Classic);
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&owner)
         .await
         .assert_inertia()

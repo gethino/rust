@@ -7,6 +7,7 @@ import {
     History,
     Languages,
     LayoutDashboard,
+    ListChecks,
     LogOut,
     Menu,
     Moon,
@@ -48,10 +49,11 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
         label: 'app.platform',
         items: [
             { href: '/admin/companies', label: 'app.companies', icon: Building2, superAdmin: true },
+            { href: '/admin/waitlist', label: 'app.waitlist', icon: ListChecks, superAdmin: true },
             { href: '/admin/activity', label: 'app.activity', icon: History, superAdmin: true },
         ],
     },
-    { label: 'app.overview', items: [{ href: '/', label: 'app.dashboard', icon: LayoutDashboard }] },
+    { label: 'app.overview', items: [{ href: '/dashboard', label: 'app.dashboard', icon: LayoutDashboard }] },
     {
         label: 'app.sales',
         items: [
@@ -168,7 +170,7 @@ function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; c
     const { props, url } = usePage();
     const { t } = useLocale();
     const path = url.split('?')[0];
-    const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+    const isActive = (href: string) => path.startsWith(href);
 
     const groups = navigation
         .map((group) => ({

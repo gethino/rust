@@ -95,7 +95,7 @@ async fn a_company_slug_must_be_unique_and_url_safe(app: Application) -> laravel
 async fn a_super_admin_without_a_company_lands_on_company_administration(app: Application) -> laravel::Result<()> {
     let admin = User::factory().super_admin().create().await?;
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&admin)
         .await
         .assert_redirect_to("/admin/companies");
@@ -130,21 +130,21 @@ async fn super_admins_can_disable_and_enable_a_company(app: Application) -> lara
     let admin = User::factory().super_admin().create().await?;
     let (tenant, owner) = member_of_new_tenant(OWNER).await?;
 
-    app.get("/").acting_as(&owner).await.assert_ok();
+    app.get("/dashboard").acting_as(&owner).await.assert_ok();
 
     app.post(format!("/admin/companies/{}/disabled", tenant.id))
         .acting_as(&admin)
         .await
         .assert_redirect();
     assert!(Tenant::find_or_fail(tenant.id).await?.is_disabled());
-    app.get("/").acting_as(&owner).await.assert_forbidden();
+    app.get("/dashboard").acting_as(&owner).await.assert_forbidden();
 
     app.delete(format!("/admin/companies/{}/disabled", tenant.id))
         .acting_as(&admin)
         .await
         .assert_redirect();
     assert!(!Tenant::find_or_fail(tenant.id).await?.is_disabled());
-    app.get("/").acting_as(&owner).await.assert_ok();
+    app.get("/dashboard").acting_as(&owner).await.assert_ok();
 
     Ok(())
 }
@@ -173,7 +173,7 @@ async fn a_member_of_a_disabled_and_an_active_company_lands_in_the_active_one(ap
     })
     .await?;
 
-    app.get("/")
+    app.get("/dashboard")
         .acting_as(&user)
         .with_session(json!({ "tenant_id": disabled.id }))
         .await
@@ -197,7 +197,7 @@ async fn super_admins_can_impersonate_a_company_member(app: Application) -> lara
     app.post(impersonation_url(&tenant, &staff_membership))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&staff)
         .assert_session_where("impersonator_id", |id: u64| id == admin.id);
 
@@ -205,7 +205,7 @@ async fn super_admins_can_impersonate_a_company_member(app: Application) -> lara
     app.post(impersonation_url(&tenant, &owner_membership))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&owner)
         .assert_session_where("impersonator_id", |id: u64| id == admin.id);
 
@@ -353,7 +353,7 @@ async fn super_admins_can_create_a_company_with_the_owner_account_directly(app: 
     app.post("/login")
         .form([("email", "owner@example.com"), ("password", "a-chosen-password")])
         .await
-        .assert_redirect_to("/")
+        .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&owner);
 
     Ok(())
@@ -427,7 +427,7 @@ async fn super_admins_can_add_members_without_invitations(app: Application) -> l
     app.post("/login")
         .form([("email", owner.email.as_str()), ("password", "password")])
         .await
-        .assert_redirect_to("/");
+        .assert_redirect_to("/dashboard");
 
     mail.assert_nothing_sent();
 
