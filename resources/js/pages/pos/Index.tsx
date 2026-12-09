@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { Check, Minus, Plus, Printer, Search, ShoppingCart, Trash2, UserRound } from 'lucide-react';
+import { Check, Minus, Pencil, Plus, Printer, Search, ShoppingCart, Trash2, UserRound } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
@@ -183,25 +183,26 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                 </Card>
 
                 <div ref={cartCard} className="scroll-mt-20">
-                    <Card title={t('pos.cart')} icon={ShoppingCart}>
-                        <div className="grid gap-4">
-                            <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                                <span className="flex min-w-0 items-center gap-1.5">
-                                    <UserRound aria-hidden className="size-3.5 shrink-0" />
-                                    <span className="truncate">
-                                        {customer?.name} · {t(`payments.method.${method}`)}
-                                    </span>
+                    <Card
+                        title={t('pos.cart')}
+                        icon={ShoppingCart}
+                        actions={
+                            <button
+                                type="button"
+                                aria-expanded={editingDetails}
+                                aria-label={t('pos.change')}
+                                title={t('pos.change')}
+                                onClick={() => setEditingDetails((open) => !open)}
+                                className="flex max-w-[60%] items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-canvas hover:text-brand-text focus-visible:outline-2 focus-visible:outline-brand"
+                            >
+                                <span className="truncate">
+                                    {customer?.name} · {t(`payments.method.${method}`)}
                                 </span>
-                                <button
-                                    type="button"
-                                    aria-expanded={editingDetails}
-                                    onClick={() => setEditingDetails((open) => !open)}
-                                    className="shrink-0 rounded px-1.5 py-1 font-medium underline-offset-2 hover:text-brand-text hover:underline focus-visible:outline-2 focus-visible:outline-brand"
-                                >
-                                    {t('pos.change')}
-                                </button>
-                            </div>
-
+                                <Pencil aria-hidden className="size-3.5 shrink-0" />
+                            </button>
+                        }
+                    >
+                        <div className="grid gap-4">
                             {editingDetails && (
                                 <div className="grid gap-3 rounded-xl bg-canvas p-3">
                                     <div className="grid gap-1.5">
