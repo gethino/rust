@@ -180,6 +180,7 @@ export default function CustomerShow({
                 <Card title={t('customers.invoices')} icon={ReceiptText} flush>
                     <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
                         <Tabs
+                            primary={3}
                             tabs={statusTabs(`/customers/${customer.id}`, filters.status).map((tab) => ({
                                 ...tab,
                                 label: tab.status === 'all' ? t('invoices.all') : t(`invoices.status.${tab.status}`),

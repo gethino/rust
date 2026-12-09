@@ -358,7 +358,7 @@ function Header({
                 label={collapsed ? t('app.sidebar_expand') : t('app.sidebar_collapse')}
                 aria-expanded={!collapsed}
                 onClick={onToggle}
-                className="hidden lg:inline-flex rtl:[&>svg]:-scale-x-100"
+                className="max-lg:hidden rtl:[&>svg]:-scale-x-100"
             />
 
             <Breadcrumb title={title} parent={parent} />

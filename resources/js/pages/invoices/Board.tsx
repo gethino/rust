@@ -1,9 +1,9 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
-import { InvoiceNumber, invoiceStatuses, StatusBadge, ViewSwitch } from '@/components/InvoiceList';
+import { invoiceStatuses, StatusBadge, ViewSwitch } from '@/components/InvoiceList';
 import { Button, Ltr, LinkButton, Money } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
@@ -115,25 +115,26 @@ export default function InvoiceBoard({ columns, can, can_create }: Props) {
                                     }}
                                     className="grid gap-2 rounded-xl border border-line bg-surface p-3"
                                 >
-                                    <div className="grid gap-0.5">
-                                        <InvoiceNumber invoice={invoice} />
-                                        <span className="truncate font-medium">{invoice.customer_name}</span>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <Link
+                                            href={`/invoices/${invoice.id}`}
+                                            className="font-semibold text-brand-text hover:underline"
+                                        >
+                                            <Ltr>{invoice.number}</Ltr>
+                                        </Link>
+                                        <span className="font-semibold">
+                                            <Money value={invoice.total_amount} compact />
+                                        </span>
                                     </div>
-                                    <div className="flex items-end justify-between gap-2 text-sm">
-                                        <span className="text-muted">
-                                            <Ltr>{invoice.issue_date}</Ltr>
-                                        </span>
-                                        <span className="text-end">
-                                            <span className="block font-semibold">
-                                                <Money value={invoice.total_amount} compact />
+                                    <span className="truncate font-medium">{invoice.customer_name}</span>
+                                    <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                                        <Ltr>{invoice.issue_date}</Ltr>
+                                        {invoice.status === 'final' && (
+                                            <span className="font-semibold text-warning-text">
+                                                {t('invoices.balance')}:{' '}
+                                                <Money value={invoice.total_amount - invoice.amount_paid} compact />
                                             </span>
-                                            {invoice.status === 'final' && (
-                                                <span className="block text-xs font-semibold text-warning-text">
-                                                    {t('invoices.balance')}:{' '}
-                                                    <Money value={invoice.total_amount - invoice.amount_paid} compact />
-                                                </span>
-                                            )}
-                                        </span>
+                                        )}
                                     </div>
                                     {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
                                         <div className="flex flex-wrap gap-2">

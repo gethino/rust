@@ -46,6 +46,7 @@ export default function InvoicesIndex({ invoices, filters, can_create, can_board
                         ...(filters.status === 'all' ? {} : { status: filters.status }),
                         ...(filters.sort ? { sort: order.sort, dir: order.dir } : {}),
                     }}
+                    primaryTabs={3}
                     tabs={statusTabs('/invoices', filters.status, search).map((tab) => ({
                         ...tab,
                         label: tab.status === 'all' ? t('invoices.all') : t(`invoices.status.${tab.status}`),
