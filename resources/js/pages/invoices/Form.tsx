@@ -17,7 +17,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useForm } from '@inertiajs/react';
 import { Check, GripVertical, PackagePlus, Plus, Trash2, TriangleAlert, UserRound } from 'lucide-react';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
 import {
@@ -76,6 +76,45 @@ interface Line {
 const lineFields = ['product_id', 'description', 'unit_id', 'quantity', 'unit_price'] as const;
 const formFields = ['customer_id', 'issue_date', 'due_date', 'discount_amount', 'notes', 'items'];
 
+/** A new invoice is kept in this browser as it is typed, so a closed tab or a refresh doesn't lose it. */
+const DRAFT_KEY = 'draft:invoice:new';
+
+interface Draft {
+    customer_id: number | null;
+    issue_date: string;
+    due_date: string;
+    discount_amount: string;
+    notes: string;
+    items: Line[];
+}
+
+function readDraft(customers: CustomerOption[], units: Unit[]): Draft | null {
+    try {
+        const draft = JSON.parse(globalThis.localStorage?.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+        if (!draft || !Array.isArray(draft.items)) {
+            return null;
+        }
+
+        return {
+            customer_id: customers.some((option) => option.id === draft.customer_id) ? draft.customer_id : null,
+            issue_date: String(draft.issue_date ?? ''),
+            due_date: String(draft.due_date ?? ''),
+            discount_amount: String(draft.discount_amount ?? ''),
+            notes: String(draft.notes ?? ''),
+            items: draft.items.map((line, key) => ({
+                key,
+                product_id: line.product_id ?? null,
+                description: String(line.description ?? ''),
+                unit_id: units.some((unit) => unit.id === line.unit_id) ? line.unit_id : (units[0]?.id ?? 0),
+                quantity: String(line.quantity ?? ''),
+                unit_price: String(line.unit_price ?? ''),
+            })),
+        };
+    } catch {
+        return null;
+    }
+}
+
 export default function InvoiceForm({ invoice, customers, products, units, today, customer_id }: Props) {
     const { t, tMessage, unitName } = useLocale();
     const unitLabel = (id: number) => {
@@ -84,8 +123,9 @@ export default function InvoiceForm({ invoice, customers, products, units, today
         return unit ? unitName(unit) : '';
     };
     const firstUnit = units[0]?.id ?? 0;
-    const nextKey = useRef(invoice?.items.length ?? 0);
-    const form = useForm({
+    const [draft] = useState(() => (invoice ? null : readDraft(customers, units)));
+    const nextKey = useRef(invoice?.items.length ?? draft?.items.length ?? 0);
+    const blank = {
         customer_id: invoice?.customer_id ?? customer_id,
         issue_date: invoice?.issue_date ?? today,
         due_date: invoice?.due_date ?? '',
@@ -99,8 +139,31 @@ export default function InvoiceForm({ invoice, customers, products, units, today
             quantity: formatQuantity(item.quantity),
             unit_price: moneyInput(item.unit_price),
         })),
-    });
+    };
+    const form = useForm(draft ? { ...draft, customer_id: customer_id ?? draft.customer_id } : blank);
     const { data, setData, processing } = form;
+    const [restored, setRestored] = useState(draft !== null);
+    const saved = useRef(false);
+    const pristine = JSON.stringify(data) === JSON.stringify(blank);
+
+    useEffect(() => {
+        if (invoice || saved.current) {
+            return;
+        }
+
+        if (pristine) {
+            globalThis.localStorage?.removeItem(DRAFT_KEY);
+        } else {
+            globalThis.localStorage?.setItem(DRAFT_KEY, JSON.stringify(data));
+        }
+    }, [data, pristine, invoice]);
+
+    const discardDraft = () => {
+        globalThis.localStorage?.removeItem(DRAFT_KEY);
+        form.setData(blank);
+        nextKey.current = 0;
+        setRestored(false);
+    };
     const errors = form.errors as Record<string, string | undefined>;
 
     const customer = customers.find((option) => option.id === data.customer_id);
@@ -153,17 +216,21 @@ export default function InvoiceForm({ invoice, customers, products, units, today
         if (invoice) {
             form.put(`/invoices/${invoice.id}`, { preserveScroll: true });
         } else {
-            form.post('/invoices', { preserveScroll: true });
+            form.post('/invoices', {
+                preserveScroll: true,
+                onSuccess: () => {
+                    saved.current = true;
+                    globalThis.localStorage?.removeItem(DRAFT_KEY);
+                },
+            });
         }
     };
 
     const productOption = (product: ProductOption) => (
-        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <span className="min-w-0">
-                <span className="block truncate font-medium">{product.name}</span>
-                {product.category && <span className="block truncate text-xs text-muted">{product.category}</span>}
-            </span>
-            <span className="text-xs whitespace-nowrap text-muted">
+        <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="truncate font-medium">{product.name}</span>
+            <span className="truncate text-xs text-muted">
+                {product.category && `${product.category} · `}
                 <Ltr>{formatMoney(product.default_price)}</Ltr> / {unitLabel(product.unit_id)}
             </span>
         </span>
@@ -192,6 +259,18 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                 }}
                 className="grid gap-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:gap-6 md:pb-0"
             >
+                {restored && !invoice && (
+                    <div
+                        role="status"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-sm"
+                    >
+                        <p>{t('invoices.draft_restored')}</p>
+                        <Button type="button" variant="secondary" onClick={discardDraft}>
+                            {t('invoices.draft_discard')}
+                        </Button>
+                    </div>
+                )}
+
                 {form.hasErrors && (
                     <div
                         role="alert"

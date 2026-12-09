@@ -45,7 +45,7 @@ export function DateInput({
     const today = iso(now.getFullYear(), now.getMonth(), now.getDate());
     const [open, setOpen] = useState(false);
     const [view, setView] = useState<[number, number]>([0, 0]);
-    const place = useFloating(button, open, dir, 288);
+    const place = useFloating(button, open, dir, 288, 332);
 
     const show = () => {
         const [year, month] = chosen ?? parse(today)!;
@@ -104,7 +104,7 @@ export function DateInput({
                         style={place}
                         // Keep focus on the field so its blur doesn't close the calendar before a click lands.
                         onMouseDown={(event) => event.preventDefault()}
-                        className="z-50 w-72 rounded-xl border border-line bg-surface p-3 shadow-lg"
+                        className="z-50 w-72 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-lg"
                     >
                         <div className="mb-2 flex items-center justify-between">
                             <button
