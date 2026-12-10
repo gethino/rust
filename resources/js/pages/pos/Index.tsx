@@ -7,6 +7,8 @@ import {
     Plus,
     Printer,
     Search,
+    Volume2,
+    VolumeX,
     ShoppingCart,
     Trash2,
     UserRound,
@@ -20,6 +22,7 @@ import { MethodIcon } from '@/components/MethodPicker';
 import { Button, Card, EmptyState, IconButton, Input, LinkButton, Money, Phone } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { beep, useSound } from '@/lib/beep';
 import { formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
 import type { PaymentMethod } from '@/types';
 
@@ -57,6 +60,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
     const [customerId, setCustomerId] = useState(walk_in_id);
     const [method, setMethod] = useState<PaymentMethod>(payment_methods[0] ?? 'cash');
     const [processing, setProcessing] = useState(false);
+    const [sound, setSound] = useSound();
     const [receipt, setReceipt] = useState<{ url: string; print: boolean } | null>(null);
     const printNext = useRef(false);
     const [editingDetails, setEditingDetails] = useState(false);
@@ -140,19 +144,39 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
         );
     };
 
-    // The receipt opens once the server has confirmed the sale, so a rejected sale never prints.
+    // Sound and receipt wait for the server to confirm the sale, so a rejected sale neither beeps happily nor prints.
     const saleId = flash.sale?.id;
     useEffect(() => {
-        if (saleId && printNext.current) {
+        if (!saleId) {
+            return;
+        }
+
+        beep('success');
+        if (printNext.current) {
             printNext.current = false;
             setReceipt({ url: `/invoices/${saleId}/receipt`, print: true });
         }
     }, [saleId]);
 
     const problem = errors.items ?? errors.method ?? errors.customer_id;
+    useEffect(() => {
+        if (problem) {
+            beep('error');
+        }
+    }, [problem]);
 
     return (
-        <AppLayout title={t('pos.title')} subtitle={t('pos.subtitle')}>
+        <AppLayout
+            title={t('pos.title')}
+            subtitle={t('pos.subtitle')}
+            actions={
+                <IconButton
+                    icon={sound ? Volume2 : VolumeX}
+                    label={sound ? t('pos.sound_off') : t('pos.sound_on')}
+                    onClick={() => setSound(!sound)}
+                />
+            }
+        >
             <InvoiceViewer url={receipt?.url ?? null} autoPrint={receipt?.print} onClose={() => setReceipt(null)} />
 
             {flash.sale && (
@@ -205,7 +229,10 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                     <li key={product.id}>
                                         <button
                                             type="button"
-                                            onClick={() => change(product.id, 1000)}
+                                            onClick={() => {
+                                                beep('add');
+                                                change(product.id, 1000);
+                                            }}
                                             className="relative grid h-full min-h-24 w-full grid-cols-[minmax(0,1fr)] content-between gap-2 rounded-xl border border-line bg-canvas p-3 text-start transition-colors hover:border-brand hover:bg-brand-soft"
                                         >
                                             <span
@@ -364,7 +391,10 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                                         icon={Plus}
                                                         className="size-9!"
                                                         label="+"
-                                                        onClick={() => change(product.id, 1000)}
+                                                        onClick={() => {
+                                                            beep('add');
+                                                            change(product.id, 1000);
+                                                        }}
                                                     />
                                                     <IconButton
                                                         icon={Trash2}
