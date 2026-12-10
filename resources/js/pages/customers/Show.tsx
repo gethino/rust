@@ -40,6 +40,7 @@ import ActivityToggle from '@/components/ActivityToggle';
 import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { useUpKey } from '@/lib/up-key';
 import { formatMoney } from '@/lib/money';
 import type {
     Customer,
@@ -85,6 +86,7 @@ export default function CustomerShow({
     default_template,
 }: Props) {
     const { t } = useLocale();
+    useUpKey('/customers');
     const [layout, setLayout] = useListLayout();
     const [exporting, setExporting] = useState(false);
     const [editing, setEditing] = useState(false);

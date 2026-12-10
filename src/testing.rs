@@ -34,6 +34,9 @@ fn isolated() -> ApplicationBuilder {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "testing"),
+            // Each test builds its own in-memory database. File copies are handed from one test to the next, and under
+            // load a copy's last writes can land while the next test claims it ("database is locked").
+            ("DATABASE_URL", "sqlite::memory:"),
             ("APP_DEBUG", "true"),
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),

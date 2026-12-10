@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <div dir="rtl" lang="ar">
+        <h1>فاتورة {{ number }}</h1>
+        <p>مرحبًا {{ customer }}، تجد مرفقًا فاتورتك من {{ company }} بقيمة <bdi dir="ltr">{{ total }}</bdi>.</p>
+    </div>
+
+    <div dir="ltr" lang="en">
+        <h1>Invoice {{ number }}</h1>
+        <p>Hello {{ customer }}, your invoice from {{ company }} for <bdi>{{ total }}</bdi> is attached.</p>
+    </div>
+{% endblock %}

@@ -11,20 +11,30 @@ pub struct PdfOptions {
 
 pub async fn show(mut invoice: Invoice, Query(options): Query<PdfOptions>) -> laravel::Result<Response> {
     let member = TenantUser::current().await?;
-    member.authorize(InvoicePolicy::view, &invoice).await?;
-
-    invoice
-        .load(Invoice::items.query(|items| items.order_by(InvoiceItem::position)))
-        .await?;
-    let tenant = &member.tenant;
-    let template = options.template.unwrap_or(tenant.default_template);
-    let document = InvoiceDocument::new(&invoice, tenant.locale);
-    let pdf = pdf::render(template, &Letterhead::of(tenant).await?, &[document]).await?;
+    let pdf = render(&member, &mut invoice, options.template).await?;
 
     Ok(pdf.with_headers([
         ("content-type", "application/pdf".to_owned()),
         ("content-disposition", disposition(&invoice)),
     ]))
+}
+
+/// The invoice typeset for the member's company, in `template` or the company's default.
+pub async fn render(
+    member: &TenantUser,
+    invoice: &mut Invoice,
+    template: Option<PdfTemplate>,
+) -> laravel::Result<Vec<u8>> {
+    member.authorize(InvoicePolicy::view, invoice).await?;
+
+    invoice
+        .load(Invoice::items.query(|items| items.order_by(InvoiceItem::position)))
+        .await?;
+    let tenant = &member.tenant;
+    let template = template.unwrap_or(tenant.default_template);
+    let document = InvoiceDocument::new(invoice, tenant.locale);
+
+    pdf::render(template, &Letterhead::of(tenant).await?, &[document]).await
 }
 
 /// Shown inline and saved under the invoice's number. Company prefixes may be Arabic, which a header carries only

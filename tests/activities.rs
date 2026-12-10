@@ -45,11 +45,11 @@ async fn sign_ins_and_password_changes_are_recorded(app: Application) -> laravel
     let (_, user) = member_of_new_tenant(OWNER).await?;
 
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "nope")])
+        .form([("username", user.username.as_str()), ("password", "nope")])
         .await
-        .assert_invalid(&["email"]);
+        .assert_invalid(&["username"]);
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "password")])
+        .form([("username", user.username.as_str()), ("password", "password")])
         .await
         .assert_redirect_to("/dashboard");
     app.put("/account/password")
@@ -65,7 +65,10 @@ async fn sign_ins_and_password_changes_are_recorded(app: Application) -> laravel
     let entries = Activity::query().order_by(Activity::id).get().await?;
     let seen: Vec<_> = entries.iter().map(|entry| entry.action.as_str()).collect();
     assert!(seen.ends_with(&["login.failed", "login", "password.changed"]));
-    assert_eq!(entries[entries.len() - 3].detail.as_deref(), Some(user.email.as_str()));
+    assert_eq!(
+        entries[entries.len() - 3].detail.as_deref(),
+        Some(user.username.as_str())
+    );
     assert_eq!(entries[entries.len() - 1].user_id, Some(user.id));
 
     Ok(())

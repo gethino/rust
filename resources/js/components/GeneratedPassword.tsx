@@ -5,7 +5,7 @@ import { Button, Card, Ltr } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 
 /** A generated password is shown once, right after the account is created. */
-export default function GeneratedPassword({ email, password }: { email?: string; password: string }) {
+export default function GeneratedPassword({ username, password }: { username?: string; password: string }) {
     const { t } = useLocale();
     const [copied, setCopied] = useState(false);
 
@@ -13,9 +13,9 @@ export default function GeneratedPassword({ email, password }: { email?: string;
         <Card title={t('companies.generated_password')}>
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div className="grid min-w-0 gap-1 text-sm break-all">
-                    {email && (
+                    {username && (
                         <p>
-                            <Ltr>{email}</Ltr>
+                            <Ltr>{username}</Ltr>
                         </p>
                     )}
                     <p className="font-mono font-semibold">

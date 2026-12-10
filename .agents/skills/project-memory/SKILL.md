@@ -38,7 +38,7 @@ A SessionStart hook (`.claude/settings.json` → `scripts/session-start.sh`) pri
 - If an API is not in the docs or the crate source, it does not exist. Read the crate source (`<docs>/../src`, sibling `laravel-rust-*` crates) rather than inventing it.
 - Match sibling files first; the skeleton's patterns beat any outside example.
 - Keep it no-bloat: no speculative abstractions, no unrequested files, no narrating comments.
-- Pre-launch: when something is wrong or inefficient, rewrite it from the ground up. No compatibility shims, no stacked fix-up migrations; edit the original migration and `migrate:fresh`.
+- The app has real tenant data: migrations are forward-only. Never edit an existing migration or run `migrate:fresh` against production; add a new migration that backfills existing rows. Everything else may still be rewritten from the ground up when it is wrong or inefficient.
 - No workarounds: if the docs don't offer an API, build on documented public APIs; never reach into the framework's internal crates.
 
 ## 3. Before Calling It Done

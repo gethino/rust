@@ -13,8 +13,8 @@ pub struct ResetPassword {
     #[validate(required.message("required"))]
     token: String,
     #[transform(lowercase)]
-    #[validate(required.message("required"), email.message("email"))]
-    email: String,
+    #[validate(required.message("required"))]
+    username: String,
     #[validate(required.message("required"), password.message("weak_password"), confirmed.message("confirmed"))]
     password: Password,
 }
@@ -22,18 +22,18 @@ pub struct ResetPassword {
 #[laravel::query]
 pub struct ResetLink {
     #[default]
-    email: String,
+    username: String,
 }
 
 #[laravel::auth::page(reset_password)]
 pub async fn create(
     passwords: Passwords<User>,
     Params(token): Params<String>,
-    Query(ResetLink { email }): Query<ResetLink>,
+    Query(ResetLink { username }): Query<ResetLink>,
 ) -> laravel::Result<Page> {
-    let valid = passwords.validate(&email, &token).await?.is_some();
+    let valid = passwords.validate(&username, &token).await?.is_some();
 
-    Ok(inertia::render("auth/ResetPassword", props! { token, email, valid }))
+    Ok(inertia::render("auth/ResetPassword", props! { token, username, valid }))
 }
 
 pub async fn store(
@@ -41,7 +41,7 @@ pub async fn store(
     auth: Auth<User>,
     Valid(form): Valid<ResetPassword>,
 ) -> laravel::Result<Redirect> {
-    let user = passwords.reset(&form.email, &form.token, &form.password).await?;
+    let user = passwords.reset(&form.username, &form.token, &form.password).await?;
 
     auth.login(&user).await?;
     activity::log_for(Some(user.id), None, "password.reset", None, None).await;

@@ -130,7 +130,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
         customer_id: invoice?.customer_id ?? customer_id,
         issue_date: invoice?.issue_date ?? today,
         due_date: invoice?.due_date ?? '',
-        discount_amount: invoice?.discount_amount ? moneyInput(invoice.discount_amount) : '',
+        discount_amount: invoice?.discount_amount ? moneyInput(invoice.discount_amount, true) : '',
         notes: invoice?.notes ?? '',
         items: (invoice?.items ?? []).map((item, index): Line => ({
             key: index,
@@ -138,7 +138,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
             description: item.description,
             unit_id: item.unit_id,
             quantity: formatQuantity(item.quantity),
-            unit_price: moneyInput(item.unit_price),
+            unit_price: moneyInput(item.unit_price, true),
         })),
     };
     const form = useForm(draft ? { ...draft, customer_id: customer_id ?? draft.customer_id } : blank);
@@ -387,7 +387,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                     description: product.name,
                                     unit_id: product.unit_id,
                                     quantity: '1',
-                                    unit_price: moneyInput(product.default_price),
+                                    unit_price: moneyInput(product.default_price, true),
                                 })
                             }
                             extra={(query) => ({
@@ -499,7 +499,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                                                     unit_id: product.unit_id,
                                                                     unit_price: line.unit_price.trim()
                                                                         ? line.unit_price
-                                                                        : moneyInput(product.default_price),
+                                                                        : moneyInput(product.default_price, true),
                                                                 })
                                                             }
                                                             maxLength={255}
@@ -543,7 +543,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                                     </LineField>
                                                     <LineField label="invoices.unit_price" error={error('unit_price')}>
                                                         <MoneyInput
-                                                            placeholder="0.000"
+                                                            placeholder="0"
                                                             value={line.unit_price}
                                                             onChange={(event) =>
                                                                 updateLine(index, { unit_price: event.target.value })
@@ -619,7 +619,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                 error={errors.discount_amount}
                             >
                                 <MoneyInput
-                                    placeholder="0.000"
+                                    placeholder="0"
                                     value={data.discount_amount}
                                     onChange={(event) => setData('discount_amount', event.target.value)}
                                     className="tabular-nums"

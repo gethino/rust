@@ -268,8 +268,8 @@ function ProductDialog({
                                     <MoneyInput
                                         name="default_price"
                                         className="tabular-nums"
-                                        defaultValue={existing ? moneyInput(existing.default_price) : ''}
-                                        placeholder="0.000"
+                                        defaultValue={existing ? moneyInput(existing.default_price, true) : ''}
+                                        placeholder="0"
                                         required
                                     />
                                 </Field>

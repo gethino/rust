@@ -12,8 +12,8 @@ use crate::models::User;
 #[validate(anyone)]
 pub struct ForgotPassword {
     #[transform(lowercase)]
-    #[validate(required.message("required"), email.message("email"))]
-    email: String,
+    #[validate(required.message("required"))]
+    username: String,
 }
 
 pub async fn create() -> Page {
@@ -22,14 +22,14 @@ pub async fn create() -> Page {
 
 pub async fn store(passwords: Passwords<User>, Valid(form): Valid<ForgotPassword>) -> laravel::Result<Redirect> {
     passwords
-        .send_reset_link_with(&form.email, async |user, token| {
-            let url = route!(new_passwords::create, token = &token, email = &form.email)?;
+        .send_reset_link_with(&form.username, async |user, token| {
+            let url = route!(new_passwords::create, token = &token, username = &form.username)?;
 
             mail::to(&user).queue(ResetPassword { token, url }).await
         })
         .await?;
 
-    activity::log_for(None, None, "password.reset_requested", None, Some(&form.email)).await;
+    activity::log_for(None, None, "password.reset_requested", None, Some(&form.username)).await;
     inertia::flash("status", "reset_link_sent")?;
 
     Ok(redirect!(sessions::create))

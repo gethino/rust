@@ -336,7 +336,8 @@ async fn super_admins_can_create_a_company_with_the_owner_account_directly(app: 
             ("owner_email", "Owner@Example.com"),
             ("locale", "en"),
             ("owner_mode", "account"),
-            ("owner_name", "Owner One"),
+            ("owner_name", "Owner_One"),
+            ("owner_username", "Owner_One"),
             ("owner_password", "a-chosen-password"),
         ])
         .await
@@ -351,7 +352,7 @@ async fn super_admins_can_create_a_company_with_the_owner_account_directly(app: 
         .await;
 
     app.post("/login")
-        .form([("email", "owner@example.com"), ("password", "a-chosen-password")])
+        .form([("username", "owner_one"), ("password", "a-chosen-password")])
         .await
         .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&owner);
@@ -394,6 +395,7 @@ async fn super_admins_can_add_members_without_invitations(app: Application) -> l
         .acting_as(&admin)
         .form([
             ("name", "Sara".to_owned()),
+            ("username", "Sara".to_owned()),
             ("email", "Sara@Example.com".to_owned()),
             ("role_id", staff.id.to_string()),
         ])
@@ -419,13 +421,14 @@ async fn super_admins_can_add_members_without_invitations(app: Application) -> l
         .acting_as(&admin)
         .form([
             ("name", "Ignored".to_owned()),
+            ("username", "ignored".to_owned()),
             ("email", owner.email.clone()),
             ("role_id", other_staff.id.to_string()),
         ])
         .await
         .assert_redirect();
     app.post("/login")
-        .form([("email", owner.email.as_str()), ("password", "password")])
+        .form([("username", owner.username.as_str()), ("password", "password")])
         .await
         .assert_redirect_to("/dashboard");
 
@@ -453,6 +456,7 @@ async fn members_cannot_be_added_twice_or_with_another_companys_role(app: Applic
         .acting_as(&admin)
         .form([
             ("name", "Again".to_owned()),
+            ("username", "again".to_owned()),
             ("email", owner.email.clone()),
             ("role_id", own_staff.id.to_string()),
         ])
@@ -462,6 +466,7 @@ async fn members_cannot_be_added_twice_or_with_another_companys_role(app: Applic
         .acting_as(&admin)
         .form([
             ("name", "Sara".to_owned()),
+            ("username", "sara".to_owned()),
             ("email", "sara@example.com".to_owned()),
             ("role_id", foreign_staff.id.to_string()),
         ])
@@ -471,6 +476,7 @@ async fn members_cannot_be_added_twice_or_with_another_companys_role(app: Applic
         .acting_as(&admin)
         .form([
             ("name", "Sara".to_owned()),
+            ("username", "sara".to_owned()),
             ("email", "sara@example.com".to_owned()),
             ("role_id", own_staff.id.to_string()),
             ("password", "short".to_owned()),
@@ -487,7 +493,12 @@ async fn only_super_admins_can_add_members_directly(app: Application) -> laravel
 
     app.post(format!("/admin/companies/{}/members", tenant.id))
         .acting_as(&owner)
-        .form([("name", "Sara"), ("email", "sara@example.com"), ("role_id", "1")])
+        .form([
+            ("name", "Sara"),
+            ("username", "sara"),
+            ("email", "sara@example.com"),
+            ("role_id", "1"),
+        ])
         .await
         .assert_not_found();
 

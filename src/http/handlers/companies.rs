@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::actions;
 use crate::activity;
-use crate::models::{Locale, Module, OWNER, Role, Tenant, TenantInvitation, TenantUser};
+use crate::models::{Locale, Module, OWNER, Role, Tenant, TenantInvitation, TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 #[laravel::input]
@@ -33,6 +33,15 @@ pub struct NewCompany {
     owner_mode: Option<String>,
     #[validate(required_if(owner_mode, "account").message("required"), max_length(255).message("too_long::max"))]
     owner_name: Option<String>,
+    #[transform(lowercase)]
+    #[validate(
+        required_if(owner_mode, "account").message("required"),
+        max_length(64).message("too_long::max"),
+        alpha_dash.message("alpha_dash"),
+        ascii.message("alpha_dash"),
+        unique(User::username).message("taken")
+    )]
+    owner_username: Option<String>,
     #[validate(password.message("weak_password"))]
     owner_password: Option<Password>,
 }
@@ -184,12 +193,19 @@ pub async fn store(databases: Inject<TenantDatabases>, Valid(form): Valid<NewCom
 
     if form.owner_mode.as_deref() == Some("account") {
         let name = form.owner_name.as_deref().unwrap_or_default();
-        let (_, generated) =
-            actions::tenants::add_member(&tenant, &owner, name, &form.owner_email, form.owner_password.as_ref())
-                .await?;
+        let username = form.owner_username.as_deref().unwrap_or_default();
+        let (_, generated) = actions::tenants::add_member(
+            &tenant,
+            &owner,
+            name,
+            username,
+            &form.owner_email,
+            form.owner_password.as_ref(),
+        )
+        .await?;
 
         if let Some(password) = generated {
-            inertia::flash("account_email", form.owner_email)?;
+            inertia::flash("account_username", username)?;
             inertia::flash("generated_password", password)?;
         }
     } else {

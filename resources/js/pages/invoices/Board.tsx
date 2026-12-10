@@ -26,6 +26,10 @@ interface Props {
     today: string;
 }
 
+/** Scrollbars stay invisible until the pointer is over the scrolling area; the track keeps its width so nothing shifts. */
+const quietScrollbar =
+    '[scrollbar-width:thin] [scrollbar-color:transparent_transparent] hover:[scrollbar-color:var(--muted)_transparent]';
+
 export default function InvoiceBoard({ columns, can, can_create, payment_methods, today }: Props) {
     const { t } = useLocale();
     const [paying, setPaying] = useState<InvoiceRow | null>(null);
@@ -91,7 +95,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
             }
         >
             <div
-                className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 2xl:grid ${voidFolded ? '2xl:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : '2xl:grid-cols-4'}`}
+                className={`${quietScrollbar} -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 2xl:grid ${voidFolded ? '2xl:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : '2xl:grid-cols-4'}`}
             >
                 {invoiceStatuses.map((status) => {
                     const column = columns.find((candidate) => candidate.status === status)!;
@@ -108,7 +112,11 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                     setOver(status);
                                 }
                             }}
-                            onDragLeave={() => setOver((current) => (current === status ? null : current))}
+                            onDragLeave={(event) => {
+                                // Moving onto a child of the column (a card, the placeholder) is not leaving it.
+                                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                                setOver((current) => (current === status ? null : current));
+                            }}
                             onDrop={(event) => {
                                 event.preventDefault();
                                 setOver(null);
@@ -151,12 +159,32 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                 </header>
                             )}
 
-                            {!folded && column.invoices.length === 0 && (
+                            {!folded && column.invoices.length === 0 && !(over === status && dragging) && (
                                 <p className="px-2 py-6 text-center text-sm text-muted">{t('board.empty')}</p>
                             )}
 
                             {!folded && (
-                                <div className="-me-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pe-1 [scrollbar-width:thin]">
+                                <div
+                                    className={`${quietScrollbar} -me-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pe-1`}
+                                >
+                                    {over === status && dragging && (
+                                        <div
+                                            aria-hidden
+                                            className="pointer-events-none grid gap-1.5 rounded-xl border-2 border-dashed border-brand bg-brand-soft/60 p-3 opacity-70"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <span className="truncate text-sm font-medium">
+                                                    {dragging.customer_name}
+                                                </span>
+                                                <span className="text-sm font-semibold whitespace-nowrap">
+                                                    <Money value={dragging.total_amount} compact />
+                                                </span>
+                                            </div>
+                                            <span className="text-xs text-muted">
+                                                <Ltr>{dragging.number}</Ltr>
+                                            </span>
+                                        </div>
+                                    )}
                                     {column.invoices.map((invoice) => (
                                         <article
                                             key={invoice.id}
@@ -169,24 +197,27 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                                 setDragging(null);
                                                 setOver(null);
                                             }}
-                                            className={`grid cursor-grab gap-2 rounded-xl border border-line bg-surface p-4 active:cursor-grabbing ${dragging?.id === invoice.id ? 'opacity-40' : ''}`}
+                                            className={`grid cursor-grab gap-1.5 rounded-xl border border-line bg-surface p-3 active:cursor-grabbing ${dragging?.id === invoice.id ? 'opacity-40' : ''}`}
                                         >
                                             <div className="flex items-start justify-between gap-2">
-                                                <Link
-                                                    href={`/invoices/${invoice.id}`}
-                                                    className="font-semibold whitespace-nowrap text-brand-text hover:underline"
-                                                >
-                                                    <Ltr>{invoice.number}</Ltr>
-                                                </Link>
-                                                <span className="font-semibold whitespace-nowrap">
+                                                <span className="truncate text-sm font-medium">
+                                                    {invoice.customer_name}
+                                                </span>
+                                                <span className="text-sm font-semibold whitespace-nowrap">
                                                     <Money value={invoice.total_amount} compact />
                                                 </span>
                                             </div>
-                                            <span className="truncate text-sm font-medium">
-                                                {invoice.customer_name}
-                                            </span>
                                             <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                                                <Ltr>{invoice.issue_date}</Ltr>
+                                                <span>
+                                                    <Link
+                                                        href={`/invoices/${invoice.id}`}
+                                                        className="hover:text-brand-text hover:underline"
+                                                    >
+                                                        <Ltr>{invoice.number}</Ltr>
+                                                    </Link>
+                                                    {' · '}
+                                                    <Ltr>{invoice.issue_date}</Ltr>
+                                                </span>
                                                 {invoice.status === 'final' && !canPay(invoice) && (
                                                     <span className="font-semibold text-warning-text">
                                                         {t('invoices.balance')}:{' '}
@@ -198,7 +229,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                                 )}
                                             </div>
                                             {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
-                                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                <div className="mt-1.5 flex flex-wrap items-center gap-2">
                                                     {canFinalize(invoice) && (
                                                         <Button
                                                             type="button"

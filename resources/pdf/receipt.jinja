@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<title>{{ invoice.number }}</title>
+<style>
+  @page { size: 80mm auto; margin: 3mm; }
+  * { box-sizing: border-box; }
+  body { width: 74mm; margin: 0 auto; font: 12px/1.4 system-ui, "Segoe UI", Tahoma, sans-serif; color: #000; }
+  .center { text-align: center; }
+  .center img { max-width: 40mm; max-height: 20mm; }
+  h1 { margin: 4px 0 0; font-size: 14px; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 2px 0; vertical-align: top; }
+  .num { text-align: end; white-space: nowrap; padding-inline-start: 6px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+  .total { font-size: 14px; font-weight: 700; }
+  .mark { margin-top: 4px; font-weight: 700; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="center">
+  {% if logo %}<img src="{{ logo }}" alt="">{% else %}<strong><bdi>{{ company.name }}</bdi></strong>{% endif %}
+  {% if company.address %}<div>{{ company.address }}</div>{% endif %}
+  {% if company.phone %}<div dir="ltr">{{ company.phone }}</div>{% endif %}
+  <h1>{{ invoice.title }}</h1>
+  <div><bdi>{{ invoice.number }}</bdi></div>
+  <div><bdi>{{ invoice.issue_date }}</bdi></div>
+  {% if invoice.mark %}<div class="mark">{{ invoice.mark }}</div>{% endif %}
+</div>
+<hr>
+<div><bdi>{{ invoice.customer.name }}</bdi>{% if invoice.customer.company %} · <bdi>{{ invoice.customer.company }}</bdi>{% endif %}</div>
+<hr>
+<table>
+  {% for item in invoice.items %}
+  <tr><td colspan="2"><bdi>{{ item.description }}</bdi></td></tr>
+  <tr>
+    <td><bdi>{{ item.quantity }} {{ item.unit }} × {{ item.unit_price }}</bdi></td>
+    <td class="num">{{ item.amount }}</td>
+  </tr>
+  {% endfor %}
+</table>
+<hr>
+{% if invoice.discount %}
+<div class="row"><span>{{ labels.subtotal }}</span><span>{{ invoice.subtotal }}</span></div>
+<div class="row"><span>{{ labels.discount }}</span><span>{{ invoice.discount }}</span></div>
+{% endif %}
+<div class="row total"><span>{{ labels.total }}</span><span>{{ invoice.total }} {{ labels.currency }}</span></div>
+{% if invoice.paid %}<div class="row"><span>{{ labels.paid }}</span><span>{{ invoice.paid }}</span></div>{% endif %}
+{% if invoice.balance %}<div class="row"><span>{{ labels.balance }}</span><span>{{ invoice.balance }}</span></div>{% endif %}
+{% if invoice.notes %}<hr><div><bdi>{{ invoice.notes }}</bdi></div>{% endif %}
+</body>
+</html>

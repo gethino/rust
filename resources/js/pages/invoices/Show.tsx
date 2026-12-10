@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import {
     Ban,
     BadgeCheck,
@@ -8,8 +8,10 @@ import {
     ChevronRight,
     FileDown,
     History,
+    Mail,
     Pencil,
     ReceiptText,
+    Send,
     Undo2,
     UserRound,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import {
 } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
+import { FormDialog } from '@/components/FormDialog';
 import { MethodIcon } from '@/components/MethodPicker';
 import { PaymentForm } from '@/components/PaymentForm';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
@@ -32,8 +35,10 @@ import {
     Button,
     Card,
     EmptyState,
+    Field,
     IconButton,
     IconLink,
+    Input,
     LinkButton,
     Ltr,
     Money,
@@ -43,6 +48,7 @@ import ActivityToggle from '@/components/ActivityToggle';
 import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { useUpKey } from '@/lib/up-key';
 import { isPlaceholderPhone } from '@/lib/phone';
 import { formatMoney, formatQuantity } from '@/lib/money';
 import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
@@ -61,10 +67,18 @@ interface Props {
     /** Null when the member may not view payments. */
     payments: PaymentRow[] | null;
     authors: Authors;
-    can: { update: boolean; finalize: boolean; cancel: boolean; record_payment: boolean; reverse_payment: boolean };
+    can: {
+        update: boolean;
+        finalize: boolean;
+        cancel: boolean;
+        record_payment: boolean;
+        reverse_payment: boolean;
+    };
     payment_methods: PaymentMethod[];
     today: string;
     pdf_url: string;
+    email_url: string;
+    customer_email: string | null;
     /** Null until the company uploads its own HTML layout. */
     html_url: string | null;
     default_template: PdfTemplate;
@@ -151,6 +165,8 @@ export default function InvoiceShow({
     payment_methods,
     today,
     pdf_url,
+    email_url,
+    customer_email,
     html_url,
     default_template,
     templates,
@@ -164,6 +180,7 @@ export default function InvoiceShow({
     const olderUrl = older ? `/invoices/${older.id}` : undefined;
     // The arrows point at the chevrons on screen: left is newer in English, older in Arabic.
     useNeighbourKeys(dir === 'rtl' ? olderUrl : newerUrl, dir === 'rtl' ? newerUrl : olderUrl);
+    useUpKey('/invoices');
 
     return (
         <AppLayout
@@ -199,6 +216,7 @@ export default function InvoiceShow({
                         templates={templates}
                         defaultTemplate={default_template}
                     />
+                    <EmailButton url={email_url} defaultTo={customer_email ?? ''} />
                     {can.update && (
                         <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
                             {t('app.edit')}
@@ -565,10 +583,10 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                                     </td>
                                     <td className={`${td} whitespace-nowrap`}>{quantity(item)}</td>
                                     <td className={`${td} text-end`}>
-                                        <Ltr>{formatMoney(item.unit_price)}</Ltr>
+                                        <Ltr>{formatMoney(item.unit_price, true)}</Ltr>
                                     </td>
                                     <td className={`${td} text-end font-semibold`}>
-                                        <Ltr>{formatMoney(item.line_total)}</Ltr>
+                                        <Ltr>{formatMoney(item.line_total, true)}</Ltr>
                                     </td>
                                 </tr>
                             ))}
@@ -583,10 +601,10 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                         </p>
                         <div className="flex items-end justify-between gap-3 text-sm">
                             <span className="text-muted">
-                                {quantity(item)} × <Ltr>{formatMoney(item.unit_price)}</Ltr>
+                                {quantity(item)} × <Ltr>{formatMoney(item.unit_price, true)}</Ltr>
                             </span>
                             <span className="font-semibold">
-                                <Ltr>{formatMoney(item.line_total)}</Ltr>
+                                <Ltr>{formatMoney(item.line_total, true)}</Ltr>
                             </span>
                         </div>
                     </ItemCard>
@@ -686,7 +704,7 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     <span
                                         className={`font-semibold ${payment.reversed_at ? 'text-muted line-through' : ''}`}
                                     >
-                                        <Ltr>{formatMoney(payment.amount)}</Ltr>
+                                        <Ltr>{formatMoney(payment.amount, true)}</Ltr>
                                     </span>
                                     {payment.reversed_at && <Badge tone="danger">{t('payments.reversed')}</Badge>}
                                 </p>
@@ -711,7 +729,9 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     className="hover:bg-danger-soft hover:text-danger-text"
                                     onClick={() =>
                                         confirmAction(
-                                            t('payments.reverse_confirm', { amount: formatMoney(payment.amount) }),
+                                            t('payments.reverse_confirm', {
+                                                amount: formatMoney(payment.amount, true),
+                                            }),
                                             () =>
                                                 router.post(
                                                     `/payments/${payment.id}/reversal`,
@@ -728,5 +748,46 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                 </ul>
             )}
         </Card>
+    );
+}
+
+function EmailButton({ url, defaultTo }: { url: string; defaultTo: string }) {
+    const { t } = useLocale();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Button type="button" variant="secondary" icon={Mail} onClick={() => setOpen(true)}>
+                {t('invoices.email')}
+            </Button>
+            <FormDialog open={open} onClose={() => setOpen(false)} title={t('invoices.email_title')}>
+                {(close) => (
+                    <Form action={url} method="post" onSuccess={close} className="grid gap-4">
+                        {({ errors, processing }) => (
+                            <>
+                                <Field label={t('invoices.email_to')} error={errors.to}>
+                                    <Input
+                                        type="email"
+                                        name="to"
+                                        dir="ltr"
+                                        defaultValue={defaultTo}
+                                        required
+                                        autoFocus
+                                    />
+                                </Field>
+                                <div className="flex justify-end gap-2">
+                                    <Button type="button" variant="secondary" onClick={close}>
+                                        {t('app.cancel')}
+                                    </Button>
+                                    <Button icon={Send} disabled={processing}>
+                                        {t('invoices.email_send')}
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                )}
+            </FormDialog>
+        </>
     );
 }

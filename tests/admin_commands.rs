@@ -4,7 +4,7 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn admin_password_sets_a_new_password_for_an_existing_user(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "sara@example.com" }).await?;
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
 
     app.command("admin:password SARA@example.com")
         .await
@@ -12,9 +12,9 @@ async fn admin_password_sets_a_new_password_for_an_existing_user(app: Applicatio
         .assert_output_contains("One-time password:");
 
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "password")])
+        .form([("username", user.username.as_str()), ("password", "password")])
         .await
-        .assert_invalid(&["email"]);
+        .assert_invalid(&["username"]);
 
     Ok(())
 }

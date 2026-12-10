@@ -8,7 +8,16 @@ import { useLocale } from '@/lib/i18n';
  * The invoice in the company's own HTML layout, inside the app with Print and Close buttons, so people print it
  * instead of saving the HTML. The frame can't run scripts; it shares our origin only so Print can reach it.
  */
-export function InvoiceViewer({ url, onClose }: { url: string | null; onClose: () => void }) {
+export function InvoiceViewer({
+    url,
+    onClose,
+    autoPrint = false,
+}: {
+    url: string | null;
+    onClose: () => void;
+    /** Opens the browser's print dialog as soon as the page has loaded. */
+    autoPrint?: boolean;
+}) {
     const { t } = useLocale();
     const dialog = useRef<HTMLDialogElement>(null);
     const frame = useRef<HTMLIFrameElement>(null);
@@ -40,6 +49,7 @@ export function InvoiceViewer({ url, onClose }: { url: string | null; onClose: (
                     <iframe
                         ref={frame}
                         src={url}
+                        onLoad={() => autoPrint && frame.current?.contentWindow?.print()}
                         title={t('pdf.html')}
                         sandbox="allow-same-origin allow-modals"
                         className="size-full bg-canvas"

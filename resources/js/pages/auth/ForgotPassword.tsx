@@ -12,8 +12,15 @@ export default function ForgotPassword() {
             <Form action="/forgot-password" method="post" className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
-                        <Field label={t('auth.email')} error={errors.email}>
-                            <Input type="email" name="email" dir="ltr" autoComplete="username" required autoFocus />
+                        <Field label={t('auth.username')} error={errors.username}>
+                            <Input
+                                name="username"
+                                dir="ltr"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                required
+                                autoFocus
+                            />
                         </Field>
                         <Button disabled={processing}>{t('auth.send_reset_link')}</Button>
                         <Link href="/login" className="text-center text-sm text-brand-text hover:underline">

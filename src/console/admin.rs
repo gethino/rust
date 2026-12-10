@@ -12,6 +12,9 @@ async fn create_admin(
     /// The name for a new account.
     #[arg(long, default_value = "Super Admin")]
     name: String,
+    /// The username for a new account; defaults to the part of the email before the @.
+    #[arg(long)]
+    username: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
     let email = email.to_lowercase();
@@ -24,9 +27,11 @@ async fn create_admin(
         return Ok(());
     }
 
+    let username = username.unwrap_or_else(|| email.split('@').next().unwrap_or_default().to_string());
     let password = laravel::str::random(16);
     let user = create!(User {
         name,
+        username: &username.to_lowercase(),
         email: &email,
         email_verified_at: laravel::now(),
         password: &password,
@@ -35,7 +40,7 @@ async fn create_admin(
     .await?;
     activity::log_for(None, None, "admin.created", Some(("user", user.id, &email)), None).await;
 
-    console.success(format!("Created the super admin {email}."));
+    console.success(format!("Created the super admin {email} (username {username})."));
     console.line(format!("One-time password: {password}"));
 
     Ok(())

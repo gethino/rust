@@ -13,8 +13,15 @@ export default function Login() {
             <Form action="/login" method="post" resetOnError={['password']} className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
-                        <Field label={t('auth.email')} error={errors.email}>
-                            <Input type="email" name="email" dir="ltr" autoComplete="username" required autoFocus />
+                        <Field label={t('auth.username')} error={errors.username}>
+                            <Input
+                                name="username"
+                                dir="ltr"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                required
+                                autoFocus
+                            />
                         </Field>
                         <Field label={t('auth.password')} error={errors.password}>
                             <Input type="password" name="password" dir="ltr" autoComplete="current-password" required />

@@ -6,11 +6,11 @@ import { useLocale } from '@/lib/i18n';
 
 interface Props {
     token: string;
-    email: string;
+    username: string;
     valid: boolean;
 }
 
-export default function ResetPassword({ token, email, valid }: Props) {
+export default function ResetPassword({ token, username, valid }: Props) {
     const { t } = useLocale();
 
     return (
@@ -28,14 +28,14 @@ export default function ResetPassword({ token, email, valid }: Props) {
                 <Form
                     action="/reset-password"
                     method="post"
-                    transform={(data) => ({ ...data, token, email })}
+                    transform={(data) => ({ ...data, token, username })}
                     resetOnError={['password', 'password_confirmation']}
                     className="grid gap-4"
                 >
                     {({ errors, processing }) => (
                         <>
-                            <Field label={t('auth.email')} error={errors.email}>
-                                <Input type="email" value={email} dir="ltr" autoComplete="username" readOnly />
+                            <Field label={t('auth.username')} error={errors.username ?? errors.email}>
+                                <Input value={username} dir="ltr" autoComplete="username" readOnly />
                             </Field>
                             <Field label={t('account.new_password')} error={errors.password}>
                                 <Input

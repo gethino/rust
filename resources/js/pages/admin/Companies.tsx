@@ -29,7 +29,7 @@ export default function Companies({ companies }: { companies: Company[] }) {
         <AppLayout title={t('companies.title')} subtitle={t('companies.subtitle')}>
             {typeof flash.invitation_url === 'string' && <InvitationLink url={flash.invitation_url} />}
             {typeof flash.generated_password === 'string' && (
-                <GeneratedPassword email={flash.account_email} password={flash.generated_password} />
+                <GeneratedPassword username={flash.account_username} password={flash.generated_password} />
             )}
 
             <Card title={t('companies.new')} icon={Plus}>
@@ -71,6 +71,15 @@ export default function Companies({ companies }: { companies: Company[] }) {
                                 <>
                                     <Field label={t('auth.name')} error={errors.owner_name}>
                                         <NameInput name="owner_name" autoComplete="off" required />
+                                    </Field>
+                                    <Field label={t('auth.username')} error={errors.owner_username}>
+                                        <Input
+                                            name="owner_username"
+                                            dir="ltr"
+                                            autoComplete="off"
+                                            autoCapitalize="none"
+                                            required
+                                        />
                                     </Field>
                                     <Field label={t('companies.password_optional')} error={errors.owner_password}>
                                         <Input

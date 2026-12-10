@@ -17,7 +17,7 @@ async fn members_can_log_in(app: Application) -> laravel::Result<()> {
     let (_, user) = member_of_new_tenant(OWNER).await?;
 
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "password")])
+        .form([("username", user.username.as_str()), ("password", "password")])
         .await
         .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
@@ -27,12 +27,12 @@ async fn members_can_log_in(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn a_wrong_password_is_rejected(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "sara@example.com" }).await?;
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
 
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "nope")])
+        .form([("username", user.username.as_str()), ("password", "nope")])
         .await
-        .assert_invalid(&["email"])
+        .assert_invalid(&["username"])
         .assert_guest();
 
     Ok(())
@@ -93,14 +93,14 @@ async fn members_can_change_their_password(app: Application) -> laravel::Result<
         .assert_redirect_to("/account/password");
 
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "a-new-password")])
+        .form([("username", user.username.as_str()), ("password", "a-new-password")])
         .await
         .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "password")])
+        .form([("username", user.username.as_str()), ("password", "password")])
         .await
-        .assert_invalid(&["email"])
+        .assert_invalid(&["username"])
         .assert_guest();
 
     Ok(())

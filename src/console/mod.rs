@@ -2,6 +2,7 @@ mod admin;
 mod backups;
 mod import;
 mod inspire;
+mod mail;
 mod tenants;
 
 use laravel::container::Inject;

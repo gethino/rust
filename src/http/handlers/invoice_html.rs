@@ -10,14 +10,20 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Response> {
     let member = TenantUser::current().await?;
     member.authorize(InvoicePolicy::view, &invoice).await?;
 
-    let tenant = &member.tenant;
-    let Some(template) = tenant.html_template.as_deref() else {
+    let Some(template) = member.tenant.html_template.as_deref() else {
         return Err(laravel::abort(404));
     };
+
+    page(&member, &mut invoice, template).await
+}
+
+/// `invoice` laid out by `template`, as a sandboxed page.
+pub async fn page(member: &TenantUser, invoice: &mut Invoice, template: &str) -> laravel::Result<Response> {
+    let tenant = &member.tenant;
     invoice
         .load(Invoice::items.query(|items| items.order_by(InvoiceItem::position)))
         .await?;
-    let document = InvoiceDocument::new(&invoice, tenant.locale);
+    let document = InvoiceDocument::new(invoice, tenant.locale);
     let page = html::render(template, &Letterhead::of(tenant).await?, &document)?;
 
     Ok(page.into_bytes().with_headers([
