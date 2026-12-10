@@ -3,7 +3,7 @@ import { Ban, CircleCheck, Clock, FilePenLine, List, SquareKanban } from 'lucide
 
 import { ItemCard, type ListLayout, ListView, type Order, Row, SortTh, td, th } from '@/components/ListView';
 import { InvoiceQuickLook } from '@/components/InvoiceQuickLook';
-import { Badge, LinkButton, Ltr, Money } from '@/components/ui';
+import { Badge, Ltr, Money } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import type { InvoiceRow, InvoiceStatus } from '@/types';
