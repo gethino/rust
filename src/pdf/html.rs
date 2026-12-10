@@ -55,8 +55,18 @@ pub fn ai_instructions() -> String {
 fn environment() -> Environment<'static> {
     let mut environment = Environment::new();
     environment.set_undefined_behavior(UndefinedBehavior::Chainable);
+    environment.add_filter("compact", compact);
 
     environment
+}
+
+/// An amount without its trailing zero decimals: `6.500` prints as `6.5` and `15.000` as `15`.
+fn compact(amount: &str) -> String {
+    if amount.contains('.') {
+        amount.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        amount.to_owned()
+    }
 }
 
 /// Syntax errors only; a placeholder that doesn't exist prints as nothing.

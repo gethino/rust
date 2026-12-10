@@ -24,7 +24,7 @@ A **Jinja template** (minijinja, the same syntax as Jinja2/Twig-style `{{ value 
 
 ## Data you can use
 
-Missing optional values are simply absent: they print as empty text and are false in `{% if %}`. Guard optional blocks, for example `{% if invoice.discount %}…{% endif %}`. Never print the word "None". Every amount, quantity and date arrives already formatted as text (amounts like `1,234.500`, dates like `31/12/2026`): print them as-is, never calculate with them or reformat them.
+Missing optional values are simply absent: they print as empty text and are false in `{% if %}`. Guard optional blocks, for example `{% if invoice.discount %}…{% endif %}`. Never print the word "None". Every amount, quantity and date arrives already formatted as text (amounts like `1,234.500`, dates like `31/12/2026`): print them as-is, never calculate with them or reformat them. The one exception is `{{ invoice.total | compact }}`, which drops zero decimals (`1,234.500` prints as `1,234.5`, `15.000` as `15`); use it on an amount only when the company asks for that.
 
 Top-level values: `lang`, `dir`, `logo` (data URI or empty), `company`, `invoice`, `labels`.
 

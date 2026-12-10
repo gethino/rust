@@ -247,9 +247,54 @@ async fn the_tripoli_center_layout_prints_the_amount_in_words_and_payment_status
     let page = response.text();
     assert!(page.contains("الفاتورة النهائية / Final Invoice"), "{page}");
     assert!(page.contains("خمسة دنانير ليبية"), "{page}");
-    assert!(page.contains("متبقي / Due"), "{page}");
+    assert!(page.contains("المتبقي / Balance due"), "{page}");
     assert!(page.contains("Tripoli.center11<span>@</span>gmail.com"), "{page}");
     assert!(!page.contains("None"), "{page}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_layout_being_edited_is_previewed_with_sample_data_without_saving(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    let page: serde_json::Value = app
+        .post("/settings/company/html-preview")
+        .acting_as(&owner)
+        .form([("html_template", LAYOUT)])
+        .await
+        .json();
+    assert!(page["html"].as_str().unwrap().contains("INV-000123"), "{page}");
+    assert_eq!(page["error_line"], serde_json::Value::Null);
+
+    let broken: serde_json::Value = app
+        .post("/settings/company/html-preview")
+        .acting_as(&owner)
+        .form([("html_template", "<p>\n{% for item in %}</p>")])
+        .await
+        .json();
+    assert_eq!(broken["html"], serde_json::Value::Null);
+    assert_eq!(broken["error_line"], 2);
+    assert!(tenant.html_template.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_compact_filter_drops_only_zero_decimals(app: Application) -> laravel::Result<()> {
+    let (mut tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+    update!(tenant {
+        html_template: Some("[{{ invoice.total | compact }}]".to_owned())
+    })
+    .await?;
+
+    let page = app
+        .get(format!("/invoices/{}/html", invoice.id))
+        .acting_as(&owner)
+        .await
+        .text();
+    assert_eq!(page, "[5]");
 
     Ok(())
 }

@@ -119,6 +119,86 @@ impl InvoiceDocument {
         }
     }
 
+    /// A made-up issued invoice, partly paid and discounted, so a layout preview shows every optional part.
+    pub fn preview(locale: Locale) -> Self {
+        let labels = Labels::of(locale);
+        let arabic = locale == Locale::Ar;
+        let line = |description: &str, quantity_milli: i64, unit: &str, price: i64| Item {
+            description: description.to_owned(),
+            quantity: quantity(quantity_milli),
+            unit: unit.to_owned(),
+            unit_price: money(price),
+            amount: money(quantity_milli * price / MILLI),
+        };
+        let total = 148_500;
+
+        Self {
+            title: labels.invoice_title,
+            number: "INV-000123".to_owned(),
+            proforma_number: Some("PRO-000123".to_owned()),
+            status: InvoiceStatus::Final,
+            mark: None,
+            issue_date: date(Date::constant(2026, 12, 9)),
+            due_date: Some(date(Date::constant(2026, 12, 23))),
+            customer: Customer {
+                name: if arabic {
+                    "أحمد المبروك"
+                } else {
+                    "Ahmed Al-Mabrouk"
+                }
+                .to_owned(),
+                company: Some(
+                    if arabic {
+                        "شركة النور"
+                    } else {
+                        "Al-Noor Company"
+                    }
+                    .to_owned(),
+                ),
+                phone: phone::display("+218910000000"),
+                address: Some(if arabic { "طرابلس" } else { "Tripoli" }.to_owned()),
+            },
+            items: vec![
+                line(
+                    if arabic {
+                        "طباعة ملصقات A3"
+                    } else {
+                        "A3 poster printing"
+                    },
+                    10_000,
+                    "",
+                    6_500,
+                ),
+                line(
+                    if arabic {
+                        "تجليد حراري"
+                    } else {
+                        "Thermal binding"
+                    },
+                    25_000,
+                    "",
+                    3_000,
+                ),
+                line(if arabic { "تصميم شعار" } else { "Logo design" }, 1_000, "", 15_000),
+            ],
+            subtotal: money(155_000),
+            discount: Some(money(6_500)),
+            total: money(total),
+            total_in_words: words::amount(total, locale),
+            paid: Some(money(100_000)),
+            balance: Some(money(48_500)),
+            payment_status: Some("partial"),
+            notes: Some(
+                if arabic {
+                    "شكرًا لتعاملكم معنا."
+                } else {
+                    "Thank you for your business."
+                }
+                .to_owned(),
+            ),
+        }
+    }
+
     /// The invoice must have its items loaded, in order.
     pub fn new(invoice: &Invoice, locale: Locale) -> Self {
         let labels = Labels::of(locale);

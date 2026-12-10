@@ -1,6 +1,7 @@
 pub mod activities;
 pub mod companies;
 pub mod company;
+pub mod company_html_previews;
 pub mod company_invitations;
 pub mod company_logos;
 pub mod company_members;

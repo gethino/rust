@@ -1,6 +1,6 @@
 import { Form, router } from '@inertiajs/react';
-import { Check, Copy, Download, FileUp, ImageUp, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Check, Copy, Download, Eye, FileUp, ImageUp, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { confirmAction } from '@/components/ConfirmDialog';
@@ -136,6 +136,7 @@ function TemplateChoice({
     const { t } = useLocale();
     const [choice, setChoice] = useState<PdfTemplate | 'custom'>(htmlTemplate ? 'custom' : defaultTemplate);
     const [html, setHtml] = useState(htmlTemplate ?? '');
+    const [previewing, setPreviewing] = useState(false);
     const file = useRef<HTMLInputElement>(null);
     const custom = choice === 'custom';
     const replace = (text: string) =>
@@ -215,6 +216,15 @@ function TemplateChoice({
                         >
                             {t('company.html_template_copy')}
                         </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon={Eye}
+                            disabled={!html.trim()}
+                            onClick={() => setPreviewing(true)}
+                        >
+                            {t('company.html_template_preview')}
+                        </Button>
                         <input
                             ref={file}
                             type="file"
@@ -231,10 +241,116 @@ function TemplateChoice({
                         />
                     </div>
                     <p className="text-sm text-muted">{t('company.html_template_copy_hint')}</p>
+                    <HtmlPreview html={html} open={previewing} onClose={() => setPreviewing(false)} />
                 </div>
             )}
         </fieldset>
     );
+}
+
+/** The layout as typed, filled with sample data on the server, in a frame that can't run scripts. */
+function HtmlPreview({ html, open, onClose }: { html: string; open: boolean; onClose: () => void }) {
+    const { t } = useLocale();
+    const dialog = useRef<HTMLDialogElement>(null);
+    const [page, setPage] = useState<{ html: string | null; error_line: number | null } | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        if (!open) {
+            dialog.current?.close();
+            return;
+        }
+        dialog.current?.showModal();
+        setPage(null);
+        setFailed(false);
+        const controller = new AbortController();
+        fetch('/settings/company/html-preview', {
+            method: 'POST',
+            signal: controller.signal,
+            headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
+            body: new URLSearchParams({ html_template: html }),
+        })
+            .then((response) => (response.ok ? response.json() : Promise.reject(new Error('preview'))))
+            .then(setPage)
+            .catch((error: Error) => error.name !== 'AbortError' && setFailed(true));
+
+        return () => controller.abort();
+        // The preview shows the text as it was when the dialog opened.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
+
+    return (
+        <dialog
+            ref={dialog}
+            onClose={onClose}
+            className="m-auto h-[min(60rem,calc(100%-2rem))] w-[min(60rem,calc(100%-2rem))] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink backdrop:bg-black/50"
+        >
+            {open && (
+                <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
+                    <div className="flex items-center justify-between gap-3 border-b border-line p-3">
+                        <p className="text-sm text-muted">{t('company.html_template_preview_hint')}</p>
+                        <Button type="button" variant="secondary" icon={X} onClick={onClose}>
+                            {t('app.close')}
+                        </Button>
+                    </div>
+                    {page?.html != null ? (
+                        <PreviewSheet html={page.html} title={t('company.html_template_preview')} />
+                    ) : (
+                        <div className="p-4 text-sm">
+                            {failed && (
+                                <span className="text-danger-text">{t('company.html_template_preview_failed')}</span>
+                            )}
+                            {page?.error_line != null && <FieldError message={`template:${page.error_line}`} />}
+                        </div>
+                    )}
+                </div>
+            )}
+        </dialog>
+    );
+}
+
+const A4_WIDTH = 794; // 210 mm at 96 dpi
+
+/** The page at its printed A4 width, shrunk to fit narrow screens instead of reflowing like a web page. */
+function PreviewSheet({ html, title }: { html: string; title: string }) {
+    const area = useRef<HTMLDivElement>(null);
+    const [scale, setScale] = useState(1);
+    const [height, setHeight] = useState(1123);
+
+    useEffect(() => {
+        const element = area.current;
+        if (!element) {
+            return;
+        }
+        const fit = () => setScale(Math.min(1, (element.clientWidth - 24) / A4_WIDTH));
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <div ref={area} className="h-full overflow-auto bg-canvas p-3">
+            <div dir="ltr" className="mx-auto" style={{ width: A4_WIDTH * scale, height: height * scale }}>
+                {/* Same-origin only so the height can be read; scripts stay blocked. */}
+                <iframe
+                    title={title}
+                    sandbox="allow-same-origin"
+                    srcDoc={html}
+                    onLoad={(event) =>
+                        setHeight(event.currentTarget.contentDocument?.documentElement.scrollHeight ?? 1123)
+                    }
+                    className="block border-0 bg-white"
+                    style={{ width: A4_WIDTH, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+                />
+            </div>
+        </div>
+    );
+}
+
+function xsrfToken() {
+    return decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '');
 }
 
 function download(text: string) {
