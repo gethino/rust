@@ -28,8 +28,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=builder /laravel /app/laravel
 COPY --from=assets /app/public/build ./public/build
-COPY public/favicon.ico public/site.webmanifest ./public/
+COPY public/favicon.ico public/favicon.svg public/site.webmanifest ./public/
 COPY public/icons ./public/icons
+COPY public/landing ./public/landing
 COPY resources/views ./resources/views
 COPY docker/entrypoint.sh /app/entrypoint.sh
 RUN mkdir -p storage && chown -R app:app /app && chmod +x /app/entrypoint.sh
