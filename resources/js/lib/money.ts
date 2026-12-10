@@ -14,11 +14,11 @@ export function formatMoney(dirhams: number | bigint, compact = false): string {
     return compact && rest === '000' ? whole : `${whole}.${rest}`;
 }
 
-/** `1234500` → `1234.500`, the value a price input starts with and the form sends. */
-export function moneyInput(dirhams: number): string {
+/** `1234500` → `1234.500`, the value a price input starts with and the form sends; `compact` drops `.000`. */
+export function moneyInput(dirhams: number, compact = false): string {
     const [sign, dinars, rest] = split(dirhams);
 
-    return `${sign}${dinars}.${rest}`;
+    return compact && rest === '000' ? `${sign}${dinars}` : `${sign}${dinars}.${rest}`;
 }
 
 const localDigits = /[٠-٩۰-۹]/g;

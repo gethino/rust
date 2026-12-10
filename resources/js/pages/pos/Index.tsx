@@ -347,7 +347,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                                         inputMode="decimal"
                                                         aria-label={t('pos.price')}
                                                         aria-invalid={price === null}
-                                                        value={typed ?? moneyInput(product.default_price)}
+                                                        value={typed ?? moneyInput(product.default_price, true)}
                                                         onChange={(event) => setPrice(product.id, event.target.value)}
                                                         onFocus={(event) => event.target.select()}
                                                         className={`h-9 w-24 rounded-lg border bg-surface px-2 text-end text-sm tabular-nums text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 dark:bg-white/5 ${price === null ? 'border-danger-text' : 'border-line'}`}
