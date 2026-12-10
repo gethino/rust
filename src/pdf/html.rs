@@ -11,6 +11,9 @@ use crate::models::Locale;
 /// What a company starts from; its leading comment lists every placeholder.
 pub const SAMPLE: &str = include_str!("../../resources/pdf/sample.jinja");
 
+/// The 80 mm till receipt every company can print, whether or not it uploaded its own layout.
+pub const RECEIPT: &str = include_str!("../../resources/pdf/receipt.jinja");
+
 const AI_INSTRUCTIONS: &str = include_str!("../../resources/pdf/ai-instructions.md");
 
 /// A prompt a company can give an AI model to write or change a layout that this renderer accepts. The field and label

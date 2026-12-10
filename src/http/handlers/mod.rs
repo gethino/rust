@@ -25,6 +25,7 @@ pub mod invoice_finalizations;
 pub mod invoice_html;
 pub mod invoice_items;
 pub mod invoice_pdfs;
+pub mod invoice_receipts;
 pub mod invoices;
 pub mod locale;
 pub mod members;

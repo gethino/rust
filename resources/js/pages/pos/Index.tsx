@@ -1,11 +1,23 @@
 import { router, usePage } from '@inertiajs/react';
-import { Check, Minus, Pencil, Plus, Printer, Search, ShoppingCart, Trash2, UserRound } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    Check,
+    ChevronDown,
+    Minus,
+    Pencil,
+    Plus,
+    Printer,
+    Search,
+    ShoppingCart,
+    Trash2,
+    UserRound,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
+import { InvoiceViewer } from '@/components/InvoiceViewer';
 import { MethodIcon } from '@/components/MethodPicker';
-import { AnchorButton, Button, Card, EmptyState, IconButton, Input, LinkButton, Money, Phone } from '@/components/ui';
+import { Button, Card, EmptyState, IconButton, Input, LinkButton, Money, Phone } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
@@ -45,6 +57,8 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
     const [customerId, setCustomerId] = useState(walk_in_id);
     const [method, setMethod] = useState<PaymentMethod>(payment_methods[0] ?? 'cash');
     const [processing, setProcessing] = useState(false);
+    const [receipt, setReceipt] = useState<{ url: string; print: boolean } | null>(null);
+    const printNext = useRef(false);
     const [editingDetails, setEditingDetails] = useState(false);
     const [addingCustomer, setAddingCustomer] = useState(false);
     const canAddCustomer = props.permissions.includes('customers.manage');
@@ -71,7 +85,15 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
         const typed = prices.get(id);
         const price = typed === undefined ? product.default_price : parseMilli(typed);
 
-        return [{ product, quantity, typed, price, total: lineTotal(quantity, price ?? 0) }];
+        return [
+            {
+                product,
+                quantity,
+                typed,
+                price,
+                total: lineTotal(quantity, price ?? 0),
+            },
+        ];
     });
     const total = lines.reduce((sum, line) => sum + line.total, 0n);
     const pricesValid = lines.every((line) => line.price !== null);
@@ -89,7 +111,9 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
 
     const setPrice = (id: number, typed: string) => setPrices((current) => new Map(current).set(id, typed));
 
-    const charge = () =>
+    const charge = (print: boolean) => {
+        printNext.current = print;
+
         router.post(
             '/pos/sales',
             {
@@ -114,11 +138,23 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                 },
             },
         );
+    };
+
+    // The receipt opens once the server has confirmed the sale, so a rejected sale never prints.
+    const saleId = flash.sale?.id;
+    useEffect(() => {
+        if (saleId && printNext.current) {
+            printNext.current = false;
+            setReceipt({ url: `/invoices/${saleId}/receipt`, print: true });
+        }
+    }, [saleId]);
 
     const problem = errors.items ?? errors.method ?? errors.customer_id;
 
     return (
         <AppLayout title={t('pos.title')} subtitle={t('pos.subtitle')}>
+            <InvoiceViewer url={receipt?.url ?? null} autoPrint={receipt?.print} onClose={() => setReceipt(null)} />
+
             {flash.sale && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft px-4 py-3 text-brand-text">
                     <p className="flex items-center gap-2 font-medium">
@@ -126,15 +162,14 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                         {t('pos.sold', { number: flash.sale.number })}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                        <AnchorButton
-                            href={`/invoices/${flash.sale.id}/html`}
-                            target="_blank"
-                            rel="noreferrer"
+                        <Button
+                            type="button"
                             variant="secondary"
                             icon={Printer}
+                            onClick={() => setReceipt({ url: `/invoices/${flash.sale?.id}/receipt`, print: false })}
                         >
                             {t('pos.print')}
-                        </AnchorButton>
+                        </Button>
                         <LinkButton href={`/invoices/${flash.sale.id}`} variant="secondary">
                             {t('pos.open_invoice')}
                         </LinkButton>
@@ -347,11 +382,10 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                             {problem && <p className="text-sm text-danger-text">{tMessage(problem)}</p>}
 
                             <div className="grid grid-cols-[1fr_auto] gap-2 border-t border-line pt-4">
-                                <Button
-                                    type="button"
-                                    icon={Check}
+                                <PayButton
                                     disabled={processing || lines.length === 0 || !pricesValid}
-                                    onClick={charge}
+                                    onPay={() => charge(false)}
+                                    onPayAndPrint={() => charge(true)}
                                 >
                                     <span>
                                         {t('pos.charge')}
@@ -362,7 +396,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                             </>
                                         )}
                                     </span>
-                                </Button>
+                                </PayButton>
                                 <Button
                                     type="button"
                                     variant="secondary"
@@ -393,5 +427,108 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
             )}
             <CustomerDialog open={addingCustomer} customer={null} onClose={() => setAddingCustomer(false)} />
         </AppLayout>
+    );
+}
+
+/** Pay, with a menu beside it for Pay and print; laid out like the invoice page's PDF button. */
+function PayButton({
+    disabled,
+    onPay,
+    onPayAndPrint,
+    children,
+}: {
+    disabled: boolean;
+    onPay: () => void;
+    onPayAndPrint: () => void;
+    children: ReactNode;
+}) {
+    const { t } = useLocale();
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const toggle = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+
+        root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+
+        const outside = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+                toggle.current?.focus();
+            }
+        };
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape);
+
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    const part =
+        'inline-flex min-h-11 items-center justify-center gap-2 text-sm font-medium text-white hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-50';
+
+    return (
+        <div
+            ref={root}
+            onBlur={(event) => {
+                if (!root.current?.contains(event.relatedTarget)) {
+                    setOpen(false);
+                }
+            }}
+            className="relative flex rounded-[10px] bg-brand"
+        >
+            <button
+                type="button"
+                disabled={disabled}
+                onClick={onPay}
+                className={`${part} flex-1 rounded-s-[10px] px-4`}
+            >
+                <Check aria-hidden className="size-4 shrink-0" />
+                {children}
+            </button>
+            <button
+                ref={toggle}
+                type="button"
+                disabled={disabled}
+                aria-label={t('pos.charge_options')}
+                title={t('pos.charge_options')}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className={`${part} w-11 shrink-0 rounded-e-[10px] border-s border-white/30`}
+            >
+                <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    aria-label={t('pos.charge_options')}
+                    className="absolute end-0 bottom-full z-20 mb-2 grid w-56 max-w-[calc(100vw-2rem)] gap-0.5 rounded-xl border border-line bg-surface p-1 text-ink shadow-lg"
+                >
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            setOpen(false);
+                            onPayAndPrint();
+                        }}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
+                    >
+                        <Printer aria-hidden className="size-4 shrink-0" />
+                        {t('pos.charge_print')}
+                    </button>
+                </div>
+            )}
+        </div>
     );
 }
