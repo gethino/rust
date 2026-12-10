@@ -1,5 +1,5 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
-import { Ban, Building2, LogIn, Plus, Power } from 'lucide-react';
+import { Ban, Building2, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
@@ -119,16 +119,6 @@ export default function Companies({ companies }: { companies: Company[] }) {
                                 </p>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                                {!company.disabledAt && (
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        icon={LogIn}
-                                        onClick={() => router.post(`/admin/companies/${company.id}/impersonation`)}
-                                    >
-                                        {t('companies.impersonate')}
-                                    </Button>
-                                )}
                                 {company.disabledAt ? (
                                     <Button
                                         type="button"

@@ -17,7 +17,6 @@ struct Sales {
     collected_month: i64,
     monthly: Vec<MonthTotal>,
     yearly: Vec<YearTotal>,
-    recent: Vec<InvoiceRow>,
 }
 
 #[derive(Serialize)]
@@ -52,7 +51,7 @@ pub async fn show() -> laravel::Result<Page> {
         None
     };
     let shows_figures = [
-        Permission::InvoicesView,
+        Permission::ReportsViewSales,
         Permission::ExpensesView,
         Permission::ReportsViewProfitLoss,
     ]
@@ -72,19 +71,24 @@ pub async fn show() -> laravel::Result<Page> {
     let cash_profit_month = current
         .filter(|_| member.can_do(Permission::ReportsViewProfitLoss))
         .map(|month| month.collected - month.expenses);
-    let invoices = if member.can_do(Permission::InvoicesView) {
+    let invoices = if member.can_do(Permission::ReportsViewSales) {
         Some(sales(&monthly, member.can_do(Permission::PaymentsView)).await?)
+    } else {
+        None
+    };
+    let recent = if member.can_do(Permission::InvoicesView) {
+        Some(recent_invoices().await?)
     } else {
         None
     };
 
     Ok(inertia::render(
         "Dashboard",
-        props! { customers, products, invoices, expenses_month, cash_profit_month },
+        props! { customers, products, invoices, recent, expenses_month, cash_profit_month },
     ))
 }
 
-/// This month's billing and collections, what's still owed, and the last six months and years of final invoices.
+/// This month's billing and collections, what's still owed, and the last six months and years of final invoices; gated by `reports.view_sales`.
 async fn sales(monthly: &[MonthFigures], with_payments: bool) -> laravel::Result<Sales> {
     let current = monthly.last().expect("the chart has this month");
 
@@ -96,16 +100,6 @@ async fn sales(monthly: &[MonthFigures], with_payments: bool) -> laravel::Result
         .await?
         .into_iter()
         .map(|(year, total)| YearTotal { year, total })
-        .collect();
-
-    let recent = Invoice::query()
-        .order_by(Invoice::issue_date.desc())
-        .order_by(Invoice::id.desc())
-        .limit(5)
-        .get()
-        .await?
-        .into_iter()
-        .map(InvoiceRow::from)
         .collect();
 
     Ok(Sales {
@@ -120,6 +114,17 @@ async fn sales(monthly: &[MonthFigures], with_payments: bool) -> laravel::Result
             })
             .collect(),
         yearly,
-        recent,
     })
+}
+
+async fn recent_invoices() -> laravel::Result<Vec<InvoiceRow>> {
+    Ok(Invoice::query()
+        .order_by(Invoice::issue_date.desc())
+        .order_by(Invoice::id.desc())
+        .limit(5)
+        .get()
+        .await?
+        .into_iter()
+        .map(InvoiceRow::from)
+        .collect())
 }

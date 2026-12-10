@@ -74,7 +74,7 @@ export function LayoutSwitch({ layout, onChange }: { layout: ListLayout; onChang
 /** Table header and cell classes in the template's data-table style. */
 /** Headings stick under the app header (h-16) while a long list scrolls. */
 export const th =
-    'sticky top-16 z-10 bg-canvas px-4 py-3 text-xs font-semibold whitespace-nowrap text-muted shadow-[0_1px_0_var(--color-line)] dark:bg-white/5';
+    'z-10 bg-canvas px-4 py-3 lg:sticky lg:top-[calc(4rem+var(--banner-h,0px))] text-xs font-semibold whitespace-nowrap text-muted shadow-[0_1px_0_var(--color-line)] dark:bg-white/5';
 export const td = 'border-t border-line px-4 py-3.5 align-middle';
 
 export interface Order {
@@ -138,11 +138,14 @@ export function SortSelect({
     cards: boolean;
 }) {
     const { t, dir } = useLocale();
-    const button = useRef<HTMLButtonElement>(null);
+    const button = useRef<HTMLDivElement>(null);
+    const menu = useRef<HTMLUListElement>(null);
     const [open, setOpen] = useState(false);
     const [place, setPlace] = useState<CSSProperties>({});
     const current = fields.find(({ field }) => field === order.sort);
     const DirIcon = order.dir === 'asc' ? ArrowUp : ArrowDown;
+    // The chosen field is already the button's label, so the menu only offers the others.
+    const others = fields.filter(({ field }) => field !== order.sort);
 
     useLayoutEffect(() => {
         if (!open) {
@@ -150,14 +153,22 @@ export function SortSelect({
         }
         const position = () => {
             const box = button.current?.getBoundingClientRect();
-            if (box) {
-                setPlace({
-                    position: 'fixed',
-                    top: box.bottom + 4,
-                    minWidth: Math.max(box.width, 192),
-                    ...(dir === 'rtl' ? { left: box.left } : { right: window.innerWidth - box.right }),
-                });
+            if (!box) {
+                return;
             }
+            const gap = 4;
+            const edge = 8;
+            const minWidth = Math.max(box.width, 192);
+            const width = Math.max(menu.current?.offsetWidth ?? 0, minWidth);
+            const height = menu.current?.offsetHeight ?? 0;
+            // Line up with the button's reading-start edge, then stay inside the window on either side.
+            const start = dir === 'rtl' ? box.right - width : box.left;
+            const left = Math.min(Math.max(start, edge), Math.max(edge, window.innerWidth - width - edge));
+            // Open downward, or upward when the list wouldn't fit below and there is room above.
+            const fitsBelow = box.bottom + gap + height <= window.innerHeight - edge;
+            const top = fitsBelow || box.top - gap - height < edge ? box.bottom + gap : box.top - gap - height;
+
+            setPlace({ position: 'fixed', top, left, minWidth });
         };
         const close = (event: Event) => {
             if (event.type === 'keydown' ? (event as KeyboardEvent).key === 'Escape' : true) {
@@ -178,48 +189,58 @@ export function SortSelect({
 
     return (
         <div className={cards ? '' : 'md:hidden'}>
-            <button
+            <div
                 ref={button}
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line bg-canvas px-3 text-sm font-medium hover:text-brand-text dark:bg-white/5"
+                className="inline-flex min-h-11 items-center rounded-[10px] border border-line bg-canvas dark:bg-white/5"
             >
-                <ArrowUpDown aria-hidden className="size-4 text-muted" />
-                <span>{current?.label ?? t('app.sort')}</span>
-                <DirIcon aria-hidden className="size-3.5 text-brand-text" />
-            </button>
+                <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={open}
+                    onClick={() => setOpen(!open)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-s-[10px] ps-3 pe-2 text-sm font-medium hover:text-brand-text"
+                >
+                    <ArrowUpDown aria-hidden className="size-4 text-muted" />
+                    <span>{current?.label ?? t('app.sort')}</span>
+                </button>
+                {current && (
+                    <button
+                        type="button"
+                        aria-label={t('app.sort_reverse')}
+                        title={t('app.sort_reverse')}
+                        onClick={() => sortBy(current.field, order.dir === 'asc' ? 'desc' : 'asc')}
+                        className="inline-flex min-h-11 items-center rounded-e-[10px] border-s border-line px-2.5 text-brand-text hover:bg-line/60"
+                    >
+                        <DirIcon aria-hidden className="size-4" />
+                    </button>
+                )}
+            </div>
             {open &&
                 createPortal(
                     <>
                         <div className="fixed inset-0 z-40" onMouseDown={() => setOpen(false)} />
                         <ul
+                            ref={menu}
                             role="listbox"
                             aria-label={t('app.sort')}
                             dir={dir}
                             style={place}
                             className="z-50 rounded-xl border border-line bg-surface p-1 shadow-lg"
                         >
-                            {fields.map(({ field, label }) => {
-                                const active = field === order.sort;
-
-                                return (
-                                    <li
-                                        key={field}
-                                        role="option"
-                                        aria-selected={active}
-                                        onClick={() => {
-                                            setOpen(false);
-                                            sortBy(field, active && order.dir === 'asc' ? 'desc' : 'asc');
-                                        }}
-                                        className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-sm ${active ? 'bg-brand-soft text-brand-text' : 'hover:bg-canvas dark:hover:bg-white/5'}`}
-                                    >
-                                        {label}
-                                        {active && <DirIcon aria-hidden className="size-4" />}
-                                    </li>
-                                );
-                            })}
+                            {others.map(({ field, label }) => (
+                                <li
+                                    key={field}
+                                    role="option"
+                                    aria-selected={false}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        sortBy(field, current ? order.dir : 'asc');
+                                    }}
+                                    className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 py-1.5 text-sm hover:bg-canvas dark:hover:bg-white/5"
+                                >
+                                    {label}
+                                </li>
+                            ))}
                         </ul>
                     </>,
                     document.body,

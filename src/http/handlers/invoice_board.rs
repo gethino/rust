@@ -7,7 +7,7 @@ use crate::models::{Invoice, InvoicePolicy, InvoiceStatus, PaymentMethod, Permis
 use crate::support::dates;
 
 /// Each column shows the newest invoices; the rest stay reachable from the list.
-const PER_COLUMN: u64 = 50;
+const PER_COLUMN: u64 = 20;
 
 #[derive(Serialize)]
 struct Column {

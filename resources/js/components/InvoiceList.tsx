@@ -178,24 +178,24 @@ export function InvoiceNumber({ invoice }: { invoice: InvoiceRow }) {
 export function ViewSwitch({ active }: { active: 'list' | 'board' }) {
     const { t } = useLocale();
 
+    const options = [
+        { value: 'list', href: '/invoices', label: t('invoices.view_list'), icon: List },
+        { value: 'board', href: '/invoices/board', label: t('invoices.view_board'), icon: SquareKanban },
+    ] as const;
+
     return (
-        <div className="flex gap-1">
-            <LinkButton
-                href="/invoices"
-                icon={List}
-                variant={active === 'list' ? 'secondary' : 'ghost'}
-                aria-current={active === 'list' ? 'page' : undefined}
-            >
-                {t('invoices.view_list')}
-            </LinkButton>
-            <LinkButton
-                href="/invoices/board"
-                icon={SquareKanban}
-                variant={active === 'board' ? 'secondary' : 'ghost'}
-                aria-current={active === 'board' ? 'page' : undefined}
-            >
-                {t('invoices.view_board')}
-            </LinkButton>
-        </div>
+        <nav className="inline-flex rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5">
+            {options.map(({ value, href, label, icon: Icon }) => (
+                <Link
+                    key={value}
+                    href={href}
+                    aria-current={active === value ? 'page' : undefined}
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors ${active === value ? 'bg-surface text-brand-text shadow-sm dark:bg-white/10' : 'text-muted hover:text-ink'}`}
+                >
+                    <Icon aria-hidden className="size-4 shrink-0" />
+                    {label}
+                </Link>
+            ))}
+        </nav>
     );
 }

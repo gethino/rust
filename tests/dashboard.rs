@@ -117,8 +117,8 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .has_count("invoices.yearly", 6)
         .equals("invoices.yearly.4", json!({ "year": "2026", "total": 40_000 }))
         .equals("invoices.yearly.5", json!({ "year": "2027", "total": 50_000 }))
-        .has_count("invoices.recent", 5)
-        .equals("invoices.recent.4.issue_date", "2020-01-15")
+        .has_count("recent", 5)
+        .equals("recent.4.issue_date", "2020-01-15")
         .equals("expenses_month", 12_000)
         .equals("cash_profit_month", 35_000 - 12_000);
 
@@ -127,8 +127,19 @@ async fn the_dashboard_sums_this_months_sales_and_whats_owed(app: Application) -
         .acting_as(&clerk)
         .await
         .assert_inertia()
+        .equals("invoices", serde_json::Value::Null)
+        .has_count("recent", 5)
+        .equals("expenses_month", serde_json::Value::Null)
+        .equals("cash_profit_month", serde_json::Value::Null);
+
+    let seller = member_with(&tenant, &[Permission::ReportsViewSales]).await?;
+    app.get("/dashboard")
+        .acting_as(&seller)
+        .await
+        .assert_inertia()
         .equals("invoices.invoiced_month", 50_000)
         .equals("invoices.collected_month", 0)
+        .equals("recent", serde_json::Value::Null)
         .equals("expenses_month", serde_json::Value::Null)
         .equals("cash_profit_month", serde_json::Value::Null);
 

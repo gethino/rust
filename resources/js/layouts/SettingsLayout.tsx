@@ -97,7 +97,7 @@ export default function SettingsLayout({ children, parent, ...page }: ComponentP
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
                 <nav
                     aria-label={t('app.settings')}
-                    className="relative rounded-2xl border border-line bg-surface p-2 lg:sticky lg:top-22"
+                    className="relative rounded-2xl border border-line bg-surface p-2 lg:sticky lg:top-[calc(5.5rem+var(--banner-h,0px))]"
                 >
                     <div ref={row} className="flex gap-1 lg:grid">
                         {shown.map((section) => item(section))}

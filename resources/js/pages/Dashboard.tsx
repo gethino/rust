@@ -44,8 +44,9 @@ interface Props {
         collected_month: number;
         monthly: Monthly[];
         yearly: Yearly[];
-        recent: InvoiceRow[];
     } | null;
+    /** Null without invoices.view. */
+    recent: InvoiceRow[] | null;
     /** This Libya month; null without expenses.view. */
     expenses_month: number | null;
     /** This Libya month's collected − expenses; null without reports.view_profit_loss. */
@@ -62,7 +63,7 @@ const statColumns: Record<number, string> = {
     6: 'sm:grid-cols-3',
 };
 
-export default function Dashboard({ customers, products, invoices, expenses_month, cash_profit_month }: Props) {
+export default function Dashboard({ customers, products, invoices, recent, expenses_month, cash_profit_month }: Props) {
     const { auth, tenant, permissions } = usePage().props;
     const { t } = useLocale();
     const money = (dirhams: number) => <Money value={dirhams} compact currencyClassName="text-base font-semibold" />;
@@ -142,8 +143,8 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
 
             {invoices && (
                 <>
-                    <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-                        <div className="lg:col-span-2">
+                    <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
+                        <div className="xl:col-span-2">
                             <Card title={t('dashboard.sales')} icon={ChartSpline}>
                                 <SalesChart monthly={invoices.monthly} yearly={invoices.yearly} money={money} />
                             </Card>
@@ -174,14 +175,18 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                                         className="flex min-h-14 items-center gap-3 rounded-xl bg-canvas px-4 dark:bg-white/5"
                                     >
                                         <span aria-hidden className={`size-2.5 rounded-full ${dot}`} />
-                                        <span className="flex-1 text-sm font-medium">{t(label)}</span>
-                                        <span className="font-bold">{money(amount)}</span>
+                                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{t(label)}</span>
+                                        <span className="shrink-0 font-bold whitespace-nowrap">{money(amount)}</span>
                                     </li>
                                 ))}
                             </ul>
                         </Card>
                     </div>
+                </>
+            )}
 
+            {recent && (
+                <>
                     <Card
                         title={t('dashboard.recent')}
                         icon={ReceiptText}
@@ -194,7 +199,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                             </Link>
                         }
                     >
-                        {invoices.recent.length === 0 ? (
+                        {recent.length === 0 ? (
                             <EmptyState
                                 icon={ReceiptText}
                                 action={
@@ -209,7 +214,7 @@ export default function Dashboard({ customers, products, invoices, expenses_mont
                             </EmptyState>
                         ) : (
                             <ul className="-my-1 grid grid-cols-1">
-                                {invoices.recent.map((invoice) => (
+                                {recent.map((invoice) => (
                                     <li key={invoice.id} className="border-b border-line last:border-b-0">
                                         <Link
                                             href={`/invoices/${invoice.id}`}

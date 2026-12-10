@@ -32,6 +32,14 @@ pub struct SaleItem {
         invalid = "quantity"
     )]
     quantity: Decimal,
+    /// The price agreed at the counter; the product's default price when left out.
+    #[validate(
+        decimal(0, 3).message("money"),
+        min_value(0).message("not_negative"),
+        max_value(1_000_000_000).message("too_large"),
+        invalid = "money"
+    )]
+    unit_price: Option<Decimal>,
 }
 
 impl ValidatesRequest for SaleForm {
@@ -74,12 +82,22 @@ pub async fn store(Valid(form): Valid<SaleForm>) -> laravel::Result<Redirect> {
             invalid!(items => "quantity");
         };
 
+        let unit_price = match &item.unit_price {
+            Some(price) => {
+                let Some(milli) = money::to_milli(price) else {
+                    invalid!(items => "money");
+                };
+                milli
+            }
+            None => product.default_price,
+        };
+
         lines.push(Line {
             product_id: Some(product.id),
             description: product.name.clone(),
             unit_id: product.unit_id,
             quantity,
-            unit_price: product.default_price,
+            unit_price,
         });
     }
 

@@ -49,7 +49,7 @@ async fn a_sale_is_a_paid_invoice_for_the_walk_in_customer(app: Application) -> 
 }
 
 #[laravel::test]
-async fn prices_come_from_the_product_and_a_named_customer_can_be_billed(app: Application) -> laravel::Result<()> {
+async fn prices_default_to_the_product_and_a_named_customer_can_be_billed(app: Application) -> laravel::Result<()> {
     let (tenant, owner, product) = shop().await?;
     let customer = in_tenant(&tenant, || Customer::factory().create()).await?;
 
@@ -58,13 +58,41 @@ async fn prices_come_from_the_product_and_a_named_customer_can_be_billed(app: Ap
         .json(json!({
             "customer_id": customer.id,
             "method": "cash",
-            "items": [{ "product_id": product.id, "quantity": "1", "unit_price": "0.001" }],
+            "items": [{ "product_id": product.id, "quantity": "1" }],
         }))
         .await
         .assert_redirect();
 
     let invoice = in_tenant(&tenant, || Invoice::query().first_or_fail()).await?;
     assert_eq!((invoice.customer_id, invoice.total_amount), (customer.id, 12_500));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_price_set_at_the_counter_replaces_the_product_price(app: Application) -> laravel::Result<()> {
+    let (tenant, owner, product) = shop().await?;
+
+    app.post("/pos/sales")
+        .acting_as(&owner)
+        .json(json!({
+            "method": "cash",
+            "items": [{ "product_id": product.id, "quantity": "2", "unit_price": "10.250" }],
+        }))
+        .await
+        .assert_redirect();
+
+    let invoice = in_tenant(&tenant, || Invoice::query().first_or_fail()).await?;
+    assert_eq!(invoice.total_amount, 20_500);
+
+    app.post("/pos/sales")
+        .acting_as(&owner)
+        .json(json!({
+            "method": "cash",
+            "items": [{ "product_id": product.id, "quantity": "1", "unit_price": "-1" }],
+        }))
+        .await
+        .assert_invalid(&["items.0.unit_price"]);
 
     Ok(())
 }

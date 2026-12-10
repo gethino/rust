@@ -22,7 +22,7 @@ export default function Units({ units }: { units: UnitRow[] }) {
     return (
         <SettingsLayout title={t('units.title')} subtitle={t('units.subtitle')}>
             <Card flush>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto lg:overflow-x-clip">
                     <table className="w-full text-sm sm:min-w-[32rem] max-sm:block">
                         <thead className="max-sm:hidden">
                             <tr>

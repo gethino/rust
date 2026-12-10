@@ -22,7 +22,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 
 import InstallPrompt from '@/components/InstallPrompt';
 import Toasts from '@/components/Toasts';
@@ -116,6 +116,9 @@ export default function AppLayout({
     const { t } = useLocale();
     const [open, setOpen] = useState(false);
     const [collapsed, setCollapsed] = useCollapsedSidebar();
+    const { impersonating } = usePage().props;
+    // The impersonation banner stays pinned on top; everything else that sticks sits just below it.
+    const bannerHeight = { '--banner-h': impersonating ? '3rem' : '0px' } as CSSProperties;
 
     useDocumentDirection();
 
@@ -123,44 +126,46 @@ export default function AppLayout({
         <>
             <Head title={title} />
             <ConfirmHost />
+            <ImpersonationBanner />
 
-            <aside
-                className={`fixed inset-y-0 start-0 z-30 hidden border-e border-line bg-surface transition-[width] duration-200 lg:flex ${collapsed ? 'w-18' : 'w-65'}`}
-            >
-                <Sidebar collapsed={collapsed} />
-            </aside>
+            <div className="lg:flex" style={bannerHeight}>
+                <aside
+                    className={`sticky top-(--banner-h) z-30 hidden h-[calc(100dvh-var(--banner-h))] shrink-0 self-start border-e border-line bg-surface transition-[width] duration-200 lg:flex ${collapsed ? 'w-18' : 'w-65'}`}
+                >
+                    <Sidebar collapsed={collapsed} />
+                </aside>
 
-            {open && (
-                <div className="fixed inset-0 z-40 lg:hidden">
-                    <button
-                        type="button"
-                        aria-label={t('app.close')}
-                        className="absolute inset-0 bg-black/40"
-                        onClick={() => setOpen(false)}
+                {open && (
+                    <div className="fixed inset-0 z-40 lg:hidden">
+                        <button
+                            type="button"
+                            aria-label={t('app.close')}
+                            className="absolute inset-0 bg-black/40"
+                            onClick={() => setOpen(false)}
+                        />
+                        <aside className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] bg-surface shadow-xl">
+                            <Sidebar onNavigate={() => setOpen(false)} />
+                        </aside>
+                    </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                    <Header
+                        onMenu={() => setOpen(true)}
+                        collapsed={collapsed}
+                        onToggle={() => setCollapsed(!collapsed)}
+                        title={title}
+                        parent={parent}
                     />
-                    <aside className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] bg-surface shadow-xl">
-                        <Sidebar onNavigate={() => setOpen(false)} />
-                    </aside>
+
+                    <Toasts />
+
+                    <main className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:gap-6 lg:p-6">
+                        <InstallPrompt />
+                        {!headerless && <PageHeader title={title} subtitle={subtitle} icon={icon} actions={actions} />}
+                        {children}
+                    </main>
                 </div>
-            )}
-
-            <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:ps-18' : 'lg:ps-65'}`}>
-                <ImpersonationBanner />
-                <Header
-                    onMenu={() => setOpen(true)}
-                    collapsed={collapsed}
-                    onToggle={() => setCollapsed(!collapsed)}
-                    title={title}
-                    parent={parent}
-                />
-
-                <Toasts />
-
-                <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:gap-6 lg:p-6">
-                    <InstallPrompt />
-                    {!headerless && <PageHeader title={title} subtitle={subtitle} icon={icon} actions={actions} />}
-                    {children}
-                </main>
             </div>
         </>
     );
@@ -352,7 +357,7 @@ function Header({
     const { dark, toggle } = useTheme();
 
     return (
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-surface/95 px-2 backdrop-blur sm:px-4 lg:px-6">
+        <header className="sticky top-(--banner-h) z-20 flex h-16 items-center gap-2 border-b border-line bg-surface/95 px-2 backdrop-blur sm:px-4 lg:px-6">
             <IconButton icon={Menu} label={t('app.menu')} onClick={onMenu} className="lg:hidden" />
             <span className="truncate font-semibold lg:hidden">{tenant?.name}</span>
             <IconButton
@@ -463,7 +468,7 @@ function ImpersonationBanner() {
     return (
         <div
             role="alert"
-            className="flex items-center justify-between gap-3 bg-warning-soft px-4 py-1.5 text-xs font-medium text-warning-text sm:text-sm lg:px-6"
+            className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 bg-warning-soft px-4 text-xs font-medium text-warning-text sm:text-sm lg:px-6"
         >
             <span className="min-w-0 truncate">
                 {t('impersonation.banner', { name: auth?.name ?? '', company: tenant?.name ?? '' })}

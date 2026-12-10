@@ -233,7 +233,7 @@ const buttons = {
 };
 
 const button =
-    'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border px-4 text-sm font-medium transition-colors disabled:opacity-50';
+    'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border px-4 text-sm font-semibold transition-colors disabled:opacity-50';
 
 type Variant = keyof typeof buttons;
 

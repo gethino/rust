@@ -1,12 +1,14 @@
 import { Head, router } from '@inertiajs/react';
-import { Languages, Moon, ReceiptText, Sun } from 'lucide-react';
+import { Languages, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import BrandMark from '@/components/BrandMark';
 import { IconButton } from '@/components/ui';
 import Toasts from '@/components/Toasts';
 import { useDocumentDirection } from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
+import { brand } from '@/pages/landing/copy';
 
 export default function GuestLayout({
     title,
@@ -29,10 +31,8 @@ export default function GuestLayout({
 
             <div className="flex min-h-dvh flex-col items-center justify-center bg-linear-to-br from-brand-soft via-canvas to-info-soft/60 px-4 py-10">
                 <div className="mb-6 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
-                    <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand text-white">
-                        <ReceiptText aria-hidden className="size-5" />
-                    </span>
-                    <span className="text-lg font-bold">{t('app.tagline')}</span>
+                    <BrandMark />
+                    <span className="text-lg font-extrabold">{brand[locale]}</span>
                 </div>
 
                 <main className="w-full max-w-md overflow-hidden rounded-3xl border border-line bg-surface shadow-lg">

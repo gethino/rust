@@ -5,21 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
 import { MethodIcon } from '@/components/MethodPicker';
-import {
-    AnchorButton,
-    Button,
-    Card,
-    EmptyState,
-    IconButton,
-    Input,
-    LinkButton,
-    Ltr,
-    Money,
-    Phone,
-} from '@/components/ui';
+import { AnchorButton, Button, Card, EmptyState, IconButton, Input, LinkButton, Money, Phone } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
-import { formatMoney, formatQuantity, lineTotal, moneyInput } from '@/lib/money';
+import { formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
 import type { PaymentMethod } from '@/types';
 
 interface Customer {
@@ -51,6 +40,8 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
     const [search, setSearch] = useState('');
     // Quantities in thousandths, keyed by product id; insertion order is the order on the receipt.
     const [cart, setCart] = useState<Map<number, number>>(new Map());
+    // Prices typed at the counter, keyed by product id; a line without one sells at the product's price.
+    const [prices, setPrices] = useState<Map<number, string>>(new Map());
     const [customerId, setCustomerId] = useState(walk_in_id);
     const [method, setMethod] = useState<PaymentMethod>(payment_methods[0] ?? 'cash');
     const [processing, setProcessing] = useState(false);
@@ -75,10 +66,15 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
     }, [products, search]);
     const lines = [...cart].flatMap(([id, quantity]) => {
         const product = products.find((candidate) => candidate.id === id);
+        if (!product) return [];
 
-        return product ? [{ product, quantity, total: lineTotal(quantity, product.default_price) }] : [];
+        const typed = prices.get(id);
+        const price = typed === undefined ? product.default_price : parseMilli(typed);
+
+        return [{ product, quantity, typed, price, total: lineTotal(quantity, price ?? 0) }];
     });
     const total = lines.reduce((sum, line) => sum + line.total, 0n);
+    const pricesValid = lines.every((line) => line.price !== null);
     const customer = customers.find((candidate) => candidate.id === customerId);
 
     const change = (id: number, delta: number) =>
@@ -91,13 +87,19 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
             return next;
         });
 
+    const setPrice = (id: number, typed: string) => setPrices((current) => new Map(current).set(id, typed));
+
     const charge = () =>
         router.post(
             '/pos/sales',
             {
                 customer_id: customerId,
                 method,
-                items: lines.map((line) => ({ product_id: line.product.id, quantity: moneyInput(line.quantity) })),
+                items: lines.map((line) => ({
+                    product_id: line.product.id,
+                    quantity: moneyInput(line.quantity),
+                    unit_price: moneyInput(line.price ?? 0),
+                })),
             },
             {
                 preserveScroll: true,
@@ -105,6 +107,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                 onFinish: () => setProcessing(false),
                 onSuccess: () => {
                     setCart(new Map());
+                    setPrices(new Map());
                     setCustomerId(walk_in_id);
                     setMethod(payment_methods[0] ?? 'cash');
                     setEditingDetails(false);
@@ -162,13 +165,13 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                         ) : shown.length === 0 ? (
                             <EmptyState icon={Search}>{t('app.no_results')}</EmptyState>
                         ) : (
-                            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                            <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
                                 {shown.map((product) => (
                                     <li key={product.id}>
                                         <button
                                             type="button"
                                             onClick={() => change(product.id, 1000)}
-                                            className="relative grid h-full min-h-24 w-full content-between gap-2 rounded-xl border border-line bg-canvas p-3 text-start transition-colors hover:border-brand hover:bg-brand-soft"
+                                            className="relative grid h-full min-h-24 w-full grid-cols-[minmax(0,1fr)] content-between gap-2 rounded-xl border border-line bg-canvas p-3 text-start transition-colors hover:border-brand hover:bg-brand-soft"
                                         >
                                             <span
                                                 aria-hidden
@@ -177,9 +180,13 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                                 <Plus className="size-3.5" />
                                             </span>
                                             <span className="pe-6">
-                                                <span className="block font-medium">{product.name}</span>
+                                                <span className="block font-medium [overflow-wrap:anywhere]">
+                                                    {product.name}
+                                                </span>
                                                 {product.category && (
-                                                    <span className="block text-xs text-muted">{product.category}</span>
+                                                    <span className="block text-xs text-muted [overflow-wrap:anywhere]">
+                                                        {product.category}
+                                                    </span>
                                                 )}
                                             </span>
                                             <span className="font-semibold text-brand-text">
@@ -285,34 +292,48 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                 </p>
                             ) : (
                                 <ul className="divide-y divide-line">
-                                    {lines.map(({ product, quantity, total: lineSum }) => (
+                                    {lines.map(({ product, quantity, typed, price, total: lineSum }) => (
                                         <li key={product.id} className="grid gap-2 py-3 first:pt-0">
                                             <div className="flex items-start justify-between gap-3">
-                                                <span className="min-w-0 font-medium">{product.name}</span>
+                                                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                                                    {product.name}
+                                                </span>
                                                 <span className="font-semibold">
                                                     <Money value={Number(lineSum)} compact />
                                                 </span>
                                             </div>
                                             <div className="flex items-center justify-between gap-2 text-sm text-muted">
-                                                <span>
-                                                    <Ltr>
-                                                        {formatQuantity(quantity)} ×{' '}
-                                                        {formatMoney(product.default_price, true)}
-                                                    </Ltr>
+                                                <span className="flex items-center gap-2">
+                                                    <bdi dir="ltr" className="shrink-0 tabular-nums">
+                                                        {formatQuantity(quantity)} ×
+                                                    </bdi>
+                                                    <input
+                                                        dir="ltr"
+                                                        inputMode="decimal"
+                                                        aria-label={t('pos.price')}
+                                                        aria-invalid={price === null}
+                                                        value={typed ?? moneyInput(product.default_price)}
+                                                        onChange={(event) => setPrice(product.id, event.target.value)}
+                                                        onFocus={(event) => event.target.select()}
+                                                        className={`h-9 w-24 rounded-lg border bg-surface px-2 text-end text-sm tabular-nums text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 dark:bg-white/5 ${price === null ? 'border-danger-text' : 'border-line'}`}
+                                                    />
                                                 </span>
-                                                <span className="flex items-center gap-1">
+                                                <span className="flex items-center">
                                                     <IconButton
                                                         icon={Minus}
+                                                        className="size-9!"
                                                         label="−"
                                                         onClick={() => change(product.id, -1000)}
                                                     />
                                                     <IconButton
                                                         icon={Plus}
+                                                        className="size-9!"
                                                         label="+"
                                                         onClick={() => change(product.id, 1000)}
                                                     />
                                                     <IconButton
                                                         icon={Trash2}
+                                                        className="size-9!"
                                                         label={t('pos.clear')}
                                                         onClick={() => change(product.id, -quantity)}
                                                     />
@@ -329,7 +350,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                 <Button
                                     type="button"
                                     icon={Check}
-                                    disabled={processing || lines.length === 0}
+                                    disabled={processing || lines.length === 0 || !pricesValid}
                                     onClick={charge}
                                 >
                                     <span>

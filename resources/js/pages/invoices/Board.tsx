@@ -91,7 +91,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
             }
         >
             <div
-                className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid ${voidFolded ? 'lg:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : 'lg:grid-cols-4'}`}
+                className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 2xl:grid ${voidFolded ? '2xl:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : '2xl:grid-cols-4'}`}
             >
                 {invoiceStatuses.map((status) => {
                     const column = columns.find((candidate) => candidate.status === status)!;
@@ -115,7 +115,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                 if (dragging) move(dragging, status)?.();
                                 setDragging(null);
                             }}
-                            className={`flex shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-canvas p-2 lg:w-auto ${folded ? 'w-14 items-center' : 'w-72'} ${over === status ? 'border-brand' : 'border-line'}`}
+                            className={`flex max-h-[calc(100dvh-14rem)] min-h-96 shrink-0 snap-start flex-col gap-3 rounded-2xl border bg-canvas p-3 2xl:w-auto ${folded ? 'w-14 items-center' : 'w-72'} ${over === status ? 'border-brand bg-brand-soft' : droppable ? 'border-dashed border-brand/50' : 'border-line'}`}
                         >
                             {folded ? (
                                 <>
@@ -155,81 +155,95 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                 <p className="px-2 py-6 text-center text-sm text-muted">{t('board.empty')}</p>
                             )}
 
-                            {!folded &&
-                                column.invoices.map((invoice) => (
-                                    <article
-                                        key={invoice.id}
-                                        draggable
-                                        onDragStart={() => setDragging(invoice)}
-                                        onDragEnd={() => {
-                                            setDragging(null);
-                                            setOver(null);
-                                        }}
-                                        className="grid gap-2 rounded-xl border border-line bg-surface p-3"
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <Link
-                                                href={`/invoices/${invoice.id}`}
-                                                className="font-semibold text-brand-text hover:underline"
-                                            >
-                                                <Ltr>{invoice.number}</Ltr>
-                                            </Link>
-                                            <span className="font-semibold">
-                                                <Money value={invoice.total_amount} compact />
-                                            </span>
-                                        </div>
-                                        <span className="truncate font-medium">{invoice.customer_name}</span>
-                                        <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                                            <Ltr>{invoice.issue_date}</Ltr>
-                                            {invoice.status === 'final' && !canPay(invoice) && (
-                                                <span className="font-semibold text-warning-text">
-                                                    {t('invoices.balance')}:{' '}
-                                                    <Money value={invoice.total_amount - invoice.amount_paid} compact />
+                            {!folded && (
+                                <div className="-me-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pe-1 [scrollbar-width:thin]">
+                                    {column.invoices.map((invoice) => (
+                                        <article
+                                            key={invoice.id}
+                                            draggable
+                                            onDragStart={(event) => {
+                                                event.dataTransfer.effectAllowed = 'move';
+                                                setDragging(invoice);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDragging(null);
+                                                setOver(null);
+                                            }}
+                                            className={`grid cursor-grab gap-2 rounded-xl border border-line bg-surface p-4 active:cursor-grabbing ${dragging?.id === invoice.id ? 'opacity-40' : ''}`}
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <Link
+                                                    href={`/invoices/${invoice.id}`}
+                                                    className="font-semibold whitespace-nowrap text-brand-text hover:underline"
+                                                >
+                                                    <Ltr>{invoice.number}</Ltr>
+                                                </Link>
+                                                <span className="font-semibold whitespace-nowrap">
+                                                    <Money value={invoice.total_amount} compact />
                                                 </span>
-                                            )}
-                                        </div>
-                                        {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
-                                            <div className="flex flex-wrap gap-2">
-                                                {canFinalize(invoice) && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        icon={BadgeCheck}
-                                                        onClick={() => finalize(invoice)}
-                                                    >
-                                                        {t('invoices.finalize')}
-                                                    </Button>
-                                                )}
-                                                {canPay(invoice) && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        icon={Banknote}
-                                                        onClick={() => pay(invoice)}
-                                                    >
-                                                        <span>
-                                                            {t('board.pay')} ·{' '}
-                                                            <Money
-                                                                value={invoice.total_amount - invoice.amount_paid}
-                                                                compact
-                                                            />
-                                                        </span>
-                                                    </Button>
-                                                )}
-                                                {canCancel(invoice) && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        icon={Ban}
-                                                        onClick={() => cancel(invoice)}
-                                                    >
-                                                        {t('invoices.cancel')}
-                                                    </Button>
+                                            </div>
+                                            <span className="truncate text-sm font-medium">
+                                                {invoice.customer_name}
+                                            </span>
+                                            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                                                <Ltr>{invoice.issue_date}</Ltr>
+                                                {invoice.status === 'final' && !canPay(invoice) && (
+                                                    <span className="font-semibold text-warning-text">
+                                                        {t('invoices.balance')}:{' '}
+                                                        <Money
+                                                            value={invoice.total_amount - invoice.amount_paid}
+                                                            compact
+                                                        />
+                                                    </span>
                                                 )}
                                             </div>
-                                        )}
-                                    </article>
-                                ))}
+                                            {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
+                                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                    {canFinalize(invoice) && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            className="min-h-9! px-3! text-xs!"
+                                                            icon={BadgeCheck}
+                                                            onClick={() => finalize(invoice)}
+                                                        >
+                                                            {t('invoices.finalize')}
+                                                        </Button>
+                                                    )}
+                                                    {canPay(invoice) && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            className="min-h-9! px-3! text-xs!"
+                                                            icon={Banknote}
+                                                            onClick={() => pay(invoice)}
+                                                        >
+                                                            <span>
+                                                                {t('board.pay')} ·{' '}
+                                                                <Money
+                                                                    value={invoice.total_amount - invoice.amount_paid}
+                                                                    compact
+                                                                />
+                                                            </span>
+                                                        </Button>
+                                                    )}
+                                                    {canCancel(invoice) && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            className="min-h-9! px-2! text-xs! font-medium!"
+                                                            icon={Ban}
+                                                            onClick={() => cancel(invoice)}
+                                                        >
+                                                            {t('invoices.cancel')}
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
 
                             {!folded && column.total > column.invoices.length && (
                                 <p className="px-2 py-1 text-xs text-muted">

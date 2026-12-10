@@ -11,7 +11,6 @@ import {
     LogIn,
     MessageCircle,
     Printer,
-    ReceiptText,
     ShoppingCart,
     Smartphone,
     SquareKanban,
@@ -21,6 +20,7 @@ import {
 import { type ReactNode, useEffect } from 'react';
 
 import { useDocumentDirection } from '@/layouts/AppLayout';
+import BrandMark from '@/components/BrandMark';
 import { Button, Field, Input, NameInput, PhoneInput } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
 import { CountUp, HeroBoard, PayVisual, PosVisual } from '@/pages/landing/Visuals';
@@ -105,7 +105,7 @@ function Header({ text, locale, loginLabel }: { text: Copy; locale: Locale; logi
         <header className="sticky top-0 z-30 border-b border-line/70 bg-surface/85 backdrop-blur">
             <div className={`${section} flex h-16 items-center justify-between gap-3`}>
                 <a href="#top" className="flex items-center gap-2.5 text-lg font-extrabold">
-                    <Logo />
+                    <BrandMark />
                     {brand[locale]}
                 </a>
 
@@ -140,14 +140,6 @@ function Header({ text, locale, loginLabel }: { text: Copy; locale: Locale; logi
                 </div>
             </div>
         </header>
-    );
-}
-
-function Logo() {
-    return (
-        <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand text-white shadow-sm">
-            <ReceiptText aria-hidden className="size-5" />
-        </span>
     );
 }
 
@@ -617,7 +609,7 @@ function Footer({ text, locale, loginLabel }: { text: Copy; locale: Locale; logi
         <footer className="border-t border-line bg-surface">
             <div className={`${section} flex flex-wrap items-center justify-between gap-4 py-8`}>
                 <div className="flex items-center gap-2.5 font-bold">
-                    <Logo />
+                    <BrandMark />
                     <span>
                         {brand[locale]}
                         <span className="block text-sm font-normal text-muted">{text.footer.tagline}</span>

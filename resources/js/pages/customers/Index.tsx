@@ -132,7 +132,7 @@ export default function CustomersIndex({ customers, filters, companies, can_mana
                                 <tbody>
                                     {customers.data.map((customer) => (
                                         <Row key={customer.id} href={`/customers/${customer.id}`}>
-                                            <td className={td}>
+                                            <td className={`${td} w-full max-w-0`}>
                                                 <Identity customer={customer} />
                                             </td>
                                             <td className={`${td} w-px whitespace-nowrap`}>
