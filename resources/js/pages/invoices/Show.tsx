@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import {
     Ban,
     BadgeCheck,
@@ -8,8 +8,10 @@ import {
     ChevronRight,
     FileDown,
     History,
+    Mail,
     Pencil,
     ReceiptText,
+    Send,
     Undo2,
     UserRound,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import {
 } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
+import { FormDialog } from '@/components/FormDialog';
 import { MethodIcon } from '@/components/MethodPicker';
 import { PaymentForm } from '@/components/PaymentForm';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
@@ -32,8 +35,10 @@ import {
     Button,
     Card,
     EmptyState,
+    Field,
     IconButton,
     IconLink,
+    Input,
     LinkButton,
     Ltr,
     Money,
@@ -61,10 +66,18 @@ interface Props {
     /** Null when the member may not view payments. */
     payments: PaymentRow[] | null;
     authors: Authors;
-    can: { update: boolean; finalize: boolean; cancel: boolean; record_payment: boolean; reverse_payment: boolean };
+    can: {
+        update: boolean;
+        finalize: boolean;
+        cancel: boolean;
+        record_payment: boolean;
+        reverse_payment: boolean;
+    };
     payment_methods: PaymentMethod[];
     today: string;
     pdf_url: string;
+    email_url: string;
+    customer_email: string | null;
     /** Null until the company uploads its own HTML layout. */
     html_url: string | null;
     default_template: PdfTemplate;
@@ -151,6 +164,8 @@ export default function InvoiceShow({
     payment_methods,
     today,
     pdf_url,
+    email_url,
+    customer_email,
     html_url,
     default_template,
     templates,
@@ -199,6 +214,7 @@ export default function InvoiceShow({
                         templates={templates}
                         defaultTemplate={default_template}
                     />
+                    <EmailButton url={email_url} defaultTo={customer_email ?? ''} />
                     {can.update && (
                         <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
                             {t('app.edit')}
@@ -711,7 +727,9 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     className="hover:bg-danger-soft hover:text-danger-text"
                                     onClick={() =>
                                         confirmAction(
-                                            t('payments.reverse_confirm', { amount: formatMoney(payment.amount) }),
+                                            t('payments.reverse_confirm', {
+                                                amount: formatMoney(payment.amount),
+                                            }),
                                             () =>
                                                 router.post(
                                                     `/payments/${payment.id}/reversal`,
@@ -728,5 +746,46 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                 </ul>
             )}
         </Card>
+    );
+}
+
+function EmailButton({ url, defaultTo }: { url: string; defaultTo: string }) {
+    const { t } = useLocale();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Button type="button" variant="secondary" icon={Mail} onClick={() => setOpen(true)}>
+                {t('invoices.email')}
+            </Button>
+            <FormDialog open={open} onClose={() => setOpen(false)} title={t('invoices.email_title')}>
+                {(close) => (
+                    <Form action={url} method="post" onSuccess={close} className="grid gap-4">
+                        {({ errors, processing }) => (
+                            <>
+                                <Field label={t('invoices.email_to')} error={errors.to}>
+                                    <Input
+                                        type="email"
+                                        name="to"
+                                        dir="ltr"
+                                        defaultValue={defaultTo}
+                                        required
+                                        autoFocus
+                                    />
+                                </Field>
+                                <div className="flex justify-end gap-2">
+                                    <Button type="button" variant="secondary" onClick={close}>
+                                        {t('app.cancel')}
+                                    </Button>
+                                    <Button icon={Send} disabled={processing}>
+                                        {t('invoices.email_send')}
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                )}
+            </FormDialog>
+        </>
     );
 }

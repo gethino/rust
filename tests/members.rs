@@ -128,3 +128,104 @@ async fn members_of_another_tenant_are_not_found(app: Application) -> laravel::R
 
     Ok(())
 }
+
+#[laravel::test]
+async fn owners_create_members_directly_without_an_invitation(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let staff = role(&tenant, "Staff").await?;
+
+    app.post("/settings/members")
+        .acting_as(&owner)
+        .form([
+            ("name", "Sara".to_owned()),
+            ("username", "Sara".to_owned()),
+            ("email", "Sara@Example.com".to_owned()),
+            ("role_id", staff.id.to_string()),
+            ("password", "a-chosen-password".to_owned()),
+        ])
+        .await
+        .assert_redirect();
+
+    let sara = User::query().filter(User::username.eq("sara")).first_or_fail().await?;
+    assert!(
+        TenantUser::query()
+            .filter(
+                TenantUser::tenant_id.eq(tenant.id)
+                    & TenantUser::user_id.eq(sara.id)
+                    & TenantUser::role_id.eq(staff.id)
+            )
+            .exists()
+            .await?
+    );
+
+    app.post("/login")
+        .form([("username", "sara"), ("password", "a-chosen-password")])
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_authenticated_as(&sara);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn direct_members_cannot_reuse_an_existing_account(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let (_, stranger) = member_of_new_tenant(OWNER).await?;
+    let staff = role(&tenant, "Staff").await?;
+
+    app.post("/settings/members")
+        .acting_as(&owner)
+        .form([
+            ("name", "Someone".to_owned()),
+            ("username", "someone".to_owned()),
+            ("email", stranger.email.clone()),
+            ("role_id", staff.id.to_string()),
+        ])
+        .await
+        .assert_invalid(&["email"]);
+    app.post("/settings/members")
+        .acting_as(&owner)
+        .form([
+            ("name", "Someone".to_owned()),
+            ("username", stranger.username.clone()),
+            ("email", "someone@example.com".to_owned()),
+            ("role_id", staff.id.to_string()),
+        ])
+        .await
+        .assert_invalid(&["username"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_owners_can_create_owners_and_staff_cannot_create_anyone(app: Application) -> laravel::Result<()> {
+    let (tenant, _) = member_of_new_tenant(OWNER).await?;
+    let manager = app::testing::member_with(&tenant, &[app::models::Permission::TenantManageMembersRoles]).await?;
+    let owner_role = role(&tenant, OWNER).await?;
+    let staff_user = {
+        let user = User::factory().create().await?;
+        join(&tenant, &user, "Staff").await?;
+        user
+    };
+    let form = |username: &str, role_id: u64| {
+        [
+            ("name", "New".to_owned()),
+            ("username", username.to_owned()),
+            ("email", format!("{username}@example.com")),
+            ("role_id", role_id.to_string()),
+        ]
+    };
+
+    app.post("/settings/members")
+        .acting_as(&manager)
+        .form(form("newowner", owner_role.id))
+        .await
+        .assert_forbidden();
+    app.post("/settings/members")
+        .acting_as(&staff_user)
+        .form(form("newstaff", role(&tenant, "Staff").await?.id))
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}

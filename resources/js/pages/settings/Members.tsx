@@ -1,9 +1,10 @@
-import { Form, router } from '@inertiajs/react';
-import { Copy, MailPlus, Send, Trash2, UserMinus } from 'lucide-react';
+import { Form, router, usePage } from '@inertiajs/react';
+import { Copy, MailPlus, Send, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 
 import { confirmAction, notify } from '@/components/ConfirmDialog';
-import { Button, Card, Field, Input, Ltr, Select } from '@/components/ui';
+import GeneratedPassword from '@/components/GeneratedPassword';
+import { Button, Card, Field, Input, Ltr, NameInput, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { useLocale } from '@/lib/i18n';
 import type { Role } from '@/types';
@@ -36,6 +37,9 @@ interface Props {
 
 export default function Members({ members, invitations, roles, canManageOwners }: Props) {
     const { t, tMessage, tRole } = useLocale();
+    const { flash } = usePage();
+    // The name input keeps its own text, so a fresh form is mounted after each member is created.
+    const [added, setAdded] = useState(0);
     const assignable = roles.filter((role) => canManageOwners || !(role.is_system && role.name === 'Owner'));
 
     return (
@@ -109,6 +113,52 @@ export default function Members({ members, invitations, roles, canManageOwners }
                         );
                     })}
                 </ul>
+            </Card>
+
+            {typeof flash.generated_password === 'string' && (
+                <GeneratedPassword username={flash.account_username} password={flash.generated_password} />
+            )}
+
+            <Card title={t('members.add_direct')} icon={UserPlus}>
+                <Form
+                    key={added}
+                    action="/settings/members"
+                    method="post"
+                    onSuccess={() => setAdded(added + 1)}
+                    options={{ preserveScroll: true }}
+                    className="grid gap-4 sm:grid-cols-2"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label={t('auth.name')} error={errors.name}>
+                                <NameInput name="name" autoComplete="off" required />
+                            </Field>
+                            <Field label={t('auth.username')} error={errors.username}>
+                                <Input name="username" dir="ltr" autoComplete="off" autoCapitalize="none" required />
+                            </Field>
+                            <Field label={t('auth.email')} error={errors.email}>
+                                <Input type="email" name="email" dir="ltr" autoComplete="off" required />
+                            </Field>
+                            <Field label={t('members.role')} error={errors.role_id}>
+                                <Select name="role_id" defaultValue={assignable.at(-1)?.id}>
+                                    {assignable.map((role) => (
+                                        <option key={role.id} value={role.id}>
+                                            {tRole(role.name)}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Field label={t('companies.password_optional')} error={errors.password}>
+                                <Input type="password" name="password" dir="ltr" autoComplete="new-password" />
+                            </Field>
+                            <div className="sm:col-span-2">
+                                <Button icon={UserPlus} disabled={processing}>
+                                    {t('members.add_direct_submit')}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
             </Card>
 
             <Card title={t('members.invite')} icon={MailPlus}>
@@ -195,7 +245,11 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                     type="button"
                     variant="danger"
                     icon={Trash2}
-                    onClick={() => router.delete(`/settings/invitations/${invitation.id}`, { preserveScroll: true })}
+                    onClick={() =>
+                        router.delete(`/settings/invitations/${invitation.id}`, {
+                            preserveScroll: true,
+                        })
+                    }
                 >
                     {t('members.revoke')}
                 </Button>

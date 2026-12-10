@@ -4,13 +4,72 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
+use laravel::hash::Password;
+
+use crate::actions;
 use crate::activity;
-use crate::models::{MemberPolicy, Role, TenantInvitation, TenantUser, User};
+use crate::models::{InvitationPolicy, MemberPolicy, Role, TenantInvitation, TenantUser, User};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct ChangeRole {
     role_id: u64,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NewMember {
+    #[validate(required.message("required"), max_length(255).message("too_long::max"))]
+    name: String,
+    #[transform(lowercase)]
+    #[validate(
+        required.message("required"),
+        max_length(64).message("too_long::max"),
+        alpha_dash.message("alpha_dash"),
+        ascii.message("alpha_dash"),
+        unique(User::username).message("taken")
+    )]
+    username: String,
+    #[transform(lowercase)]
+    #[validate(
+        required.message("required"),
+        email.message("email"),
+        max_length(255).message("too_long::max"),
+        unique(User::email).message("taken")
+    )]
+    email: String,
+    role_id: u64,
+    #[validate(password.message("weak_password"))]
+    password: Option<Password>,
+}
+
+/// Create a member's account directly instead of inviting them. Only new accounts: attaching an existing account to
+/// a company takes that person's own consent, which is what an invitation is for.
+pub async fn store(Valid(form): Valid<NewMember>) -> laravel::Result<Redirect> {
+    let member = TenantUser::current().await?;
+    let Some(role) = Role::find(form.role_id).await? else {
+        invalid!(role_id => "invalid");
+    };
+    member.authorize(InvitationPolicy::create, &role).await?;
+
+    let (user, generated) = actions::tenants::add_member(
+        &member.tenant,
+        &role,
+        &form.name,
+        &form.username,
+        &form.email,
+        form.password.as_ref(),
+    )
+    .await?;
+    activity::log("member.added", Some(("member", user.id, &user.email)), Some(&role.name)).await;
+
+    inertia::flash("status", "member_added")?;
+    if let Some(password) = generated {
+        inertia::flash("account_username", form.username)?;
+        inertia::flash("generated_password", password)?;
+    }
+
+    Ok(Redirect::back())
 }
 
 pub async fn index() -> laravel::Result<Page> {

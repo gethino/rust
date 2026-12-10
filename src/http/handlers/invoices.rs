@@ -7,7 +7,7 @@ use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::actions::invoices::{self, Draft, Line};
-use crate::http::handlers::{activities, invoice_html, invoice_pdfs};
+use crate::http::handlers::{activities, invoice_emails, invoice_html, invoice_pdfs};
 use crate::models::{
     Activity, Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
     PaymentPolicy, Permission, Product, StatusFilter, TenantUser, Unit, User,
@@ -460,6 +460,8 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
     let (tenant_id, invoice_id) = (member.tenant_id, invoice.id);
     let authors = Authors::of(&invoice, tenant_id).await?;
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
+    let email_url = route!(invoice_emails::store, &invoice)?;
+    let customer_email = Customer::find(invoice.customer_id).await?.and_then(|customer| customer.email);
     let html_url = match member.tenant.html_template {
         Some(_) => Some(route!(invoice_html::show, &invoice)?),
         None => None,
@@ -469,6 +471,8 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
         "invoices/Show",
         props! {
             pdf_url,
+            email_url,
+            customer_email,
             html_url,
             default_template => member.tenant.default_template,
             templates => PdfTemplate::ALL,
