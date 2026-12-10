@@ -409,10 +409,14 @@ function Breadcrumb({ title, parent }: { title: string; parent?: { label: string
 
     return (
         <nav aria-label="breadcrumb" className="ms-2 hidden min-w-0 items-center gap-1.5 text-sm text-muted sm:flex">
-            <Link href="/" className="shrink-0 hover:text-brand-text">
-                {t('app.dashboard')}
-            </Link>
-            {separator}
+            {title !== t('app.dashboard') && (
+                <>
+                    <Link href="/" className="shrink-0 hover:text-brand-text">
+                        {t('app.dashboard')}
+                    </Link>
+                    {separator}
+                </>
+            )}
             {parent && (
                 <>
                     <Link href={parent.href} className="shrink-0 hover:text-brand-text">

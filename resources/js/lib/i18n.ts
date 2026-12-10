@@ -475,6 +475,10 @@ const en = {
     'company.html_template_copied': 'Copied. Paste it into your AI assistant.',
     'company.html_template_copy_failed': 'Could not copy. Allow clipboard access and try again.',
     'company.html_template_download': 'Download the sample',
+    'company.html_template_preview': 'Preview',
+    'company.html_template_preview_hint':
+        'Sample invoice with your letterhead and logo. It shows the text as it is now; nothing is saved until you press Save.',
+    'company.html_template_preview_failed': 'Could not load the preview.',
     'company.html_template_replace_confirm': 'Replace the current layout?',
     'company.brand_logo': 'Company logo',
     'company.brand_logo_hint':
@@ -1135,6 +1139,10 @@ const ar: Record<keyof typeof en, string> = {
     'company.html_template_copied': 'تم النسخ. الصقها في مساعد الذكاء الاصطناعي.',
     'company.html_template_copy_failed': 'تعذّر النسخ. اسمح بالوصول إلى الحافظة وحاول مجددًا.',
     'company.html_template_download': 'تنزيل النموذج',
+    'company.html_template_preview': 'معاينة',
+    'company.html_template_preview_hint':
+        'فاتورة تجريبية بترويسة شركتك وشعارها. تعرض النص كما هو الآن، ولا يُحفظ شيء حتى تضغط حفظ.',
+    'company.html_template_preview_failed': 'تعذّر تحميل المعاينة.',
     'company.html_template_replace_confirm': 'استبدال التصميم الحالي؟',
     'company.brand_logo': 'شعار الشركة',
     'company.brand_logo_hint':
