@@ -461,7 +461,9 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
     let authors = Authors::of(&invoice, tenant_id).await?;
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
     let email_url = route!(invoice_emails::store, &invoice)?;
-    let customer_email = Customer::find(invoice.customer_id).await?.and_then(|customer| customer.email);
+    let customer_email = Customer::find(invoice.customer_id)
+        .await?
+        .and_then(|customer| customer.email);
     let html_url = match member.tenant.html_template {
         Some(_) => Some(route!(invoice_html::show, &invoice)?),
         None => None,
