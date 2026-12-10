@@ -5,7 +5,7 @@ declare module '@inertiajs/core' {
         flashDataType: {
             status?: string;
             invitation_url?: string;
-            account_email?: string;
+            account_username?: string;
             generated_password?: string;
             sale?: { id: number; number: string };
             customer?: { id: number };

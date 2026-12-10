@@ -11,6 +11,15 @@ use crate::models::{Tenant, TenantInvitation, User};
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewAccount {
+    #[transform(lowercase)]
+    #[validate(
+        required.message("required"),
+        max_length(64).message("too_long::max"),
+        alpha_dash.message("alpha_dash"),
+        ascii.message("alpha_dash"),
+        unique(User::username).message("taken")
+    )]
+    username: String,
     #[validate(required.message("required"), max_length(255).message("too_long::max"))]
     name: String,
     #[validate(required.message("required"), password.message("weak_password"), confirmed.message("confirmed"))]
@@ -38,9 +47,9 @@ pub async fn store(
     }
 
     let user = match User::query().filter(User::email.eq(&invitation.email)).first().await? {
-        Some(_) => {
+        Some(user) => {
             let form: ExistingAccount = request.validate().await?;
-            let Some(user) = auth.validate(&invitation.email, &form.password).await? else {
+            let Some(user) = auth.validate(&user.username, &form.password).await? else {
                 invalid!(password => "wrong_password");
             };
             user
@@ -49,6 +58,7 @@ pub async fn store(
             let form: NewAccount = request.validate().await?;
             create!(User {
                 name: &form.name,
+                username: &form.username,
                 email: &invitation.email,
                 email_verified_at: laravel::now(),
                 password: &form.password,

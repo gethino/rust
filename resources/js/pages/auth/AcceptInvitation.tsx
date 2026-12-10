@@ -42,6 +42,15 @@ export default function AcceptInvitation({ invitation, hasAccount, acceptUrl }: 
                                     <Field label={t('auth.name')} error={errors.name}>
                                         <Input name="name" autoComplete="name" required autoFocus />
                                     </Field>
+                                    <Field label={t('auth.username')} error={errors.username}>
+                                        <Input
+                                            name="username"
+                                            dir="ltr"
+                                            autoComplete="username"
+                                            autoCapitalize="none"
+                                            required
+                                        />
+                                    </Field>
                                 </>
                             )}
 

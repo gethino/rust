@@ -23,7 +23,14 @@ interface Props {
     modules: string[];
     members: { id: number; name: string; email: string; roleName: string }[];
     roles: { id: number; name: string }[];
-    invitations: { id: number; email: string; roleName: string; expiresAt: string; pending: boolean; url: string }[];
+    invitations: {
+        id: number;
+        email: string;
+        roleName: string;
+        expiresAt: string;
+        pending: boolean;
+        url: string;
+    }[];
 }
 
 export default function Company({ company, modules, members, invitations, roles }: Props) {
@@ -39,7 +46,7 @@ export default function Company({ company, modules, members, invitations, roles 
         >
             {typeof flash.invitation_url === 'string' && <InvitationLink url={flash.invitation_url} />}
             {typeof flash.generated_password === 'string' && (
-                <GeneratedPassword email={flash.account_email} password={flash.generated_password} />
+                <GeneratedPassword username={flash.account_username} password={flash.generated_password} />
             )}
 
             <Card title={t('companies.details')}>
@@ -133,6 +140,9 @@ export default function Company({ company, modules, members, invitations, roles 
                         <>
                             <Field label={t('auth.name')} error={errors.name}>
                                 <NameInput name="name" autoComplete="off" required />
+                            </Field>
+                            <Field label={t('auth.username')} error={errors.username}>
+                                <Input name="username" dir="ltr" autoComplete="off" autoCapitalize="none" required />
                             </Field>
                             <Field label={t('auth.email')} error={errors.email}>
                                 <Input type="email" name="email" dir="ltr" autoComplete="off" required />

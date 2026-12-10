@@ -134,6 +134,7 @@ async fn new_people_accept_by_creating_an_account(app: Application) -> laravel::
     app.post(&accept_url)
         .form([
             ("name", "Sara"),
+            ("username", "sara"),
             ("password", "correct-horse-battery"),
             ("password_confirmation", "correct-horse-battery"),
         ])

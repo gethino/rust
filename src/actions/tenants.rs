@@ -87,6 +87,7 @@ pub async fn add_member(
     tenant: &Tenant,
     role: &Role,
     name: &str,
+    username: &str,
     email: &str,
     password: Option<&Password>,
 ) -> laravel::Result<(User, Option<String>)> {
@@ -98,6 +99,7 @@ pub async fn add_member(
                     Some(password) => {
                         let user = create!(User {
                             name,
+                            username,
                             email,
                             email_verified_at: laravel::now(),
                             password,
@@ -110,6 +112,7 @@ pub async fn add_member(
                         let generated = laravel::str::random(16);
                         let user = create!(User {
                             name,
+                            username,
                             email,
                             email_verified_at: laravel::now(),
                             password: &generated,

@@ -5,7 +5,7 @@ import { Button, Card, Field, Input, NameInput } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 
-export default function Profile({ profile }: { profile: { name: string; email: string } }) {
+export default function Profile({ profile }: { profile: { name: string; username: string; email: string } }) {
     const { t } = useLocale();
 
     return (
@@ -36,13 +36,23 @@ export default function Profile({ profile }: { profile: { name: string; email: s
                                 <Field label={t('auth.name')} error={errors.name}>
                                     <NameInput name="name" defaultValue={profile.name} autoComplete="name" required />
                                 </Field>
+                                <Field label={t('auth.username')} error={errors.username}>
+                                    <Input
+                                        name="username"
+                                        dir="ltr"
+                                        defaultValue={profile.username}
+                                        autoComplete="username"
+                                        autoCapitalize="none"
+                                        required
+                                    />
+                                </Field>
                                 <Field label={t('auth.email')} error={errors.email}>
                                     <Input
                                         type="email"
                                         name="email"
                                         dir="ltr"
                                         defaultValue={profile.email}
-                                        autoComplete="username"
+                                        autoComplete="email"
                                         required
                                     />
                                 </Field>

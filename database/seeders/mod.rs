@@ -9,12 +9,14 @@ pub async fn database() -> laravel::Result<()> {
 
     create!(User::factory() {
         name: "Test User",
+        username: "test",
         email: "test@example.com",
     })
     .await?;
 
     create!(User::factory() {
         name: "Super Admin",
+        username: "admin",
         email: "admin@example.com",
         password: "password",
         is_super_admin: true,

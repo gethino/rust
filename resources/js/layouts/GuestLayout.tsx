@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Languages, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -29,14 +29,13 @@ export default function GuestLayout({
             <Head title={title} />
             <Toasts />
 
-            <div className="flex min-h-dvh flex-col items-center justify-center bg-linear-to-br from-brand-soft via-canvas to-info-soft/60 px-4 py-10">
-                <div className="mb-6 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
+            <div className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10">
+                <Link href="/" className="mb-8 flex items-center gap-2.5 text-lg font-extrabold">
                     <BrandMark />
-                    <span className="text-lg font-extrabold">{brand[locale]}</span>
-                </div>
+                    {brand[locale]}
+                </Link>
 
-                <main className="w-full max-w-md overflow-hidden rounded-3xl border border-line bg-surface shadow-lg">
-                    <div className="h-1 bg-linear-to-r from-info-text to-brand" />
+                <main className="w-full max-w-md rounded-2xl border border-line bg-surface shadow-sm">
                     <div className="p-6 sm:p-8">
                         <h1 className="text-center text-2xl font-bold">{title}</h1>
                         {subtitle && <p className="mt-2 text-center text-sm text-muted">{subtitle}</p>}

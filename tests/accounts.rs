@@ -7,16 +7,16 @@ use laravel::testing::prelude::*;
 #[laravel::test]
 async fn users_can_reset_a_forgotten_password(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let user = create!(User::factory() { email: "sara@example.com" }).await?;
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
 
     app.post("/forgot-password")
-        .form([("email", "Sara@Example.com")])
+        .form([("username", "Sara")])
         .await
         .assert_redirect_to("/login");
 
     let token = mail.queued::<ResetPassword>()[0].mailable().token.clone();
 
-    app.get(format!("/reset-password/{token}?email={}", user.email))
+    app.get(format!("/reset-password/{token}?username={}", user.username))
         .await
         .assert_ok()
         .assert_inertia()
@@ -26,7 +26,7 @@ async fn users_can_reset_a_forgotten_password(app: Application) -> laravel::Resu
     app.post("/reset-password")
         .form([
             ("token", token.as_str()),
-            ("email", user.email.as_str()),
+            ("username", user.username.as_str()),
             ("password", "a-brand-new-password"),
             ("password_confirmation", "a-brand-new-password"),
         ])
@@ -35,9 +35,9 @@ async fn users_can_reset_a_forgotten_password(app: Application) -> laravel::Resu
         .assert_authenticated_as(&user);
 
     app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "password")])
+        .form([("username", user.username.as_str()), ("password", "password")])
         .await
-        .assert_invalid(&["email"]);
+        .assert_invalid(&["username"]);
 
     Ok(())
 }
@@ -47,7 +47,7 @@ async fn unknown_emails_get_the_same_answer_and_no_mail(app: Application) {
     let mail = mail::fake();
 
     app.post("/forgot-password")
-        .form([("email", "nobody@example.com")])
+        .form([("username", "nobody")])
         .await
         .assert_redirect_to("/login");
 
@@ -56,9 +56,9 @@ async fn unknown_emails_get_the_same_answer_and_no_mail(app: Application) {
 
 #[laravel::test]
 async fn bad_reset_tokens_are_rejected(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "sara@example.com" }).await?;
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
 
-    app.get(format!("/reset-password/nope?email={}", user.email))
+    app.get(format!("/reset-password/nope?username={}", user.username))
         .await
         .assert_ok()
         .assert_inertia()
@@ -67,7 +67,7 @@ async fn bad_reset_tokens_are_rejected(app: Application) -> laravel::Result<()> 
     app.post("/reset-password")
         .form([
             ("token", "nope"),
-            ("email", user.email.as_str()),
+            ("username", user.username.as_str()),
             ("password", "a-brand-new-password"),
             ("password_confirmation", "a-brand-new-password"),
         ])
@@ -80,7 +80,7 @@ async fn bad_reset_tokens_are_rejected(app: Application) -> laravel::Result<()> 
 
 #[laravel::test]
 async fn users_can_update_their_profile(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "sara@example.com" }).await?;
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
 
     app.get("/account/profile")
         .acting_as(&user)
@@ -88,12 +88,14 @@ async fn users_can_update_their_profile(app: Application) -> laravel::Result<()>
         .assert_ok()
         .assert_inertia()
         .component("account/Profile")
+        .equals("profile.username", "sara")
         .equals("profile.email", "sara@example.com");
 
     app.put("/account/profile")
         .acting_as(&user)
         .form([
             ("name", "Sara Ali"),
+            ("username", "Sara_Ali"),
             ("email", "Sara.Ali@Example.com"),
             ("current_password", "password"),
         ])
@@ -102,8 +104,8 @@ async fn users_can_update_their_profile(app: Application) -> laravel::Result<()>
 
     let user = User::find_or_fail(user.id).await?;
     assert_eq!(
-        (user.name.as_str(), user.email.as_str()),
-        ("Sara Ali", "sara.ali@example.com")
+        (user.name.as_str(), user.username.as_str(), user.email.as_str()),
+        ("Sara Ali", "sara_ali", "sara.ali@example.com")
     );
 
     Ok(())
@@ -111,13 +113,14 @@ async fn users_can_update_their_profile(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn profile_changes_need_the_current_password_and_a_free_email(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "sara@example.com" }).await?;
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
     create!(User::factory() { email: "taken@example.com" }).await?;
 
     app.put("/account/profile")
         .acting_as(&user)
         .form([
             ("name", "Sara"),
+            ("username", "sara"),
             ("email", "sara@example.com"),
             ("current_password", "nope"),
         ])
@@ -127,6 +130,7 @@ async fn profile_changes_need_the_current_password_and_a_free_email(app: Applica
         .acting_as(&user)
         .form([
             ("name", "Sara"),
+            ("username", "sara"),
             ("email", "taken@example.com"),
             ("current_password", "password"),
         ])

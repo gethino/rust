@@ -93,3 +93,4 @@ Format: `- [kind] [area] lesson — source`. Newest last. Curate per SKILL.md §
 - [practice] [demo-data] Demo datasets copied from an older build need 'cargo run -- migrate' before screenshotting new features, or the page 500s on the missing table.
 - [mistake] [upgrade] cargo info reads a stale index and can report an old latest version; trust scripts/upstream.sh (crates.io sparse index) when checking for a newer laravel-rust. — 2026-12-09
 - [practice] [testing] laravel-rust 0.3 debug futures overflow the 2 MiB test-thread stack (export_invoices prune test); .cargo/config.toml sets [env] RUST_MIN_STACK=8 MiB. Raise it rather than rewriting the test. — 2026-12-09
+- [mistake] [frontend] Never run bare 'npx prettier --write' on resources/js: it ignores the repo style and reformats dozens of files. Use 'npm run check:fix' (vp) only. user session 2026-12-10 — AGENTS.md
