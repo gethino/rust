@@ -48,6 +48,7 @@ import ActivityToggle from '@/components/ActivityToggle';
 import type { ActivityRow } from '@/components/ActivityList';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
+import { useUpKey } from '@/lib/up-key';
 import { isPlaceholderPhone } from '@/lib/phone';
 import { formatMoney, formatQuantity } from '@/lib/money';
 import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
@@ -179,6 +180,7 @@ export default function InvoiceShow({
     const olderUrl = older ? `/invoices/${older.id}` : undefined;
     // The arrows point at the chevrons on screen: left is newer in English, older in Arabic.
     useNeighbourKeys(dir === 'rtl' ? olderUrl : newerUrl, dir === 'rtl' ? newerUrl : olderUrl);
+    useUpKey('/invoices');
 
     return (
         <AppLayout
