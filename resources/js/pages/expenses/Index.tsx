@@ -322,8 +322,8 @@ function ExpenseDialog({
                                     <MoneyInput
                                         name="amount"
                                         className="tabular-nums"
-                                        defaultValue={existing ? moneyInput(existing.amount) : ''}
-                                        placeholder="0.000"
+                                        defaultValue={existing ? moneyInput(existing.amount, true) : ''}
+                                        placeholder="0"
                                         required
                                     />
                                 </Field>

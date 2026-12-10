@@ -22,7 +22,7 @@ export function PaymentForm({
     onSuccess?: () => void;
 }) {
     const { t } = useLocale();
-    const [amount, setAmount] = useState(moneyInput(invoice.balance));
+    const [amount, setAmount] = useState(moneyInput(invoice.balance, true));
     const collecting = parseMilli(amount) ?? 0;
 
     return (
@@ -42,7 +42,7 @@ export function PaymentForm({
                     <Field label={`${t('payments.amount')} (${t('app.currency')})`} error={errors.amount}>
                         <MoneyInput
                             name="amount"
-                            defaultValue={moneyInput(invoice.balance)}
+                            defaultValue={moneyInput(invoice.balance, true)}
                             onFocus={(event) => event.target.select()}
                             onChange={(event) => setAmount(event.target.value)}
                             className="min-h-12 text-lg font-semibold tabular-nums"
