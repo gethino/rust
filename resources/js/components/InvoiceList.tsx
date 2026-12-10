@@ -33,6 +33,13 @@ export function statusTabs(path: string, current: string, keep: Record<string, s
 }
 
 /** The money a final invoice still awaits; nothing for the other statuses. */
+/** The balance only when some of the invoice has been paid; an untouched invoice owes its whole total, shown once. */
+function partialBalance(invoice: InvoiceRow): number | null {
+    const due = balance(invoice);
+
+    return due !== null && due !== invoice.total_amount ? due : null;
+}
+
 function balance(invoice: InvoiceRow) {
     return invoice.status === 'final' ? invoice.total_amount - invoice.amount_paid : null;
 }
@@ -81,7 +88,7 @@ export function InvoiceList({
                     </thead>
                     <tbody>
                         {invoices.map((invoice) => {
-                            const due = balance(invoice);
+                            const due = partialBalance(invoice);
 
                             return (
                                 <Row key={invoice.id} href={`/invoices/${invoice.id}`}>
@@ -117,7 +124,7 @@ export function InvoiceList({
                 </table>
             }
             cards={invoices.map((invoice) => {
-                const due = balance(invoice);
+                const due = partialBalance(invoice);
 
                 return (
                     <ItemCard key={invoice.id} href={`/invoices/${invoice.id}`}>

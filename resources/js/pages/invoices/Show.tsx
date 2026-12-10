@@ -581,10 +581,10 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                                     </td>
                                     <td className={`${td} whitespace-nowrap`}>{quantity(item)}</td>
                                     <td className={`${td} text-end`}>
-                                        <Ltr>{formatMoney(item.unit_price)}</Ltr>
+                                        <Ltr>{formatMoney(item.unit_price, true)}</Ltr>
                                     </td>
                                     <td className={`${td} text-end font-semibold`}>
-                                        <Ltr>{formatMoney(item.line_total)}</Ltr>
+                                        <Ltr>{formatMoney(item.line_total, true)}</Ltr>
                                     </td>
                                 </tr>
                             ))}
@@ -599,10 +599,10 @@ function Items({ invoice }: { invoice: InvoiceDetail }) {
                         </p>
                         <div className="flex items-end justify-between gap-3 text-sm">
                             <span className="text-muted">
-                                {quantity(item)} × <Ltr>{formatMoney(item.unit_price)}</Ltr>
+                                {quantity(item)} × <Ltr>{formatMoney(item.unit_price, true)}</Ltr>
                             </span>
                             <span className="font-semibold">
-                                <Ltr>{formatMoney(item.line_total)}</Ltr>
+                                <Ltr>{formatMoney(item.line_total, true)}</Ltr>
                             </span>
                         </div>
                     </ItemCard>
@@ -702,7 +702,7 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     <span
                                         className={`font-semibold ${payment.reversed_at ? 'text-muted line-through' : ''}`}
                                     >
-                                        <Ltr>{formatMoney(payment.amount)}</Ltr>
+                                        <Ltr>{formatMoney(payment.amount, true)}</Ltr>
                                     </span>
                                     {payment.reversed_at && <Badge tone="danger">{t('payments.reversed')}</Badge>}
                                 </p>
@@ -728,7 +728,7 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
                                     onClick={() =>
                                         confirmAction(
                                             t('payments.reverse_confirm', {
-                                                amount: formatMoney(payment.amount),
+                                                amount: formatMoney(payment.amount, true),
                                             }),
                                             () =>
                                                 router.post(
