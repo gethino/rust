@@ -5,16 +5,35 @@ import { useEffect, useState } from 'react';
 import { type ActivityRow, ActivityRows } from '@/components/ActivityList';
 import { useLocale } from '@/lib/i18n';
 
-/** A record's history, hidden until asked for. The rows are only fetched the first time it opens. */
-export default function ActivityToggle({ rows }: { rows?: ActivityRow[] }) {
+/**
+ * A record's history, hidden until asked for. The rows are only fetched the first time it opens: a page passes the
+ * `activity` prop it reloads on demand, while a dialog passes the `url` that serves them as JSON.
+ */
+export default function ActivityToggle({ rows: pageRows, url }: { rows?: ActivityRow[]; url?: string }) {
     const { t } = useLocale();
     const [open, setOpen] = useState(false);
+    const [fetched, setFetched] = useState<ActivityRow[]>();
+    const rows = url === undefined ? pageRows : fetched;
 
     useEffect(() => {
-        if (open && rows === undefined) {
-            router.reload({ only: ['activity'] });
+        if (!open || rows !== undefined) {
+            return;
         }
-    }, [open, rows]);
+
+        if (url === undefined) {
+            router.reload({ only: ['activity'] });
+
+            return;
+        }
+
+        const controller = new AbortController();
+        fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal })
+            .then((response) => (response.ok ? response.json() : []))
+            .then(setFetched)
+            .catch(() => undefined);
+
+        return () => controller.abort();
+    }, [open, rows, url]);
 
     return (
         <section className="rounded-2xl border border-line bg-surface">

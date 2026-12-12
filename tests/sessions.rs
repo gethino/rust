@@ -26,6 +26,19 @@ async fn members_can_log_in(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn members_can_log_in_with_their_email(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
+
+    app.post("/login")
+        .form([("username", "sara@example.com"), ("password", "password")])
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_wrong_password_is_rejected(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
 

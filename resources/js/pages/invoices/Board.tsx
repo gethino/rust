@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { Ban, BadgeCheck, Banknote, ChevronsLeft, ChevronsRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { confirmAction } from '@/components/ConfirmDialog';
 import { FormDialog } from '@/components/FormDialog';
@@ -95,12 +95,21 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
             }
         >
             <div
-                className={`${quietScrollbar} -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 2xl:grid ${voidFolded ? '2xl:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : '2xl:grid-cols-4'}`}
+                className={`${quietScrollbar} -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0 2xl:grid ${voidFolded ? '2xl:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : '2xl:grid-cols-4'}`}
             >
                 {invoiceStatuses.map((status) => {
                     const column = columns.find((candidate) => candidate.status === status)!;
                     const folded = status === 'cancelled' && voidFolded;
                     const droppable = dragging !== null && move(dragging, status) !== null;
+                    // Where the card would sit in this column's order (newest first), so the others part to make room.
+                    const slot =
+                        over === status && dragging
+                            ? column.invoices.filter(
+                                  (other) =>
+                                      other.issue_date > dragging.issue_date ||
+                                      (other.issue_date === dragging.issue_date && other.id > dragging.id),
+                              ).length
+                            : -1;
 
                     return (
                         <section
@@ -123,7 +132,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                 if (dragging) move(dragging, status)?.();
                                 setDragging(null);
                             }}
-                            className={`flex max-h-[calc(100dvh-14rem)] min-h-96 shrink-0 snap-start flex-col gap-3 rounded-2xl border bg-canvas p-3 2xl:w-auto ${folded ? 'w-14 items-center' : 'w-72'} ${over === status ? 'border-brand bg-brand-soft' : droppable ? 'border-dashed border-brand/50' : 'border-line'}`}
+                            className={`flex max-h-[calc(100dvh-14rem)] min-h-96 shrink-0 snap-start snap-always flex-col gap-3 rounded-2xl border bg-canvas p-3 2xl:w-auto ${folded ? 'w-14 items-center' : 'w-[85%] max-w-72 sm:w-72'} ${over === status ? 'border-brand bg-brand-soft' : droppable ? 'border-dashed border-brand/50' : 'border-line'}`}
                         >
                             {folded ? (
                                 <>
@@ -165,114 +174,98 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
 
                             {!folded && (
                                 <div
-                                    className={`${quietScrollbar} -me-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pe-1`}
+                                    className={`${quietScrollbar} -me-1 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden overflow-y-auto pe-1`}
                                 >
-                                    {over === status && dragging && (
-                                        <div
-                                            aria-hidden
-                                            className="pointer-events-none grid gap-1.5 rounded-xl border-2 border-dashed border-brand bg-brand-soft/60 p-3 opacity-70"
-                                        >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <span className="truncate text-sm font-medium">
-                                                    {dragging.customer_name}
-                                                </span>
-                                                <span className="text-sm font-semibold whitespace-nowrap">
-                                                    <Money value={dragging.total_amount} compact />
-                                                </span>
-                                            </div>
-                                            <span className="text-xs text-muted">
-                                                <Ltr>{dragging.number}</Ltr>
-                                            </span>
-                                        </div>
-                                    )}
-                                    {column.invoices.map((invoice) => (
-                                        <article
-                                            key={invoice.id}
-                                            draggable
-                                            onDragStart={(event) => {
-                                                event.dataTransfer.effectAllowed = 'move';
-                                                setDragging(invoice);
-                                            }}
-                                            onDragEnd={() => {
-                                                setDragging(null);
-                                                setOver(null);
-                                            }}
-                                            className={`grid cursor-grab gap-1.5 rounded-xl border border-line bg-surface p-3 active:cursor-grabbing ${dragging?.id === invoice.id ? 'opacity-40' : ''}`}
-                                        >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <span className="truncate text-sm font-medium">
-                                                    {invoice.customer_name}
-                                                </span>
-                                                <span className="text-sm font-semibold whitespace-nowrap">
-                                                    <Money value={invoice.total_amount} compact />
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                                                <span>
-                                                    <Link
-                                                        href={`/invoices/${invoice.id}`}
-                                                        className="hover:text-brand-text hover:underline"
-                                                    >
-                                                        <Ltr>{invoice.number}</Ltr>
-                                                    </Link>
-                                                    {' · '}
-                                                    <Ltr>{invoice.issue_date}</Ltr>
-                                                </span>
-                                                {invoice.status === 'final' && !canPay(invoice) && (
-                                                    <span className="font-semibold text-warning-text">
-                                                        {t('invoices.balance')}:{' '}
-                                                        <Money
-                                                            value={invoice.total_amount - invoice.amount_paid}
-                                                            compact
-                                                        />
+                                    {column.invoices.map((invoice, index) => (
+                                        <Fragment key={invoice.id}>
+                                            {index === slot && <DropSlot invoice={dragging!} />}
+                                            <article
+                                                draggable
+                                                onDragStart={(event) => {
+                                                    event.dataTransfer.effectAllowed = 'move';
+                                                    setDragging(invoice);
+                                                }}
+                                                onDragEnd={() => {
+                                                    setDragging(null);
+                                                    setOver(null);
+                                                }}
+                                                className={`grid cursor-grab grid-cols-[minmax(0,1fr)] gap-1 rounded-xl border border-line bg-surface p-2.5 active:cursor-grabbing ${dragging?.id === invoice.id ? 'opacity-40' : ''}`}
+                                            >
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <span className="min-w-0 truncate text-sm font-medium">
+                                                        {invoice.customer_name}
                                                     </span>
-                                                )}
-                                            </div>
-                                            {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
-                                                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                                                    {canFinalize(invoice) && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="secondary"
-                                                            className="min-h-9! px-3! text-xs!"
-                                                            icon={BadgeCheck}
-                                                            onClick={() => finalize(invoice)}
+                                                    <span className="text-sm font-semibold whitespace-nowrap">
+                                                        <Money value={invoice.total_amount} compact />
+                                                    </span>
+                                                </div>
+                                                <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted">
+                                                    <span>
+                                                        <Link
+                                                            href={`/invoices/${invoice.id}`}
+                                                            className="hover:text-brand-text hover:underline"
                                                         >
-                                                            {t('invoices.finalize')}
-                                                        </Button>
-                                                    )}
-                                                    {canPay(invoice) && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="secondary"
-                                                            className="min-h-9! px-3! text-xs!"
-                                                            icon={Banknote}
-                                                            onClick={() => pay(invoice)}
-                                                        >
-                                                            <span>
-                                                                {t('board.pay')} ·{' '}
-                                                                <Money
-                                                                    value={invoice.total_amount - invoice.amount_paid}
-                                                                    compact
-                                                                />
-                                                            </span>
-                                                        </Button>
-                                                    )}
-                                                    {canCancel(invoice) && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            className="min-h-9! px-2! text-xs! font-medium!"
-                                                            icon={Ban}
-                                                            onClick={() => cancel(invoice)}
-                                                        >
-                                                            {t('invoices.cancel')}
-                                                        </Button>
+                                                            <Ltr>{invoice.number}</Ltr>
+                                                        </Link>
+                                                        {' · '}
+                                                        <Ltr>{invoice.issue_date}</Ltr>
+                                                    </span>
+                                                    {invoice.status === 'final' && !canPay(invoice) && (
+                                                        <span className="font-semibold text-warning-text">
+                                                            {t('invoices.balance')}:{' '}
+                                                            <Money
+                                                                value={invoice.total_amount - invoice.amount_paid}
+                                                                compact
+                                                            />
+                                                        </span>
                                                     )}
                                                 </div>
-                                            )}
-                                        </article>
+                                                {(canFinalize(invoice) || canPay(invoice) || canCancel(invoice)) && (
+                                                    <div className="mt-1 flex min-w-0 items-center gap-1.5">
+                                                        {canFinalize(invoice) && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="secondary"
+                                                                className="min-h-9! min-w-0 px-3! text-xs!"
+                                                                icon={BadgeCheck}
+                                                                onClick={() => finalize(invoice)}
+                                                            >
+                                                                {t('invoices.finalize')}
+                                                            </Button>
+                                                        )}
+                                                        {canPay(invoice) && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="secondary"
+                                                                className="min-h-9! min-w-0 px-3! text-xs!"
+                                                                icon={Banknote}
+                                                                onClick={() => pay(invoice)}
+                                                            >
+                                                                <span className="truncate">
+                                                                    {t('board.pay')} ·{' '}
+                                                                    <Money
+                                                                        value={
+                                                                            invoice.total_amount - invoice.amount_paid
+                                                                        }
+                                                                        compact
+                                                                    />
+                                                                </span>
+                                                            </Button>
+                                                        )}
+                                                        {canCancel(invoice) && (
+                                                            <IconButton
+                                                                icon={Ban}
+                                                                label={t('invoices.cancel')}
+                                                                className="ms-auto size-9!"
+                                                                onClick={() => cancel(invoice)}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </article>
+                                        </Fragment>
                                     ))}
+                                    {slot === column.invoices.length && <DropSlot invoice={dragging!} />}
                                 </div>
                             )}
 
@@ -303,5 +296,25 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                 }
             </FormDialog>
         </AppLayout>
+    );
+}
+
+/** A ghost of the dragged card, dropped into the column where it would land. */
+function DropSlot({ invoice }: { invoice: InvoiceRow }) {
+    return (
+        <div
+            aria-hidden
+            className="pointer-events-none grid grid-cols-[minmax(0,1fr)] gap-1 rounded-xl border-2 border-dashed border-brand bg-brand-soft/60 p-2.5"
+        >
+            <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 truncate text-sm font-medium">{invoice.customer_name}</span>
+                <span className="text-sm font-semibold whitespace-nowrap">
+                    <Money value={invoice.total_amount} compact />
+                </span>
+            </div>
+            <span className="text-xs text-muted">
+                <Ltr>{invoice.number}</Ltr>
+            </span>
+        </div>
     );
 }

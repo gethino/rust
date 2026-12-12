@@ -1,4 +1,4 @@
-use app::models::{Customer, CustomerKind, Invoice, InvoiceStatus, Payment, Product};
+use app::models::{Activity, Customer, CustomerKind, Invoice, InvoiceStatus, Payment, Product};
 use app::testing::{in_tenant, member_of_new_tenant};
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -95,6 +95,71 @@ async fn it_imports_an_export_with_every_amount_intact(app: Application) -> lara
     app.command(format!("import:invoiceshelf {} {directory} {}", tenant.slug, user.email).as_str())
         .await
         .assert_failed();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn it_gives_imported_invoices_their_real_creator_and_time(app: Application) -> laravel::Result<()> {
+    let (tenant, user) = member_of_new_tenant("Owner").await?;
+    let directory = export(&[
+        (
+            "customers",
+            json!([{"id": 7, "name": "School", "contact_name": null, "phone": null, "email": null}]),
+        ),
+        ("items", json!([])),
+        (
+            "invoices",
+            json!([
+                {"id": 1, "number": "INV-000004", "date": "2026-08-20 23:29:00", "due": null, "status": "SENT", "sub_total": 500, "discount_val": 0, "tax": 0, "total": 500, "due_amount": 500, "notes": null, "customer_id": 7},
+                {"id": 2, "number": "INV-000005", "date": "2026-08-22 10:00:00", "due": null, "status": "DRAFT", "sub_total": 500, "discount_val": 0, "tax": 0, "total": 500, "due_amount": 500, "notes": null, "customer_id": 7}
+            ]),
+        ),
+        (
+            "lines",
+            json!([
+                {"invoice_id": 1, "item_id": null, "name": "Custom", "description": null, "quantity": "1.00", "price": 500, "total": 500, "discount_val": 0, "unit": null},
+                {"invoice_id": 2, "item_id": null, "name": "Custom", "description": null, "quantity": "1.00", "price": 500, "total": 500, "discount_val": 0, "unit": null}
+            ]),
+        ),
+        ("payments", json!([])),
+    ]);
+    app.command(format!("import:invoiceshelf {} {directory} {}", tenant.slug, user.email).as_str())
+        .await
+        .assert_successful();
+
+    let history = format!("{directory}/history.json");
+    std::fs::write(
+        &history,
+        json!([
+            {"number": "INV-000004", "created_at": "2026-08-20T21:33:36Z", "creator_name": user.name},
+            {"number": "INV-000005", "created_at": "2026-08-22T08:00:00Z", "creator_name": null},
+            {"number": "INV-000099", "created_at": "2026-08-22T08:00:00Z", "creator_name": null}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+
+    app.command(format!("import:invoiceshelf-history {} {history}", tenant.slug).as_str())
+        .await
+        .assert_successful()
+        .assert_output_contains("2 invoices given their history");
+
+    let invoices = in_tenant(&tenant, || Invoice::query().order_by(Invoice::proforma_seq).get()).await?;
+    assert_eq!(invoices[0].created_at.to_string(), "2026-08-20T21:33:36Z");
+    let entries = Activity::query()
+        .filter(Activity::action.eq("invoice.created"))
+        .order_by(Activity::id)
+        .get()
+        .await?;
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].user_id, Some(user.id));
+    assert_eq!(entries[1].user_id, None);
+
+    app.command(format!("import:invoiceshelf-history {} {history}", tenant.slug).as_str())
+        .await
+        .assert_successful()
+        .assert_output_contains("0 invoices given their history");
 
     Ok(())
 }

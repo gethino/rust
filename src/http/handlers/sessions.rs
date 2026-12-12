@@ -32,11 +32,9 @@ pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
 
     rate_limit::check(&key, limit).await??;
 
-    if let Err(error) = auth
-        .attempt(&login.username, &login.password)
-        .remember(login.remember)
-        .await
-    {
+    let username = User::username_for(&login.username).await?;
+
+    if let Err(error) = auth.attempt(&username, &login.password).remember(login.remember).await {
         rate_limit::hit(&key, limit).await?;
         activity::log_for(None, None, "login.failed", None, Some(&login.username)).await;
         return Err(error);

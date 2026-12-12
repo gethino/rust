@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Search } from 'lucide-react';
+import { Package, ReceiptText, Search, Users, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
@@ -19,10 +19,10 @@ interface Hit {
 type Results = Record<'invoices' | 'customers' | 'products' | 'expenses', Hit[]>;
 
 const groups = [
-    ['invoices', 'invoices.title'],
-    ['customers', 'customers.title'],
-    ['products', 'products.title'],
-    ['expenses', 'expenses.title'],
+    ['invoices', 'invoices.title', ReceiptText],
+    ['customers', 'customers.title', Users],
+    ['products', 'products.title', Package],
+    ['expenses', 'expenses.title', Wallet],
 ] as const;
 
 /** True while the person is typing somewhere, so a shortcut key must be left to the field. */
@@ -154,10 +154,10 @@ function Panel({ close }: { close: () => void }) {
                 ) : flat.length === 0 ? (
                     <p className="px-3 py-6 text-center text-sm text-muted">{t('search.empty')}</p>
                 ) : (
-                    groups.map(([key, label]) =>
+                    groups.map(([key, label, Icon]) =>
                         results[key].length === 0 ? null : (
                             <section key={key} className="mb-1">
-                                <h3 className="px-3 pt-2 pb-1 text-xs font-medium text-muted">{t(label)}</h3>
+                                <h3 className="px-3 pt-1.5 pb-0 text-xs font-medium text-muted">{t(label)}</h3>
                                 <ul>
                                     {results[key].map((hit) => {
                                         position += 1;
@@ -169,15 +169,22 @@ function Panel({ close }: { close: () => void }) {
                                                     type="button"
                                                     onClick={() => go(hit)}
                                                     onMouseEnter={() => setActive(index)}
-                                                    className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start ${index === active ? 'bg-brand-soft' : ''}`}
+                                                    className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-start ${index === active ? 'bg-brand-soft' : ''}`}
                                                 >
-                                                    <span className="min-w-0">
-                                                        <span className="block truncate font-medium">{hit.title}</span>
-                                                        {hit.subtitle && (
-                                                            <span className="block truncate text-sm text-muted">
-                                                                {hit.subtitle}
+                                                    <span className="flex min-w-0 items-center gap-3">
+                                                        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-text">
+                                                            <Icon aria-hidden className="size-[18px]" />
+                                                        </span>
+                                                        <span className="min-w-0">
+                                                            <span className="block truncate font-medium">
+                                                                {hit.title}
                                                             </span>
-                                                        )}
+                                                            {hit.subtitle && (
+                                                                <span className="block truncate text-sm text-muted">
+                                                                    {hit.subtitle}
+                                                                </span>
+                                                            )}
+                                                        </span>
                                                     </span>
                                                     <span className="flex shrink-0 items-center gap-2 text-sm">
                                                         {hit.status && <StatusBadge status={hit.status} />}

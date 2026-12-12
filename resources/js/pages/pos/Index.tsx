@@ -167,6 +167,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
 
     return (
         <AppLayout
+            foldSidebar
             title={t('pos.title')}
             subtitle={t('pos.subtitle')}
             actions={
@@ -241,17 +242,17 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                             >
                                                 <Plus className="size-3.5" />
                                             </span>
-                                            <span className="pe-6">
-                                                <span className="block font-medium [overflow-wrap:anywhere]">
-                                                    {product.name}
-                                                </span>
+                                            <span className="grid gap-0.5 pe-6">
                                                 {product.category && (
-                                                    <span className="block text-xs text-muted [overflow-wrap:anywhere]">
+                                                    <span className="truncate text-[11px] font-medium text-muted">
                                                         {product.category}
                                                     </span>
                                                 )}
+                                                <span className="line-clamp-3 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+                                                    {product.name}
+                                                </span>
                                             </span>
-                                            <span className="font-semibold text-brand-text">
+                                            <span className="text-base font-bold text-brand-text">
                                                 <Money value={product.default_price} compact />
                                             </span>
                                         </button>
@@ -262,7 +263,10 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                     </div>
                 </Card>
 
-                <div ref={cartCard} className="scroll-mt-20">
+                <div
+                    ref={cartCard}
+                    className="scroll-mt-20 lg:sticky lg:top-[calc(5rem+var(--banner-h,0px))] lg:max-h-[calc(100dvh-6.5rem-var(--banner-h,0px))] lg:overflow-y-auto lg:rounded-2xl"
+                >
                     <Card
                         title={t('pos.cart')}
                         icon={ShoppingCart}
@@ -364,29 +368,20 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                                     <Money value={Number(lineSum)} compact />
                                                 </span>
                                             </div>
-                                            <div className="flex items-center justify-between gap-2 text-sm text-muted">
-                                                <span className="flex items-center gap-2">
-                                                    <bdi dir="ltr" className="shrink-0 tabular-nums">
-                                                        {formatQuantity(quantity)} ×
-                                                    </bdi>
-                                                    <input
-                                                        dir="ltr"
-                                                        inputMode="decimal"
-                                                        aria-label={t('pos.price')}
-                                                        aria-invalid={price === null}
-                                                        value={typed ?? moneyInput(product.default_price, true)}
-                                                        onChange={(event) => setPrice(product.id, event.target.value)}
-                                                        onFocus={(event) => event.target.select()}
-                                                        className={`h-9 w-24 rounded-lg border bg-surface px-2 text-end text-sm tabular-nums text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 dark:bg-white/5 ${price === null ? 'border-danger-text' : 'border-line'}`}
-                                                    />
-                                                </span>
-                                                <span className="flex items-center">
+                                            <div className="flex items-center gap-2 text-sm text-muted">
+                                                <span className="inline-flex items-center rounded-lg border border-line bg-canvas dark:bg-white/5">
                                                     <IconButton
                                                         icon={Minus}
                                                         className="size-9!"
                                                         label="−"
                                                         onClick={() => change(product.id, -1000)}
                                                     />
+                                                    <bdi
+                                                        dir="ltr"
+                                                        className="min-w-8 text-center font-semibold text-ink tabular-nums"
+                                                    >
+                                                        {formatQuantity(quantity)}
+                                                    </bdi>
                                                     <IconButton
                                                         icon={Plus}
                                                         className="size-9!"
@@ -396,13 +391,24 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                                                             change(product.id, 1000);
                                                         }}
                                                     />
-                                                    <IconButton
-                                                        icon={Trash2}
-                                                        className="size-9!"
-                                                        label={t('pos.clear')}
-                                                        onClick={() => change(product.id, -quantity)}
-                                                    />
                                                 </span>
+                                                <span aria-hidden>×</span>
+                                                <input
+                                                    dir="ltr"
+                                                    inputMode="decimal"
+                                                    aria-label={t('pos.price')}
+                                                    aria-invalid={price === null}
+                                                    value={typed ?? moneyInput(product.default_price, true)}
+                                                    onChange={(event) => setPrice(product.id, event.target.value)}
+                                                    onFocus={(event) => event.target.select()}
+                                                    className={`h-9 w-24 min-w-0 rounded-lg border bg-surface px-2 text-end text-sm tabular-nums text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 dark:bg-white/5 ${price === null ? 'border-danger-text' : 'border-line'}`}
+                                                />
+                                                <IconButton
+                                                    icon={Trash2}
+                                                    className="ms-auto size-9! hover:bg-danger-soft! hover:text-danger-text!"
+                                                    label={t('pos.clear')}
+                                                    onClick={() => change(product.id, -quantity)}
+                                                />
                                             </div>
                                         </li>
                                     ))}

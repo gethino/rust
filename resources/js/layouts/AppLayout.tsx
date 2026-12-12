@@ -100,6 +100,7 @@ export default function AppLayout({
     icon,
     actions,
     headerless = false,
+    foldSidebar = false,
     children,
 }: {
     title: string;
@@ -111,11 +112,16 @@ export default function AppLayout({
     actions?: ReactNode;
     /** Skip the page header card, for pages that open with their own banner. */
     headerless?: boolean;
+    /** Open with the sidebar folded to its icons, for pages that want the room; the toggle still works for the visit. */
+    foldSidebar?: boolean;
     children: ReactNode;
 }) {
     const { t } = useLocale();
     const [open, setOpen] = useState(false);
-    const [collapsed, setCollapsed] = useCollapsedSidebar();
+    const [savedCollapsed, saveCollapsed] = useCollapsedSidebar();
+    const [visitCollapsed, setVisitCollapsed] = useState(true);
+    const collapsed = foldSidebar ? visitCollapsed : savedCollapsed;
+    const setCollapsed = foldSidebar ? setVisitCollapsed : saveCollapsed;
     const { impersonating } = usePage().props;
     // The impersonation banner stays pinned on top; everything else that sticks sits just below it.
     const bannerHeight = { '--banner-h': impersonating ? '3rem' : '0px' } as CSSProperties;

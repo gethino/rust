@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { type LucideIcon, X } from 'lucide-react';
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -249,23 +249,56 @@ export function SuggestInput({
     caseNames?: boolean;
 }) {
     const [text, setText] = useState(defaultValue);
+    // A value picked from the list is held as a pill rather than text: it can only be removed, not edited.
+    const [chosen, setChosen] = useState(defaultValue !== '' && suggestions.includes(defaultValue));
+    const box = useRef<HTMLDivElement>(null);
     const change = (value: string) => setText(caseNames ? nameCase(value) : value);
+    const pick = (value: string) => {
+        change(value);
+        setChosen(true);
+    };
+    const clear = () => {
+        setText('');
+        setChosen(false);
+        requestAnimationFrame(() => box.current?.querySelector('input')?.focus());
+    };
+
+    if (chosen) {
+        return (
+            <div ref={box} className="flex min-h-11 items-center">
+                <input type="hidden" name={name} value={text} />
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-soft py-1 ps-3 pe-1 text-sm font-semibold text-brand-text">
+                    <span className="truncate">{text}</span>
+                    <button
+                        type="button"
+                        aria-label={`${label}: ×`}
+                        onClick={clear}
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-brand/15"
+                    >
+                        <X aria-hidden className="size-3.5" />
+                    </button>
+                </span>
+            </div>
+        );
+    }
 
     return (
-        <Combobox
-            compact
-            items={suggestions}
-            matches={(suggestion, term) => searchable(suggestion).includes(term)}
-            itemKey={(suggestion) => suggestion}
-            renderItem={(suggestion) => <span className="truncate">{suggestion}</span>}
-            text={text}
-            onText={change}
-            onSelect={change}
-            name={name}
-            maxLength={maxLength}
-            label={label}
-            placeholder={placeholder}
-            empty=""
-        />
+        <div ref={box}>
+            <Combobox
+                compact
+                items={suggestions}
+                matches={(suggestion, term) => searchable(suggestion).includes(term)}
+                itemKey={(suggestion) => suggestion}
+                renderItem={(suggestion) => <span className="truncate">{suggestion}</span>}
+                text={text}
+                onText={change}
+                onSelect={pick}
+                name={name}
+                maxLength={maxLength}
+                label={label}
+                placeholder={placeholder}
+                empty=""
+            />
+        </div>
     );
 }

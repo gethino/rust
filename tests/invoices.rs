@@ -1,5 +1,5 @@
 use app::actions::invoices::{self as actions, Draft, Line};
-use app::models::{Customer, Invoice, InvoiceItem, InvoiceStatus, OWNER, Permission, Product, Tenant};
+use app::models::{Activity, Customer, Invoice, InvoiceItem, InvoiceStatus, OWNER, Permission, Product, Tenant};
 use app::testing::{final_invoice, in_tenant, member, member_of_new_tenant, member_with, proforma};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -862,6 +862,44 @@ async fn lines_are_kept_in_the_order_they_are_sent(app: Application) -> laravel:
         assert_eq!(names, order);
         assert_eq!(saved.iter().map(|item| item.position).collect::<Vec<_>>(), [0, 1, 2]);
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_edit_records_what_it_changed(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = proforma(&tenant, &owner, 10_000).await?;
+    let customer = in_tenant(&tenant, || Customer::find_or_fail(invoice.customer_id)).await?;
+
+    app.put(format!("/invoices/{}", invoice.id))
+        .acting_as(&owner)
+        .json(form(
+            &customer,
+            json!([
+                { "description": "Goods", "unit_id": 6, "quantity": "3", "unit_price": "10" },
+                { "description": "Sand", "unit_id": 4, "quantity": "2", "unit_price": "40" },
+            ]),
+        ))
+        .await
+        .assert_redirect();
+
+    let entry = Activity::query()
+        .filter(Activity::action.eq("invoice.updated"))
+        .first_or_fail()
+        .await?;
+    let changes: Value = serde_json::from_str(entry.changes.as_deref().unwrap_or("[]")).unwrap();
+    let fields: Vec<&str> = changes
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| change["field"].as_str().unwrap())
+        .collect();
+
+    assert!(fields.contains(&"item.quantity"));
+    assert!(fields.contains(&"item.added"));
+    assert!(fields.contains(&"total"));
+    assert!(!fields.contains(&"item.price"));
 
     Ok(())
 }

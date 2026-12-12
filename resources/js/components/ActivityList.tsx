@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { History } from 'lucide-react';
 
-import { Card, EmptyState, Ltr } from '@/components/ui';
+import { Card, EmptyState, Ltr, Money } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
+import { formatQuantity } from '@/lib/money';
 
 export interface ActivityRow {
     id: number;
@@ -12,10 +13,62 @@ export interface ActivityRow {
     company: string | null;
     subjectLabel: string | null;
     detail: string | null;
+    changes: Change[] | null;
     createdAt: string;
 }
 
-/** Compact rows: who did what, then when. A record's own history leaves out the record's label. */
+/** One thing an edit changed. Amounts are dirhams, quantities thousandths. */
+export interface Change {
+    field: string;
+    item?: string;
+    from?: string | number | null;
+    to?: string | number | null;
+    quantity?: number;
+    price?: number;
+}
+
+const moneyFields = new Set(['discount', 'total', 'item.price']);
+
+function ChangeLine({ change }: { change: Change }) {
+    const { t } = useLocale();
+    const label = t(`change.${change.field}` as TranslationKey);
+
+    if (change.field === 'item.added' || change.field === 'item.removed') {
+        return (
+            <>
+                {label}: <span className="font-medium text-ink">{change.item}</span>{' '}
+                <Ltr>{formatQuantity(change.quantity ?? 0)}</Ltr> × <Money value={change.price ?? 0} compact />
+            </>
+        );
+    }
+
+    const show = (value: Change['from']) => {
+        if (value === null || value === undefined || value === '') {
+            return t('change.none');
+        }
+        if (moneyFields.has(change.field)) {
+            return <Money value={Number(value)} compact />;
+        }
+        if (change.field === 'item.quantity') {
+            return <Ltr>{formatQuantity(Number(value))}</Ltr>;
+        }
+
+        return change.field.endsWith('date') ? <Ltr>{value}</Ltr> : value;
+    };
+
+    return (
+        <>
+            {label}
+            {change.item && <> ({change.item})</>}: {show(change.from)}{' '}
+            <span aria-hidden className="rtl:inline-block rtl:-scale-x-100">
+                →
+            </span>{' '}
+            <span className="font-medium text-ink">{show(change.to)}</span>
+        </>
+    );
+}
+
+/** A timeline, newest first: who did what, then when. A record's own history leaves out the record's label. */
 export function ActivityRows({
     rows,
     showSubject = true,
@@ -33,9 +86,16 @@ export function ActivityRows({
         });
 
     return (
-        <ul className="divide-y divide-line">
-            {rows.map((row) => (
-                <li key={row.id} className="grid gap-0.5 py-2 first:pt-0 last:pb-0">
+        <ul>
+            {rows.map((row, index) => (
+                <li
+                    key={row.id}
+                    className="relative grid gap-0.5 pb-4 ps-6 before:absolute before:start-[5px] before:top-4 before:-bottom-1 before:w-px before:bg-line last:pb-0 last:before:hidden"
+                >
+                    <span
+                        aria-hidden
+                        className={`absolute start-0 top-1 size-[11px] rounded-full border-2 border-brand ${index === 0 ? 'bg-brand' : 'bg-surface'}`}
+                    />
                     <p className="text-sm">
                         <span className="font-semibold">{row.userName ?? t('activity.someone')}</span>{' '}
                         {t(`activity.${row.action}` as TranslationKey)}
@@ -54,6 +114,15 @@ export function ActivityRows({
                             </>
                         )}
                     </p>
+                    {row.changes && (
+                        <ul className="grid gap-0.5 text-xs text-muted">
+                            {row.changes.map((change, index) => (
+                                <li key={index} className="[overflow-wrap:anywhere]">
+                                    <ChangeLine change={change} />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                     <p className="flex flex-wrap gap-x-3 text-xs text-muted">
                         <span>{time(row.createdAt)}</span>
                         {row.impersonatorName && <span>{t('activity.via', { name: row.impersonatorName })}</span>}

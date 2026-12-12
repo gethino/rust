@@ -39,6 +39,32 @@ pub async fn log_for(
     subject: Option<Subject<'_>>,
     detail: Option<&str>,
 ) {
+    write(user_id, tenant_id, action, subject, detail, None).await;
+}
+
+/// Record an edit by the signed-in user along with what it changed; no changes records a plain entry.
+pub async fn log_changes(action: &str, subject: Subject<'_>, changes: &[serde_json::Value]) {
+    let changes = (!changes.is_empty()).then(|| serde_json::Value::from(changes).to_string());
+
+    write(
+        laravel::context::get("user_id"),
+        laravel::context::get("tenant_id"),
+        action,
+        Some(subject),
+        None,
+        changes,
+    )
+    .await;
+}
+
+async fn write(
+    user_id: Option<u64>,
+    tenant_id: Option<u64>,
+    action: &str,
+    subject: Option<Subject<'_>>,
+    detail: Option<&str>,
+    changes: Option<String>,
+) {
     let result = create!(Activity {
         tenant_id,
         user_id,
@@ -48,6 +74,7 @@ pub async fn log_for(
         subject_id: subject.map(|(_, id, _)| id),
         subject_label: subject.map(|(.., label)| label),
         detail,
+        changes,
         created_at: laravel::now(),
     })
     .await;

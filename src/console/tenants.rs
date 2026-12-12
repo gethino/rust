@@ -2,6 +2,7 @@ use laravel::console::{Console, command};
 use laravel::container::Inject;
 
 use crate::actions;
+use crate::activity;
 use crate::models::{Locale, Role, Tenant};
 use crate::services::tenant_databases::TenantDatabases;
 
@@ -32,6 +33,52 @@ async fn create_tenant(
     console.success(format!("Created `{}` (#{}).", tenant.name, tenant.id));
     console.line(format!("Owner invitation for {owner_email}:"));
     console.line(invitation.url()?);
+
+    Ok(())
+}
+
+/// Create a member's account in a business without an invitation, with a generated one-time password.
+#[command("tenant:add-member")]
+async fn add_member(
+    /// The business's slug.
+    slug: String,
+    /// The person's display name.
+    name: String,
+    /// The username they sign in with.
+    username: String,
+    /// Their email address.
+    email: String,
+    /// The role to give them: Owner, Accountant or Staff.
+    #[arg(long, default_value = "Staff")]
+    role: String,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let tenant = Tenant::query().filter(Tenant::slug.eq(&slug)).first_or_fail().await?;
+    let role = Role::query()
+        .filter(Role::tenant_id.eq(tenant.id) & Role::name.eq(&role))
+        .first_or_fail()
+        .await?;
+    let email = email.to_lowercase();
+
+    let (user, generated) =
+        actions::tenants::add_member(&tenant, &role, &name, &username.to_lowercase(), &email, None).await?;
+    activity::log_for(
+        None,
+        Some(tenant.id),
+        "member.added",
+        Some(("member", user.id, &email)),
+        Some(&role.name),
+    )
+    .await;
+
+    console.success(format!(
+        "Added {email} to `{}` as {} (username {}).",
+        tenant.name, role.name, user.username
+    ));
+    match generated {
+        Some(password) => console.line(format!("One-time password: {password}")),
+        None => console.line("They already had an account, which keeps its own password."),
+    }
 
     Ok(())
 }

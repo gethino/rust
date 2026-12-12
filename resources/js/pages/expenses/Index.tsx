@@ -1,8 +1,9 @@
 import { Form, router } from '@inertiajs/react';
 import { Check, ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { SuggestInput } from '@/components/Combobox';
+import ActivityToggle from '@/components/ActivityToggle';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { FormDialog } from '@/components/FormDialog';
 import { ReceiptPicker } from '@/components/ReceiptPicker';
@@ -69,7 +70,21 @@ export default function ExpensesIndex({ expenses, filters, total, categories, to
     const [layout, setLayout] = useListLayout();
     const order = { sort: filters.sort ?? 'date', dir: filters.dir ?? 'desc' } as const;
     const [editing, setEditing] = useState<ExpenseRow | 'new' | null>(null);
-    const open = (expense: ExpenseRow) => (can_manage ? () => setEditing(expense) : undefined);
+    const [viewing, setViewing] = useState<ExpenseRow | null>(null);
+    const open = (expense: ExpenseRow) => () => setViewing(expense);
+
+    // A search hit links here with `?expense=<id>`: open that expense, then drop the param so a refresh doesn't reopen it.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        const id = url.searchParams.get('expense');
+        if (id === null) {
+            return;
+        }
+
+        setViewing(expenses.data.find((expense) => String(expense.id) === id) ?? null);
+        url.searchParams.delete('expense');
+        window.history.replaceState(window.history.state, '', url);
+    }, [expenses.data]);
     const allTime = filters.month === 'all';
     const href = (changes: Partial<Filters>) => {
         const query = Object.entries({ ...filters, ...changes }).filter(
@@ -274,8 +289,103 @@ export default function ExpensesIndex({ expenses, filters, total, categories, to
                 <Pagination page={expenses} />
             </Card>
 
+            <ExpenseView
+                expense={viewing}
+                onClose={() => setViewing(null)}
+                onEdit={can_manage ? (expense) => setEditing(expense) : undefined}
+            />
             <ExpenseDialog expense={editing} categories={categories} today={today} onClose={() => setEditing(null)} />
         </AppLayout>
+    );
+}
+
+function ExpenseView({
+    expense,
+    onClose,
+    onEdit,
+}: {
+    expense: ExpenseRow | null;
+    onClose: () => void;
+    onEdit?: (expense: ExpenseRow) => void;
+}) {
+    const { t } = useLocale();
+    const shown = useRef(expense);
+    shown.current = expense ?? shown.current;
+    const current = shown.current;
+
+    return (
+        <FormDialog open={expense !== null} onClose={onClose} title={t('expenses.view')}>
+            {(close) =>
+                current && (
+                    <div className="grid gap-4">
+                        <dl className="grid gap-3 text-sm">
+                            <div className="grid gap-0.5">
+                                <dt className="text-muted">{t('expenses.name')}</dt>
+                                <dd className="font-semibold break-words">{current.title}</dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <dt className="text-muted">{t('expenses.amount')}</dt>
+                                <dd className="text-lg font-bold">
+                                    <Money value={current.amount} compact />
+                                </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <dt className="text-muted">{t('expenses.date')}</dt>
+                                <dd className="font-medium">
+                                    <Ltr>{current.spent_at}</Ltr>
+                                </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                                <dt className="text-muted">{t('expenses.category')}</dt>
+                                <dd>{current.category ? <Badge>{current.category}</Badge> : '—'}</dd>
+                            </div>
+                            {current.notes && (
+                                <div className="grid gap-0.5">
+                                    <dt className="text-muted">{t('expenses.notes')}</dt>
+                                    <dd className="break-words whitespace-pre-line">{current.notes}</dd>
+                                </div>
+                            )}
+                        </dl>
+
+                        {current.receipt && (
+                            <a href={current.receipt.url} target="_blank" rel="noopener" className="grid gap-2">
+                                {current.receipt.kind === 'image' && (
+                                    <img
+                                        src={current.receipt.url}
+                                        alt={t('expenses.receipt')}
+                                        className="max-h-64 w-full rounded-xl border border-line object-contain"
+                                    />
+                                )}
+                                <span className="inline-flex items-center gap-2 text-sm font-medium text-brand-text hover:underline">
+                                    <Paperclip aria-hidden className="size-4" />
+                                    {t('expenses.receipt_view')}
+                                </span>
+                            </a>
+                        )}
+
+                        <ActivityToggle key={current.id} url={`/expenses/${current.id}/activity`} />
+
+                        <div className="flex justify-end gap-2 border-t border-line pt-4">
+                            <Button type="button" variant="ghost" onClick={close}>
+                                {t('app.close')}
+                            </Button>
+                            {onEdit && (
+                                <Button
+                                    type="button"
+                                    icon={Pencil}
+                                    onClick={() => {
+                                        onEdit(current);
+                                        close();
+                                    }}
+                                >
+                                    {t('app.edit')}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                )
+            }
+        </FormDialog>
     );
 }
 

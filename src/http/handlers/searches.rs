@@ -125,7 +125,11 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
             .into_iter()
             .map(|expense| Hit {
                 id: expense.id,
-                href: format!("/expenses?month=all&{}", encode_query(&expense.title)),
+                href: format!(
+                    "/expenses?month=all&{}&expense={}",
+                    encode_query(&expense.title),
+                    expense.id
+                ),
                 subtitle: Some(expense.spent_at.to_string()),
                 title: expense.title,
                 amount: Some(expense.amount),

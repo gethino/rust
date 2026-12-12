@@ -6,8 +6,8 @@ use laravel::validation::invalid;
 
 use crate::activity;
 use crate::models::{
-    Customer, CustomerSnapshot, Invoice, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod, PaymentPolicy,
-    TenantUser, Unit,
+    Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
+    PaymentPolicy, TenantUser, Unit,
 };
 use crate::support::{dates, money};
 
@@ -106,13 +106,18 @@ pub async fn sell(member: &TenantUser, draft: Draft, method: PaymentMethod) -> l
 pub async fn update(member: &TenantUser, invoice: &Invoice, draft: Draft) -> laravel::Result<Invoice> {
     let (snapshot, total) = prepare(&draft).await?;
 
-    let invoice = db::transaction_with_attempts(ATTEMPTS, async |_| {
+    let (invoice, changes) = db::transaction_with_attempts(ATTEMPTS, async |_| {
         let mut invoice = locked(invoice.id).await?;
         member.authorize(InvoicePolicy::update, &invoice).await?;
         if total < invoice.amount_paid {
             invalid!(discount_amount => "below_paid");
         }
         let status = invoice.status.settled(total, invoice.amount_paid);
+        let before = InvoiceItem::query()
+            .filter(InvoiceItem::invoice_id.eq(invoice.id))
+            .get()
+            .await?;
+        let changes = changes(&invoice, &before, &draft, &snapshot, total);
 
         update!(invoice {
             customer_id: draft.customer_id,
@@ -128,11 +133,11 @@ pub async fn update(member: &TenantUser, invoice: &Invoice, draft: Draft) -> lar
         invoice.items().delete().await?;
         write_items(&invoice, &draft).await?;
 
-        Ok(invoice)
+        Ok((invoice, changes))
     })
     .await?;
 
-    activity::log("invoice.updated", Some(("invoice", invoice.id, invoice.number())), None).await;
+    activity::log_changes("invoice.updated", ("invoice", invoice.id, invoice.number()), &changes).await;
 
     Ok(invoice)
 }
@@ -273,6 +278,65 @@ async fn prepare(draft: &Draft) -> laravel::Result<(CustomerSnapshot, i64)> {
     };
 
     Ok((CustomerSnapshot::from(&customer), total))
+}
+
+/// What an edit changes, as language-neutral entries the activity timeline words and formats. Lines are paired by
+/// description, because an edit rewrites them all.
+fn changes(
+    invoice: &Invoice,
+    before: &[InvoiceItem],
+    draft: &Draft,
+    snapshot: &CustomerSnapshot,
+    total: i64,
+) -> Vec<serde_json::Value> {
+    use serde_json::{Value, json};
+
+    const LIMIT: usize = 20;
+    let note = |notes: &Option<String>| notes.as_deref().map(|text| text.chars().take(80).collect::<String>());
+    let mut changes: Vec<Value> = Vec::new();
+    let mut field = |name: &str, from: Value, to: Value| {
+        if from != to {
+            changes.push(json!({ "field": name, "from": from, "to": to }));
+        }
+    };
+
+    field("customer", json!(invoice.customer_snapshot.name), json!(snapshot.name));
+    field(
+        "issue_date",
+        json!(invoice.issue_date.to_string()),
+        json!(draft.issue_date.to_string()),
+    );
+    field(
+        "due_date",
+        json!(invoice.due_date.map(|date| date.to_string())),
+        json!(draft.due_date.map(|date| date.to_string())),
+    );
+    field("discount", json!(invoice.discount_amount), json!(draft.discount));
+    field("notes", json!(note(&invoice.notes)), json!(note(&draft.notes)));
+    field("total", json!(invoice.total_amount), json!(total));
+
+    let mut unmatched: Vec<&InvoiceItem> = before.iter().collect();
+    for line in &draft.lines {
+        let Some(at) = unmatched.iter().position(|item| item.description == line.description) else {
+            changes.push(json!({ "field": "item.added", "item": line.description, "quantity": line.quantity, "price": line.unit_price }));
+            continue;
+        };
+        let item = unmatched.remove(at);
+        for (name, from, to) in [
+            ("item.quantity", item.quantity, line.quantity),
+            ("item.price", item.unit_price, line.unit_price),
+        ] {
+            if from != to {
+                changes.push(json!({ "field": name, "item": line.description, "from": from, "to": to }));
+            }
+        }
+    }
+    for item in unmatched {
+        changes.push(json!({ "field": "item.removed", "item": item.description, "quantity": item.quantity, "price": item.unit_price }));
+    }
+
+    changes.truncate(LIMIT);
+    changes
 }
 
 async fn write_items(invoice: &Invoice, draft: &Draft) -> laravel::Result<()> {

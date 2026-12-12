@@ -117,6 +117,7 @@ async fn present(entries: Vec<Activity>) -> laravel::Result<Vec<Value>> {
                 "company": entry.tenant_id.and_then(|id| tenants.get(&id)),
                 "subjectLabel": entry.subject_label,
                 "detail": entry.detail,
+                "changes": entry.changes.as_deref().and_then(|changes| serde_json::from_str::<Value>(changes).ok()),
                 "createdAt": entry.created_at,
             })
         })

@@ -14,5 +14,7 @@ pub struct Activity {
     pub subject_id: Option<u64>,
     pub subject_label: Option<String>,
     pub detail: Option<String>,
+    /// What an edit changed, as a JSON list of `{field, from, to}`; empty for actions that change nothing.
+    pub changes: Option<String>,
     pub created_at: Timestamp,
 }

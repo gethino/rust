@@ -38,8 +38,8 @@ export function ListView({ layout, table, cards }: { layout: ListLayout; table: 
 
     return (
         <>
-            {/* Clipping (not scrolling) from lg keeps the sticky headings working against the page. */}
-            <div className="hidden overflow-x-auto md:block lg:overflow-x-clip">{table}</div>
+            {/* Clipping (not scrolling) keeps the sticky headings working against the page. */}
+            <div className="hidden overflow-x-clip md:block">{table}</div>
             <div className="grid grid-cols-1 gap-3 p-4 md:hidden">{cards}</div>
         </>
     );
@@ -74,7 +74,7 @@ export function LayoutSwitch({ layout, onChange }: { layout: ListLayout; onChang
 /** Table header and cell classes in the template's data-table style. */
 /** Headings stick under the app header (h-16) while a long list scrolls. */
 export const th =
-    'z-10 bg-canvas px-4 py-3 lg:sticky lg:top-[calc(4rem+var(--banner-h,0px))] text-xs font-semibold whitespace-nowrap text-muted shadow-[0_1px_0_var(--color-line)] dark:bg-white/5';
+    'z-10 bg-canvas px-4 py-3 sticky top-[calc(4rem+var(--banner-h,0px))] text-xs font-semibold whitespace-nowrap text-muted shadow-[0_1px_0_var(--color-line)] dark:bg-white/5';
 export const td = 'border-t border-line px-4 py-3.5 align-middle';
 
 export interface Order {

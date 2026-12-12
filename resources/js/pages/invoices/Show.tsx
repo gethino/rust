@@ -24,6 +24,7 @@ import {
     useState,
 } from 'react';
 
+import { ActionMenu } from '@/components/ActionMenu';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { FormDialog } from '@/components/FormDialog';
 import { MethodIcon } from '@/components/MethodPicker';
@@ -39,7 +40,6 @@ import {
     IconButton,
     IconLink,
     Input,
-    LinkButton,
     Ltr,
     Money,
     WhatsApp,
@@ -182,6 +182,8 @@ export default function InvoiceShow({
     useNeighbourKeys(dir === 'rtl' ? olderUrl : newerUrl, dir === 'rtl' ? newerUrl : olderUrl);
     useUpKey('/invoices');
 
+    const [emailing, setEmailing] = useState(false);
+
     return (
         <AppLayout
             title={number}
@@ -216,12 +218,6 @@ export default function InvoiceShow({
                         templates={templates}
                         defaultTemplate={default_template}
                     />
-                    <EmailButton url={email_url} defaultTo={customer_email ?? ''} />
-                    {can.update && (
-                        <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary" icon={Pencil}>
-                            {t('app.edit')}
-                        </LinkButton>
-                    )}
                     {can.finalize && (
                         <Button
                             type="button"
@@ -237,22 +233,29 @@ export default function InvoiceShow({
                             {t('invoices.finalize')}
                         </Button>
                     )}
-                    {can.cancel && (
-                        <Button
-                            type="button"
-                            variant="danger"
-                            icon={Ban}
-                            onClick={() =>
-                                confirmAction(
-                                    t('invoices.cancel_confirm', { number }),
-                                    () => post(`/invoices/${invoice.id}/cancellation`),
-                                    { confirmLabel: t('invoices.cancel'), danger: true },
-                                )
-                            }
-                        >
-                            {t('invoices.cancel')}
-                        </Button>
-                    )}
+                    <ActionMenu
+                        items={[
+                            { label: t('invoices.email'), icon: Mail, onSelect: () => setEmailing(true) },
+                            ...(can.update
+                                ? [{ label: t('app.edit'), icon: Pencil, href: `/invoices/${invoice.id}/edit` }]
+                                : []),
+                            ...(can.cancel
+                                ? [
+                                      {
+                                          label: t('invoices.cancel'),
+                                          icon: Ban,
+                                          danger: true,
+                                          onSelect: () =>
+                                              confirmAction(
+                                                  t('invoices.cancel_confirm', { number }),
+                                                  () => post(`/invoices/${invoice.id}/cancellation`),
+                                                  { confirmLabel: t('invoices.cancel'), danger: true },
+                                              ),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 </>
             }
         >
@@ -265,7 +268,7 @@ export default function InvoiceShow({
                     )}
                 </div>
 
-                <div className="grid content-start gap-4 sm:gap-6">
+                <div className="grid content-start gap-4 sm:gap-6 lg:self-start lg:sticky lg:top-[calc(5rem+var(--banner-h,0px))]">
                     <Totals invoice={invoice} />
                     {can.record_payment && invoice.balance > 0 && (
                         <RecordPayment invoice={invoice} methods={payment_methods} today={today} />
@@ -273,6 +276,12 @@ export default function InvoiceShow({
                 </div>
             </div>
 
+            <EmailDialog
+                url={email_url}
+                defaultTo={customer_email ?? ''}
+                open={emailing}
+                onClose={() => setEmailing(false)}
+            />
             <ActivityToggle rows={activity} />
         </AppLayout>
     );
@@ -751,16 +760,22 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
     );
 }
 
-function EmailButton({ url, defaultTo }: { url: string; defaultTo: string }) {
+function EmailDialog({
+    url,
+    defaultTo,
+    open,
+    onClose,
+}: {
+    url: string;
+    defaultTo: string;
+    open: boolean;
+    onClose: () => void;
+}) {
     const { t } = useLocale();
-    const [open, setOpen] = useState(false);
 
     return (
         <>
-            <Button type="button" variant="secondary" icon={Mail} onClick={() => setOpen(true)}>
-                {t('invoices.email')}
-            </Button>
-            <FormDialog open={open} onClose={() => setOpen(false)} title={t('invoices.email_title')}>
+            <FormDialog open={open} onClose={onClose} title={t('invoices.email_title')}>
                 {(close) => (
                     <Form action={url} method="post" onSuccess={close} className="grid gap-4">
                         {({ errors, processing }) => (

@@ -381,3 +381,31 @@ async fn receipts_are_only_shown_to_expense_viewers_of_the_tenant(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_expenses_history_comes_alone_for_its_dialog(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let stranger = member_with(&tenant, &[]).await?;
+
+    app.post("/expenses")
+        .acting_as(&owner)
+        .form(expense_form("10", "2026-11-20"))
+        .await
+        .assert_redirect();
+    let expense = in_tenant(&tenant, || Expense::query().first_or_fail()).await?;
+
+    let history = app
+        .get(format!("/expenses/{}/activity", expense.id))
+        .acting_as(&owner)
+        .await;
+    history.assert_ok();
+    let history: serde_json::Value = history.json();
+    assert_eq!(history[0]["action"], "expense.created");
+
+    app.get(format!("/expenses/{}/activity", expense.id))
+        .acting_as(&stranger)
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}

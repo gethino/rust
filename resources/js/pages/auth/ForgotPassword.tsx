@@ -12,7 +12,7 @@ export default function ForgotPassword() {
             <Form action="/forgot-password" method="post" className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
-                        <Field label={t('auth.username')} error={errors.username}>
+                        <Field label={t('auth.login_id')} error={errors.username}>
                             <Input
                                 name="username"
                                 dir="ltr"

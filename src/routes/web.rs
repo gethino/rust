@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     activities, companies, company, company_html_previews, company_invitations, company_logos, company_members,
-    current_tenant, customer_archives, customers, dashboard, disabled_companies, expense_receipts, expenses, exports,
-    home, impersonations, invitation_acceptances, invitation_resends, invitations, invoice_board,
+    current_tenant, customer_archives, customers, dashboard, disabled_companies, expense_activities, expense_receipts,
+    expenses, exports, home, impersonations, invitation_acceptances, invitation_resends, invitations, invoice_board,
     invoice_cancellations, invoice_emails, invoice_exports, invoice_finalizations, invoice_html, invoice_items,
     invoice_pdfs, invoice_receipts, invoices, locale, members, modules, new_passwords, password_resets,
     payment_reversals, payments, pos, pos_sales, products, report_customers, report_ledger, report_pdfs,
@@ -108,6 +108,7 @@ pub fn routes(route: &mut Router) {
             route.put("/expenses/{expense}", expenses::update);
             route.delete("/expenses/{expense}", expenses::destroy);
             route.get("/expenses/{expense}/receipt", expense_receipts::show);
+            route.get("/expenses/{expense}/activity", expense_activities::show);
 
             route.get("/reports", reports::index);
             route.get("/reports/summary", report_summary::show);

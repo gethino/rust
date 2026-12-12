@@ -3,14 +3,15 @@ use std::collections::{HashMap, HashSet};
 use laravel::console::{Console, command};
 use laravel::container::Inject;
 use laravel::db;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::models::{
-    Customer, CustomerKind, CustomerSnapshot, Invoice, InvoiceStatus, PaymentMethod, Product, Tenant, Unit, User,
+    Activity, Customer, CustomerKind, CustomerSnapshot, Invoice, InvoiceStatus, PaymentMethod, Product, Tenant,
+    TenantUser, Unit, User,
 };
 use crate::services::tenant_databases::TenantDatabases;
 use crate::support::phone;
@@ -757,4 +758,132 @@ mod tests {
             Some("2026-08-20".into())
         );
     }
+}
+
+/// One imported invoice's real origin in InvoiceShelf.
+#[derive(Deserialize)]
+struct SourceHistory {
+    /// The InvoiceShelf invoice number, such as `INV-000004`.
+    number: String,
+    /// When it was created, as an RFC 3339 UTC time.
+    created_at: String,
+    /// The creator's name in InvoiceShelf; none when it never recorded one.
+    creator_name: Option<String>,
+}
+
+/// Give imported invoices their real creator and created time, with the "created" entry in their history. Creators
+/// are matched by name against the business's members; invoices that were already given a history entry are left alone.
+#[command("import:invoiceshelf-history")]
+async fn import_invoiceshelf_history(
+    /// The business's slug.
+    slug: String,
+    /// A JSON file of `{number, created_at, creator_name}` rows, one per InvoiceShelf invoice.
+    file: String,
+    /// Show what would change without writing anything.
+    #[arg(long)]
+    dry_run: bool,
+    databases: Inject<TenantDatabases>,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let rows: Vec<SourceHistory> = serde_json::from_slice(&tokio::fs::read(&file).await?)?;
+    let tenant = Tenant::query().filter(Tenant::slug.eq(&slug)).first_or_fail().await?;
+
+    let member_ids: Vec<u64> = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(tenant.id))
+        .get()
+        .await?
+        .into_iter()
+        .map(|member| member.user_id)
+        .collect();
+    let members = User::query().filter(User::id.is_in(&member_ids)).get().await?;
+    let creator = |name: &str| {
+        let mut matches = members
+            .iter()
+            .filter(|user| user.name.eq_ignore_ascii_case(name.trim()));
+        match (matches.next(), matches.next()) {
+            (Some(user), None) => Some(user.id),
+            _ => None,
+        }
+    };
+
+    let already: HashSet<u64> = Activity::query()
+        .filter(Activity::tenant_id.eq(tenant.id) & Activity::action.eq("invoice.created"))
+        .get()
+        .await?
+        .into_iter()
+        .filter_map(|entry| entry.subject_id)
+        .collect();
+
+    let connection = databases.connect(&tenant).await?;
+    let (mut changed, mut unmatched_names, mut skipped) = (0, HashSet::new(), 0);
+
+    for row in &rows {
+        let created_at: laravel::time::Timestamp = row
+            .created_at
+            .parse()
+            .map_err(|error: laravel::time::Error| laravel::Error::msg(error.to_string()))?;
+        let user_id = row.creator_name.as_deref().and_then(|name| {
+            let found = creator(name);
+            if found.is_none() {
+                unmatched_names.insert(name.to_owned());
+            }
+            found
+        });
+
+        // Drafts are numbered INV- in InvoiceShelf and PRO- here, with the same digits.
+        let proforma = row.number.replacen("INV-", "PRO-", 1);
+        let Some(mut invoice) = db::using_connection(&connection, async {
+            Invoice::query()
+                .filter(Invoice::invoice_number.eq(&row.number) | Invoice::proforma_number.eq(&proforma))
+                .first()
+                .await
+        })
+        .await?
+        else {
+            console.line(format!("No invoice {}; skipped.", row.number));
+            skipped += 1;
+            continue;
+        };
+        if already.contains(&invoice.id) {
+            skipped += 1;
+            continue;
+        }
+        changed += 1;
+        if dry_run {
+            continue;
+        }
+
+        db::using_connection(&connection, async {
+            update!(invoice {
+                created_at,
+                created_by_user_id: user_id.unwrap_or(invoice.created_by_user_id),
+            })
+            .await
+        })
+        .await?;
+        create!(Activity {
+            tenant_id: tenant.id,
+            user_id,
+            action: "invoice.created",
+            subject_type: "invoice",
+            subject_id: invoice.id,
+            subject_label: invoice.number(),
+            created_at,
+        })
+        .await?;
+    }
+
+    console.line(format!(
+        "{changed} invoices given their history, {skipped} left as they were."
+    ));
+    for name in &unmatched_names {
+        console.line(format!(
+            "No unique member named `{name}`; those invoices keep their creator unknown."
+        ));
+    }
+    if dry_run {
+        console.line("Dry run: nothing was written.");
+    }
+
+    Ok(())
 }

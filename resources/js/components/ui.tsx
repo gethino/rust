@@ -220,7 +220,14 @@ export function Segmented({
 }
 
 export function Textarea(props: ComponentProps<'textarea'>) {
-    return <textarea rows={3} {...props} className={`${control} py-2.5 ${props.className ?? ''}`} />;
+    // One line tall to start; `field-sizing` grows it as more is typed (browsers without it keep the one line and scroll).
+    return (
+        <textarea
+            rows={1}
+            {...props}
+            className={`${control} field-sizing-content max-h-60 resize-none py-2.5 ${props.className ?? ''}`}
+        />
+    );
 }
 
 export { Select } from '@/components/Select';

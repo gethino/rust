@@ -13,7 +13,7 @@ export default function Login() {
             <Form action="/login" method="post" resetOnError={['password']} className="grid gap-4">
                 {({ errors, processing }) => (
                     <>
-                        <Field label={t('auth.username')} error={errors.username}>
+                        <Field label={t('auth.login_id')} error={errors.username}>
                             <Input
                                 name="username"
                                 dir="ltr"

@@ -26,3 +26,10 @@ Mapping and decisions
 - Line discounts (the app has none per line) move to the invoice discount; line totals stay gross.
 - Not imported, listed in `skipped.json`: payments with no invoice and zero-amount payments (14 in the 2026-12-06 run).
 - The export refuses to import (PROBLEM) when tax exists, totals/payments don't reconcile, or an id is unknown.
+- Real creators and created times: the import attributes every invoice to the importing user at import time. Afterwards run
+  `cargo run -- import:invoiceshelf-history <slug> <export-dir>/history.json [--dry-run]`. It matches creators by name against the
+  business's members (create missing members first with `tenant:add-member`), sets `created_by_user_id` and `created_at`, and adds
+  the `invoice.created` history entry. Re-running is safe: invoices that already have that entry are left alone. Invoices whose
+  creator InvoiceShelf never recorded keep the importing user as creator but show no name in their history.
+  A name that differs from the member's (InvoiceShelf's `Aiman` is the app's `Ayman`) is reported as unmatched; fix it in
+  `history.json` before the run.

@@ -10,6 +10,7 @@ pub mod customer_archives;
 pub mod customers;
 pub mod dashboard;
 pub mod disabled_companies;
+pub mod expense_activities;
 pub mod expense_receipts;
 pub mod expenses;
 pub mod exports;
