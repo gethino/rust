@@ -390,8 +390,8 @@ async fn each_report_needs_its_permission(app: Application) -> laravel::Result<(
     let clerk = member_with(&tenant, &[Permission::InvoicesView]).await?;
 
     for (member, allowed) in [
-        (&seller, ["summary", "customers"]),
-        (&accountant, ["ledger", "profit-loss"]),
+        (&seller, &["summary", "customers", "unpaid"][..]),
+        (&accountant, &["ledger", "profit-loss"][..]),
     ] {
         app.get("/reports")
             .acting_as(member)
@@ -399,7 +399,7 @@ async fn each_report_needs_its_permission(app: Application) -> laravel::Result<(
             .assert_inertia()
             .component("reports/Index");
 
-        for report in ["summary", "customers", "ledger", "profit-loss"] {
+        for report in ["summary", "customers", "unpaid", "ledger", "profit-loss"] {
             let page = app.get(format!("/reports/{report}")).acting_as(member).await;
             let pdf = app.get(format!("/reports/{report}/pdf")).acting_as(member).await;
             if allowed.contains(&report) {
@@ -430,7 +430,7 @@ async fn every_report_prints_in_arabic_and_english(app: Application) -> laravel:
         let mut tenant = Tenant::find_or_fail(tenant.id).await?;
         update!(tenant { locale }).await?;
 
-        for report in ["summary", "customers", "ledger", "profit-loss"] {
+        for report in ["summary", "customers", "unpaid", "ledger", "profit-loss"] {
             for period in ["", "?period=year&year=2026"] {
                 let response = app
                     .get(format!("/reports/{report}/pdf{period}"))
@@ -452,6 +452,33 @@ async fn every_report_prints_in_arabic_and_english(app: Application) -> laravel:
             "content-disposition",
             "inline; filename=\"ledger-2026-11-02_2026-11-20.pdf\"",
         );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_unpaid_report_lists_what_is_still_owed_by_age(app: Application) -> laravel::Result<()> {
+    let (_, owner) = november(&app).await?;
+
+    app.get("/reports/unpaid")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .component("reports/Unpaid")
+        .has_count("rows", 1)
+        .satisfies("rows.0", |row: serde_json::Value| {
+            row["customer"] == "Alpha"
+                && row["issue_date"] == "2026-11-01"
+                && row["total"] == 100_000
+                && row["paid"] == 40_000
+                && row["balance"] == 60_000
+                && row["days_overdue"] == 19
+                && row["age"] == "days1_to30"
+        })
+        .satisfies("ages", |ages: serde_json::Value| {
+            ages[0]["balance"] == 0 && ages[1]["balance"] == 60_000 && ages[1]["count"] == 1 && ages[3]["count"] == 0
+        })
+        .equals("balance", json!(60_000));
 
     Ok(())
 }

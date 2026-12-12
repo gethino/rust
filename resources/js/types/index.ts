@@ -156,7 +156,7 @@ export interface ExpenseRow {
 
 export type PeriodKind = 'month' | 'year' | 'custom';
 
-export type ReportKind = 'summary' | 'customers' | 'ledger' | 'profit-loss';
+export type ReportKind = 'summary' | 'customers' | 'unpaid' | 'ledger' | 'profit-loss';
 
 /** The period a report covers, as the server resolved it (the picker reads its state from this). */
 export interface Period {

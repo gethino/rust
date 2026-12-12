@@ -47,6 +47,7 @@ pub mod report_ledger;
 pub mod report_pdfs;
 pub mod report_profit_loss;
 pub mod report_summary;
+pub mod report_unpaid;
 pub mod reports;
 pub mod roles;
 pub mod searches;

@@ -9,8 +9,8 @@ use crate::http::handlers::{
     invoice_cancellations, invoice_emails, invoice_exports, invoice_finalizations, invoice_html, invoice_items,
     invoice_pdfs, invoice_receipts, invoices, locale, members, modules, new_passwords, password_resets,
     payment_reversals, payments, pos, pos_sales, products, register_closures, register_pdfs, registers,
-    report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, reports, roles, searches,
-    sessions, settings, units, user_passwords, user_profiles, waitlist_entries,
+    report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, report_unpaid, reports, roles,
+    searches, sessions, settings, units, user_passwords, user_profiles, waitlist_entries,
 };
 use crate::http::middleware::{require_super_admin, resolve_tenant};
 
@@ -120,6 +120,7 @@ pub fn routes(route: &mut Router) {
             route.get("/reports", reports::index);
             route.get("/reports/summary", report_summary::show);
             route.get("/reports/customers", report_customers::show);
+            route.get("/reports/unpaid", report_unpaid::show);
             route.get("/reports/ledger", report_ledger::show);
             route.get("/reports/profit-loss", report_profit_loss::show);
             route.get("/reports/{report}/pdf", report_pdfs::show);

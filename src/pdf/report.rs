@@ -146,6 +146,14 @@ pub struct ReportLabels {
     pub count: &'static str,
     pub note: &'static str,
     pub reversed: &'static str,
+    pub unpaid: &'static str,
+    pub as_of: &'static str,
+    pub not_due: &'static str,
+    pub overdue_1_30: &'static str,
+    pub overdue_31_60: &'static str,
+    pub overdue_60_plus: &'static str,
+    pub due: &'static str,
+    pub days_overdue: &'static str,
     #[serde(skip)]
     methods: [&'static str; 4],
 }
@@ -227,6 +235,14 @@ static ARABIC: ReportLabels = ReportLabels {
     count: "العدد",
     note: "ملاحظة",
     reversed: "معكوسة",
+    unpaid: "الفواتير غير المدفوعة",
+    as_of: "حتى تاريخ",
+    not_due: "لم يحن موعدها",
+    overdue_1_30: "متأخرة 1–30 يومًا",
+    overdue_31_60: "متأخرة 31–60 يومًا",
+    overdue_60_plus: "متأخرة أكثر من 60 يومًا",
+    due: "الاستحقاق",
+    days_overdue: "أيام التأخير",
     methods: ["نقدًا", "تحويل مصرفي", "صك", "بطاقة"],
 };
 
@@ -289,6 +305,14 @@ static ENGLISH: ReportLabels = ReportLabels {
     count: "Count",
     note: "Note",
     reversed: "Reversed",
+    unpaid: "Unpaid invoices",
+    as_of: "As of",
+    not_due: "Not yet due",
+    overdue_1_30: "1–30 days overdue",
+    overdue_31_60: "31–60 days overdue",
+    overdue_60_plus: "Over 60 days overdue",
+    due: "Due",
+    days_overdue: "Days overdue",
     methods: ["Cash", "Bank transfer", "Cheque", "Card"],
 };
 
