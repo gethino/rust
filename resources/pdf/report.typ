@@ -88,7 +88,7 @@
   align(end, {
     text(size: 18pt, weight: "semibold", report.title)
     v(-4pt)
-    text(size: 10.5pt, fill: muted, [#words.period: #report.period_label])
+    text(size: 10.5pt, fill: muted, [#report.period_caption: #report.period_label])
   }),
 )
 

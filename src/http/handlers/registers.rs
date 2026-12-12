@@ -9,7 +9,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::actions::registers as actions;
-use crate::models::{Invoice, Payment, PaymentMethod, Permission, Register, RegisterPolicy, TenantUser, User};
+use crate::models::{Permission, Register, RegisterPolicy, TenantUser, User};
 use crate::support::dates;
 use crate::support::money;
 use crate::support::period::parse_month;
@@ -155,53 +155,12 @@ pub async fn store(Valid(form): Valid<OpenRegister>) -> laravel::Result<Redirect
     Ok(Redirect::to("/pos"))
 }
 
-#[derive(Serialize)]
-struct SaleRow {
-    payment_id: u64,
-    invoice_id: u64,
-    invoice_number: String,
-    method: PaymentMethod,
-    amount: i64,
-    paid_at: Timestamp,
-    reversed: bool,
-}
-
 pub async fn show(register: Register) -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
     member.authorize(RegisterPolicy::view, &register).await?;
 
-    let payments = Payment::query()
-        .filter(Payment::register_id.eq(register.id))
-        .with(Payment::invoice)
-        .order_by(Payment::id)
-        .get()
-        .await?;
-    let sales: Vec<SaleRow> = payments
-        .iter()
-        .map(|payment| {
-            let invoice: &Invoice = &payment.invoice;
-
-            SaleRow {
-                payment_id: payment.id,
-                invoice_id: invoice.id,
-                invoice_number: invoice.number().to_owned(),
-                method: payment.method,
-                amount: payment.amount,
-                paid_at: payment.created_at,
-                reversed: payment.reversed_at.is_some(),
-            }
-        })
-        .collect();
-
-    let live = if register.is_open() {
-        Some(actions::summary(&register).await?)
-    } else {
-        None
-    };
-    let (totals, expected_cash) = match (&live, &register.totals) {
-        (Some(summary), _) => (Some(summary.totals.clone()), Some(summary.expected_cash)),
-        (None, totals) => (totals.clone(), register.expected_cash),
-    };
+    let sales = actions::sales(&register).await?;
+    let summary = actions::figures(&register).await?;
     let ids = [Some(register.cashier_user_id), register.closed_by_user_id]
         .into_iter()
         .flatten()
@@ -213,8 +172,8 @@ pub async fn show(register: Register) -> laravel::Result<Page> {
         props! {
             register => RegisterRow::new(&register, &names),
             closed_by => register.closed_by_user_id.and_then(|id| names.get(&id)),
-            totals,
-            expected_cash,
+            totals => summary.totals,
+            expected_cash => summary.expected_cash,
             count_breakdown => &register.count_breakdown,
             note => &register.note,
             sales,

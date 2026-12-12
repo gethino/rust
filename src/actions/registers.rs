@@ -1,7 +1,9 @@
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{create, update};
+use laravel::time::Timestamp;
 use laravel::validation::invalid;
+use serde::Serialize;
 
 use crate::activity;
 use crate::models::{
@@ -15,6 +17,18 @@ const ATTEMPTS: u32 = 5;
 pub struct Summary {
     pub totals: Totals,
     pub expected_cash: i64,
+}
+
+/// One payment taken into a register, with the invoice it paid.
+#[derive(Serialize)]
+pub struct Sale {
+    pub payment_id: u64,
+    pub invoice_id: u64,
+    pub invoice_number: String,
+    pub method: PaymentMethod,
+    pub amount: i64,
+    pub paid_at: Timestamp,
+    pub reversed: bool,
 }
 
 /// What the cashier counted: one total, or a count of each denomination.
@@ -158,4 +172,35 @@ pub async fn close(
     .await;
 
     Ok(register)
+}
+
+pub async fn sales(register: &Register) -> laravel::Result<Vec<Sale>> {
+    Ok(Payment::query()
+        .filter(Payment::register_id.eq(register.id))
+        .with(Payment::invoice)
+        .order_by(Payment::id)
+        .get()
+        .await?
+        .iter()
+        .map(|payment| Sale {
+            payment_id: payment.id,
+            invoice_id: payment.invoice.id,
+            invoice_number: payment.invoice.number().to_owned(),
+            method: payment.method,
+            amount: payment.amount,
+            paid_at: payment.created_at,
+            reversed: payment.reversed_at.is_some(),
+        })
+        .collect())
+}
+
+/// What the register took and should hold: live while it is open, frozen once it is closed.
+pub async fn figures(register: &Register) -> laravel::Result<Summary> {
+    match (&register.totals, register.expected_cash) {
+        (Some(totals), Some(expected_cash)) if !register.is_open() => Ok(Summary {
+            totals: totals.clone(),
+            expected_cash,
+        }),
+        _ => summary(register).await,
+    }
 }

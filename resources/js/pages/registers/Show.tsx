@@ -1,9 +1,9 @@
 import { Link } from '@inertiajs/react';
-import { Landmark, Lock } from 'lucide-react';
+import { Landmark, Lock, Printer } from 'lucide-react';
 
 import { Difference } from '@/components/RegisterFigures';
 import { td, th } from '@/components/ListView';
-import { Badge, Card, EmptyState, LinkButton, Ltr, Money } from '@/components/ui';
+import { AnchorButton, Badge, Card, EmptyState, LinkButton, Ltr, Money } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
@@ -48,11 +48,22 @@ export default function ShowRegister({ register, closed_by, totals, expected_cas
             title={`${t('registers.one')} #${register.id}`}
             subtitle={register.cashier ?? undefined}
             actions={
-                can_close && (
-                    <LinkButton href={`/registers/${register.id}/closure`} icon={Lock}>
-                        {t('registers.close_button')}
-                    </LinkButton>
-                )
+                <>
+                    <AnchorButton
+                        href={`/registers/${register.id}/pdf`}
+                        target="_blank"
+                        rel="noreferrer"
+                        variant="secondary"
+                        icon={Printer}
+                    >
+                        {t('registers.print_report')}
+                    </AnchorButton>
+                    {can_close && (
+                        <LinkButton href={`/registers/${register.id}/closure`} icon={Lock}>
+                            {t('registers.close_button')}
+                        </LinkButton>
+                    )}
+                </>
             }
         >
             <Card

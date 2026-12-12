@@ -40,6 +40,7 @@ pub mod pos;
 pub mod pos_sales;
 pub mod products;
 pub mod register_closures;
+pub mod register_pdfs;
 pub mod registers;
 pub mod report_customers;
 pub mod report_ledger;

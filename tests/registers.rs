@@ -1,4 +1,4 @@
-use app::models::{CountMode, Module, OWNER, Payment, PaymentMethod, Permission, Product, Register, Tenant};
+use app::models::{CountMode, Locale, Module, OWNER, Payment, PaymentMethod, Permission, Product, Register, Tenant};
 use app::testing::{enable_module, in_tenant, member_of_new_tenant, member_with};
 use laravel::db::Json;
 use laravel::model::{create, update};
@@ -252,6 +252,69 @@ async fn cashiers_see_their_own_registers_and_managers_see_all(app: Application)
         .json(json!({ "counted_cash": "0" }))
         .await
         .assert_redirect();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_end_of_day_report_prints_for_open_and_closed_registers(app: Application) -> laravel::Result<()> {
+    let (mut tenant, owner, product) = shop().await?;
+    accept_cards(&tenant).await?;
+    let other = member_with(&tenant, &[Permission::PosSell]).await?;
+    let manager = member_with(&tenant, &[Permission::RegistersManage]).await?;
+
+    app.post("/registers")
+        .acting_as(&owner)
+        .json(json!({ "opening_float": "50" }))
+        .await
+        .assert_redirect();
+    for method in ["cash", "card"] {
+        app.post("/pos/sales")
+            .acting_as(&owner)
+            .json(sale(&product, method))
+            .await
+            .assert_redirect();
+    }
+    let [register] = registers(&tenant).await?.try_into().unwrap();
+
+    for locale in [Locale::Ar, Locale::En] {
+        update!(tenant { locale }).await?;
+
+        let response = app
+            .get(format!("/registers/{}/pdf", register.id))
+            .acting_as(&owner)
+            .await;
+        response
+            .assert_ok()
+            .assert_header("content-type", "application/pdf")
+            .assert_header(
+                "content-disposition",
+                &format!("inline; filename=\"register-{}.pdf\"", register.id),
+            );
+        assert!(response.text().starts_with("%PDF"), "open {locale:?}");
+    }
+
+    app.post(format!("/registers/{}/closure", register.id))
+        .acting_as(&owner)
+        .json(json!({ "counted_cash": "74", "note": "Short by a coin" }))
+        .await
+        .assert_redirect();
+
+    for locale in [Locale::Ar, Locale::En] {
+        update!(tenant { locale }).await?;
+
+        let response = app
+            .get(format!("/registers/{}/pdf", register.id))
+            .acting_as(&manager)
+            .await;
+        response.assert_ok();
+        assert!(response.text().starts_with("%PDF"), "closed {locale:?}");
+    }
+
+    app.get(format!("/registers/{}/pdf", register.id))
+        .acting_as(&other)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }
