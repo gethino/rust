@@ -118,11 +118,18 @@ pub async fn index(Query(mut filters): Query<ExpenseFilters>) -> laravel::Result
     };
     let category = filters.category.trim();
     let term = filters.q.trim();
+    let authors = if term.is_empty() {
+        Vec::new()
+    } else {
+        TenantUser::ids_named(member.tenant_id, term).await?
+    };
 
     let matching = Expense::query()
         .filter(month.map(|first| Expense::spent_at.ge(first) & Expense::spent_at.le(first.last_of_month())))
         .filter((!category.is_empty()).then(|| Expense::category.eq(category)))
-        .filter((!term.is_empty()).then(|| Expense::title.contains(term) | Expense::notes.contains(term)));
+        .filter((!term.is_empty()).then(|| {
+            Expense::title.contains(term) | Expense::notes.contains(term) | Expense::created_by_user_id.is_in(&authors)
+        }));
     let total = matching.sum::<i64>(Expense::amount).await?.unwrap_or(0);
     let ordered = match (
         filters.sort.unwrap_or(ExpenseSort::Date),

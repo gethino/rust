@@ -40,11 +40,14 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
         return Ok(Json(results));
     }
 
+    let authors = TenantUser::ids_named(member.tenant_id, term).await?;
+
     if member.can_do(Permission::InvoicesView) {
         let matches = Invoice::proforma_number.contains(term)
             | Invoice::invoice_number.contains(term)
             | Invoice::customer_snapshot.path("name").contains(term)
-            | Invoice::customer_snapshot.path("company_name").contains(term);
+            | Invoice::customer_snapshot.path("company_name").contains(term)
+            | Invoice::created_by_user_id.is_in(&authors);
         let invoices = Invoice::query()
             .filter(matches)
             .order_by(Invoice::issue_date.desc())
@@ -115,7 +118,11 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
 
     if member.can_do(Permission::ExpensesView) {
         let expenses = Expense::query()
-            .filter(Expense::title.contains(term) | Expense::notes.contains(term))
+            .filter(
+                Expense::title.contains(term)
+                    | Expense::notes.contains(term)
+                    | Expense::created_by_user_id.is_in(&authors),
+            )
             .order_by(Expense::spent_at.desc())
             .order_by(Expense::id.desc())
             .limit(PER_KIND)
