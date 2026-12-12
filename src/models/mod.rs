@@ -5,6 +5,7 @@ mod export;
 mod invoice;
 mod payment;
 mod product;
+mod register;
 mod role;
 mod tenant;
 mod tenant_invitation;
@@ -20,6 +21,9 @@ pub use export::{Export, ExportFormat, ExportPolicy, ExportStatus};
 pub use invoice::{CustomerSnapshot, Invoice, InvoiceFactory, InvoiceItem, InvoicePolicy, InvoiceStatus, StatusFilter};
 pub use payment::{Payment, PaymentMethod, PaymentPolicy};
 pub use product::{Product, ProductFactory, ProductPolicy, ProductType};
+pub use register::{
+    CountBreakdown, CountMode, DENOMINATIONS, MethodTotal, Register, RegisterFactory, RegisterPolicy, Totals,
+};
 pub use role::{OWNER, Permission, Role, RoleFactory, RolePolicy};
 pub use tenant::{Locale, Module, Tenant, TenantFactory, TenantPolicy};
 pub use tenant_invitation::{InvitationPolicy, TenantInvitation, TenantInvitationFactory};

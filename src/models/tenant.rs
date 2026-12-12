@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{PaymentMethod, Permission, TenantUser};
+use crate::models::{CountMode, PaymentMethod, Permission, TenantUser};
 use crate::pdf::PdfTemplate;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Enum)]
@@ -64,6 +64,8 @@ pub struct Tenant {
     /// Besides cash, which the point of sale always accepts.
     #[default]
     pub pos_payment_methods: Json<Vec<PaymentMethod>>,
+    #[default]
+    pub register_count_mode: CountMode,
 }
 
 impl Tenant {

@@ -39,6 +39,8 @@ pub mod payments;
 pub mod pos;
 pub mod pos_sales;
 pub mod products;
+pub mod register_closures;
+pub mod registers;
 pub mod report_customers;
 pub mod report_ledger;
 pub mod report_pdfs;

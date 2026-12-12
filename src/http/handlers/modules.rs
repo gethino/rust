@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::activity;
-use crate::models::{Module, PaymentMethod, TenantPolicy, TenantUser};
+use crate::models::{CountMode, Module, PaymentMethod, TenantPolicy, TenantUser};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -14,6 +14,7 @@ pub struct ModulesForm {
     modules: Vec<Module>,
     #[serde(default)]
     pos_payment_methods: Vec<PaymentMethod>,
+    register_count_mode: Option<CountMode>,
 }
 
 #[derive(Serialize)]
@@ -42,6 +43,7 @@ pub async fn index() -> laravel::Result<Page> {
             modules,
             payment_methods => PaymentMethod::ALL,
             pos_payment_methods => tenant.pos_methods(),
+            register_count_mode => tenant.register_count_mode,
         },
     ))
 }
@@ -63,9 +65,14 @@ pub async fn update(Valid(form): Valid<ModulesForm>) -> laravel::Result<Redirect
     } else {
         tenant.pos_payment_methods.0.clone()
     };
+    let register_count_mode = match form.register_count_mode {
+        Some(mode) if tenant.modules_available.contains(&Module::Pos) => mode,
+        _ => tenant.register_count_mode,
+    };
     save!(tenant {
         modules_enabled: Json(enabled),
         pos_payment_methods: Json(pos_payment_methods),
+        register_count_mode: register_count_mode,
     })
     .await?;
     activity::log("company.modules_updated", None, None).await;

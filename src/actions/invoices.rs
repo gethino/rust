@@ -7,7 +7,7 @@ use laravel::validation::invalid;
 use crate::activity;
 use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
-    PaymentPolicy, TenantUser, Unit,
+    PaymentPolicy, Register, TenantUser, Unit,
 };
 use crate::support::{dates, money};
 
@@ -53,6 +53,7 @@ pub struct NewPayment {
     pub paid_at: Date,
     pub method: PaymentMethod,
     pub reference: Option<String>,
+    pub register_id: Option<u64>,
 }
 
 /// SQLite has one writer, and a transaction that read before another one committed must start over.
@@ -89,7 +90,12 @@ pub async fn create(member: &TenantUser, draft: Draft) -> laravel::Result<Invoic
 }
 
 /// A counter sale: an invoice created, finalized and paid in full in one step.
-pub async fn sell(member: &TenantUser, draft: Draft, method: PaymentMethod) -> laravel::Result<Invoice> {
+pub async fn sell(
+    member: &TenantUser,
+    register: &Register,
+    draft: Draft,
+    method: PaymentMethod,
+) -> laravel::Result<Invoice> {
     let invoice = create(member, draft).await?;
     let invoice = finalize(member, &invoice).await?;
     let payment = NewPayment {
@@ -97,6 +103,7 @@ pub async fn sell(member: &TenantUser, draft: Draft, method: PaymentMethod) -> l
         paid_at: dates::today(),
         method,
         reference: None,
+        register_id: Some(register.id),
     };
 
     record_payment(member, &invoice, payment).await
@@ -212,6 +219,7 @@ pub async fn record_payment(member: &TenantUser, invoice: &Invoice, payment: New
             paid_at: payment.paid_at,
             method: payment.method,
             reference: payment.reference.as_deref(),
+            register_id: payment.register_id,
             created_by_user_id: member.user_id,
         })
         .await?;

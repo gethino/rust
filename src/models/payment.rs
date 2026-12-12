@@ -34,6 +34,8 @@ pub struct Payment {
     pub created_by_user_id: u64,
     pub reversed_at: Option<Timestamp>,
     pub reversed_by_user_id: Option<u64>,
+    /// The cashier's register a point-of-sale payment was taken into; none for any other payment.
+    pub register_id: Option<u64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

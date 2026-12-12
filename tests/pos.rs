@@ -1,7 +1,8 @@
+use app::actions::registers;
 use app::models::{
     Customer, Invoice, InvoiceStatus, Module, OWNER, Payment, PaymentMethod, Permission, Product, Tenant,
 };
-use app::testing::{enable_module, in_tenant, member_of_new_tenant, member_with};
+use app::testing::{enable_module, in_tenant, member, member_of_new_tenant, member_with};
 use laravel::db::Json;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -14,6 +15,8 @@ async fn shop() -> laravel::Result<(Tenant, app::models::User, Product)> {
         || create!(Product::factory() { name: "Tiles", default_price: 12_500 }),
     )
     .await?;
+    let cashier = member(&tenant, &owner).await?;
+    in_tenant(&tenant, || registers::open(&cashier, 0)).await?;
 
     Ok((tenant, owner, product))
 }

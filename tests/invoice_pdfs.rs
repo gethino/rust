@@ -28,6 +28,7 @@ async fn invoices_in_every_status(tenant: &Tenant, user: &User) -> laravel::Resu
                 paid_at: dates::today(),
                 method: PaymentMethod::Cash,
                 reference: None,
+                register_id: None,
             },
         )
         .await?;

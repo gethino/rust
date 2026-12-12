@@ -5,6 +5,7 @@ import {
     ChevronLeft,
     ChevronsUpDown,
     History,
+    Landmark,
     Languages,
     LayoutDashboard,
     ListChecks,
@@ -58,6 +59,12 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
         label: 'app.sales',
         items: [
             { href: '/pos', label: 'app.pos', icon: ShoppingCart, permission: 'pos.sell' },
+            {
+                href: '/registers',
+                label: 'app.registers',
+                icon: Landmark,
+                permission: ['pos.sell', 'registers.manage'],
+            },
             { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
