@@ -4,9 +4,12 @@ import { Landmark, Lock, Printer } from 'lucide-react';
 import { Difference } from '@/components/RegisterFigures';
 import { td, th } from '@/components/ListView';
 import { AnchorButton, Badge, Card, EmptyState, LinkButton, Ltr, Money } from '@/components/ui';
+import { Denomination } from '@/components/Denomination';
+import { PosTabs } from '@/components/PosTabs';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
+import { formatMoney } from '@/lib/money';
 import type { PaymentMethod, RegisterRow, RegisterTotals } from '@/types';
 
 interface Sale {
@@ -39,7 +42,16 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
     );
 }
 
-export default function ShowRegister({ register, closed_by, totals, expected_cash, note, sales, can_close }: Props) {
+export default function ShowRegister({
+    register,
+    closed_by,
+    totals,
+    expected_cash,
+    count_breakdown,
+    note,
+    sales,
+    can_close,
+}: Props) {
     const { t, locale } = useLocale();
     const isOpen = register.closed_at === null;
 
@@ -66,6 +78,7 @@ export default function ShowRegister({ register, closed_by, totals, expected_cas
                 </>
             }
         >
+            <PosTabs />
             <Card
                 actions={
                     <Badge tone={isOpen ? 'info' : 'gray'}>
@@ -114,6 +127,26 @@ export default function ShowRegister({ register, closed_by, totals, expected_cas
                                 </span>
                             </li>
                         ))}
+                    </ul>
+                </Card>
+            )}
+
+            {count_breakdown && count_breakdown.some(([, count]) => count > 0) && (
+                <Card title={t('registers.count_each')}>
+                    <ul className="grid gap-2 text-sm">
+                        {count_breakdown
+                            .filter(([, count]) => count > 0)
+                            .map(([denomination, count]) => (
+                                <li key={denomination} className="flex items-center justify-between gap-3">
+                                    <span className="flex items-center gap-3 font-medium">
+                                        <Denomination value={denomination} />
+                                        <Ltr>{formatMoney(denomination, true)}</Ltr>
+                                    </span>
+                                    <span className="text-muted">
+                                        <Ltr>× {count}</Ltr>
+                                    </span>
+                                </li>
+                            ))}
                     </ul>
                 </Card>
             )}

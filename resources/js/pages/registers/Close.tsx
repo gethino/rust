@@ -3,6 +3,8 @@ import { Banknote, Check } from 'lucide-react';
 
 import { Difference } from '@/components/RegisterFigures';
 import { Button, Card, Field, Ltr, Money, MoneyInput, Textarea } from '@/components/ui';
+import { Denomination } from '@/components/Denomination';
+import { PosTabs } from '@/components/PosTabs';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMoney, parseMilli } from '@/lib/money';
@@ -48,6 +50,7 @@ export default function CloseRegister({ register, totals, expected_cash, count_m
 
     return (
         <AppLayout title={t('registers.close_title')} subtitle={t('registers.close_subtitle')}>
+            <PosTabs />
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Card title={t('registers.expected')} icon={Banknote}>
                     <dl className="grid gap-2 text-sm">
@@ -108,7 +111,8 @@ export default function CloseRegister({ register, totals, expected_cash, count_m
                                 <ul className="grid gap-2">
                                     {denominations.map((denomination, index) => (
                                         <li key={denomination} className="flex items-center justify-between gap-3">
-                                            <span className="font-medium">
+                                            <span className="flex items-center gap-3 font-medium">
+                                                <Denomination value={denomination} />
                                                 <Ltr>{formatMoney(denomination, true)}</Ltr>
                                             </span>
                                             <input

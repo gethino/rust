@@ -6,6 +6,7 @@ import { StepLink } from '@/components/PeriodPicker';
 import { Difference } from '@/components/RegisterFigures';
 import { Row, td, th } from '@/components/ListView';
 import { Badge, Card, EmptyState, Ltr, Money, Select } from '@/components/ui';
+import { PosTabs } from '@/components/PosTabs';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime, formatMonth, shiftMonth } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
@@ -28,6 +29,7 @@ export default function RegistersIndex({ registers, filters, cashiers }: Props) 
 
     return (
         <AppLayout title={t('registers.title')} subtitle={t('registers.subtitle')}>
+            <PosTabs />
             <Card>
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">

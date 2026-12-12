@@ -5,7 +5,6 @@ import {
     ChevronLeft,
     ChevronsUpDown,
     History,
-    Landmark,
     Languages,
     LayoutDashboard,
     ListChecks,
@@ -41,6 +40,8 @@ interface NavItem {
     icon: LucideIcon;
     /** Shown when the member has this permission, or any of a list. */
     permission?: Permission | Permission[];
+    /** Another path prefix that keeps this item highlighted, for screens that live inside it. */
+    also?: string;
     /** Shown only to platform super admins. */
     superAdmin?: boolean;
 }
@@ -58,13 +59,7 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
     {
         label: 'app.sales',
         items: [
-            { href: '/pos', label: 'app.pos', icon: ShoppingCart, permission: 'pos.sell' },
-            {
-                href: '/registers',
-                label: 'app.registers',
-                icon: Landmark,
-                permission: ['pos.sell', 'registers.manage'],
-            },
+            { href: '/pos', label: 'app.pos', icon: ShoppingCart, permission: 'pos.sell', also: '/registers' },
             { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
@@ -222,7 +217,7 @@ function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; c
                             </p>
                         )}
                         {group.items.map((item) => {
-                            const active = isActive(item.href);
+                            const active = isActive(item.href) || (item.also !== undefined && isActive(item.also));
 
                             return (
                                 <Link

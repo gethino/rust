@@ -21,6 +21,7 @@ import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
 import { MethodIcon } from '@/components/MethodPicker';
+import { PosTabs } from '@/components/PosTabs';
 import {
     Button,
     Card,
@@ -213,6 +214,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
     if (!register) {
         return (
             <AppLayout foldSidebar title={t('pos.title')} subtitle={t('pos.subtitle')}>
+                <PosTabs />
                 <OpenRegister suggestedFloat={suggested_float} />
             </AppLayout>
         );
@@ -231,6 +233,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
                 />
             }
         >
+            <PosTabs />
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
                 <Link href={`/registers/${register.id}`} className="text-muted hover:text-brand-text">
                     {t('registers.since', { time: formatTime(register.opened_at, locale) })}
