@@ -34,6 +34,7 @@ import {
     Phone,
 } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { formatTime } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
 import { beep, useSound } from '@/lib/beep';
 import { formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
@@ -93,7 +94,7 @@ function OpenRegister({ suggestedFloat }: { suggestedFloat: number }) {
 }
 
 export default function Pos({ customers, products, walk_in_id, payment_methods, register, suggested_float }: Props) {
-    const { t, tMessage } = useLocale();
+    const { t, tMessage, locale } = useLocale();
     const { flash, props } = usePage();
     const errors = props.errors as Record<string, string | undefined>;
     const [search, setSearch] = useState('');
@@ -232,7 +233,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
         >
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
                 <Link href={`/registers/${register.id}`} className="text-muted hover:text-brand-text">
-                    {t('registers.since', { time: register.opened_at.slice(11, 16) })}
+                    {t('registers.since', { time: formatTime(register.opened_at, locale) })}
                 </Link>
                 <LinkButton href={`/registers/${register.id}/closure`} variant="secondary" icon={Lock}>
                     {t('registers.close_button')}

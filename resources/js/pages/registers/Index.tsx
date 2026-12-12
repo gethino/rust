@@ -7,7 +7,7 @@ import { Difference } from '@/components/RegisterFigures';
 import { Row, td, th } from '@/components/ListView';
 import { Badge, Card, EmptyState, Ltr, Money, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { formatMonth, shiftMonth } from '@/lib/dates';
+import { formatDateTime, formatMonth, shiftMonth } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
 import type { Paginator, RegisterRow } from '@/types';
 
@@ -68,7 +68,7 @@ export default function RegistersIndex({ registers, filters, cashiers }: Props) 
                 {registers.data.length === 0 ? (
                     <EmptyState icon={Landmark}>{t('registers.empty')}</EmptyState>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-clip">
                         <table className="w-full text-sm">
                             <thead>
                                 <tr>
@@ -83,7 +83,7 @@ export default function RegistersIndex({ registers, filters, cashiers }: Props) 
                                 {registers.data.map((register) => (
                                     <Row key={register.id} href={`/registers/${register.id}`}>
                                         <td className={`${td} whitespace-nowrap`}>
-                                            <Ltr>{register.opened_at.slice(0, 16).replace('T', ' ')}</Ltr>
+                                            <Ltr>{formatDateTime(register.opened_at, locale)}</Ltr>
                                         </td>
                                         <td className={td}>{register.cashier ?? '—'}</td>
                                         <td className={`${td} text-end whitespace-nowrap`}>

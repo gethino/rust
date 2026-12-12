@@ -5,6 +5,7 @@ import { Difference } from '@/components/RegisterFigures';
 import { td, th } from '@/components/ListView';
 import { Badge, Card, EmptyState, LinkButton, Ltr, Money } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { formatDateTime } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
 import type { PaymentMethod, RegisterRow, RegisterTotals } from '@/types';
 
@@ -39,12 +40,12 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
 }
 
 export default function ShowRegister({ register, closed_by, totals, expected_cash, note, sales, can_close }: Props) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const isOpen = register.closed_at === null;
 
     return (
         <AppLayout
-            title={`${t('registers.title')} #${register.id}`}
+            title={`${t('registers.one')} #${register.id}`}
             subtitle={register.cashier ?? undefined}
             actions={
                 can_close && (
@@ -55,8 +56,6 @@ export default function ShowRegister({ register, closed_by, totals, expected_cas
             }
         >
             <Card
-                title={t('registers.title')}
-                icon={Landmark}
                 actions={
                     <Badge tone={isOpen ? 'info' : 'gray'}>
                         {isOpen ? t('registers.status_open') : t('registers.status_closed')}
@@ -78,11 +77,11 @@ export default function ShowRegister({ register, closed_by, totals, expected_cas
                     </Figure>
                 </dl>
                 <p className="mt-4 text-sm text-muted">
-                    {t('registers.opened')}: <Ltr>{register.opened_at.slice(0, 16).replace('T', ' ')}</Ltr>
+                    {t('registers.opened')}: <Ltr>{formatDateTime(register.opened_at, locale)}</Ltr>
                     {register.closed_at && (
                         <>
                             {' · '}
-                            {t('registers.closed')}: <Ltr>{register.closed_at.slice(0, 16).replace('T', ' ')}</Ltr>
+                            {t('registers.closed')}: <Ltr>{formatDateTime(register.closed_at, locale)}</Ltr>
                             {closed_by && ` · ${t('registers.closed_by', { name: closed_by })}`}
                         </>
                     )}
@@ -112,7 +111,7 @@ export default function ShowRegister({ register, closed_by, totals, expected_cas
                 {sales.length === 0 ? (
                     <EmptyState icon={Landmark}>{t('registers.no_sales')}</EmptyState>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-clip">
                         <table className="w-full text-sm">
                             <thead>
                                 <tr>
