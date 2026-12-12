@@ -12,8 +12,8 @@ use crate::activity;
 use crate::http::handlers::invoices::InvoiceRow;
 use crate::http::handlers::{activities, exports};
 use crate::models::{
-    Customer, CustomerKind, CustomerPolicy, Export, ExportFormat, ExportPolicy, ExportStatus, Invoice, InvoiceStatus,
-    Permission, StatusFilter, TenantUser,
+    Activity, Customer, CustomerKind, CustomerPolicy, Export, ExportFormat, ExportPolicy, ExportStatus, Invoice,
+    InvoiceStatus, Permission, StatusFilter, TenantUser,
 };
 use crate::pdf::PdfTemplate;
 use crate::support::phone::{self, Phone};
@@ -105,8 +105,15 @@ pub async fn index(Query(filters): Query<CustomerFilters>) -> laravel::Result<Pa
 
     let term = filters.q.trim();
     let digits = phone::search_digits(term);
+    let authors = if term.is_empty() {
+        Vec::new()
+    } else {
+        TenantUser::ids_named(member.tenant_id, term).await?
+    };
+    let added = Activity::created_by(member.tenant_id, "customer", &authors).await?;
     let matches = (!term.is_empty()).then(|| {
-        let by_name = Customer::name.contains(term) | Customer::company_name.contains(term);
+        let by_name =
+            Customer::name.contains(term) | Customer::company_name.contains(term) | Customer::id.is_in(&added);
         if digits.len() >= 3 {
             by_name | Customer::phone.contains(&digits)
         } else {

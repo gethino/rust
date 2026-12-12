@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::{Customer, Expense, Invoice, InvoiceStatus, Permission, Product, TenantUser};
+use crate::models::{Activity, Customer, Expense, Invoice, InvoiceStatus, Permission, Product, TenantUser};
 use crate::support::phone;
 
 const PER_KIND: u64 = 5;
@@ -70,7 +70,9 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
 
     if member.can_do(Permission::CustomersView) {
         let digits = phone::search_digits(term);
-        let by_name = Customer::name.contains(term) | Customer::company_name.contains(term);
+        let added = Activity::created_by(member.tenant_id, "customer", &authors).await?;
+        let by_name =
+            Customer::name.contains(term) | Customer::company_name.contains(term) | Customer::id.is_in(&added);
         let matches = if digits.len() >= 3 {
             by_name | Customer::phone.contains(&digits)
         } else {
@@ -97,8 +99,9 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
     }
 
     if member.can_do(Permission::ProductsView) {
+        let added = Activity::created_by(member.tenant_id, "product", &authors).await?;
         let products = Product::query()
-            .filter(Product::name.contains(term) | Product::category.contains(term))
+            .filter(Product::name.contains(term) | Product::category.contains(term) | Product::id.is_in(&added))
             .order_by(Product::name)
             .limit(PER_KIND)
             .get()
