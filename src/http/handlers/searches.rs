@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::{Customer, Expense, Invoice, InvoiceStatus, Permission, Product, TenantUser};
+use crate::models::{Activity, Customer, Expense, Invoice, InvoiceStatus, Permission, Product, TenantUser};
 use crate::support::phone;
 
 const PER_KIND: u64 = 5;
@@ -40,11 +40,14 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
         return Ok(Json(results));
     }
 
+    let authors = TenantUser::ids_named(member.tenant_id, term).await?;
+
     if member.can_do(Permission::InvoicesView) {
         let matches = Invoice::proforma_number.contains(term)
             | Invoice::invoice_number.contains(term)
             | Invoice::customer_snapshot.path("name").contains(term)
-            | Invoice::customer_snapshot.path("company_name").contains(term);
+            | Invoice::customer_snapshot.path("company_name").contains(term)
+            | Invoice::created_by_user_id.is_in(&authors);
         let invoices = Invoice::query()
             .filter(matches)
             .order_by(Invoice::issue_date.desc())
@@ -67,7 +70,9 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
 
     if member.can_do(Permission::CustomersView) {
         let digits = phone::search_digits(term);
-        let by_name = Customer::name.contains(term) | Customer::company_name.contains(term);
+        let added = Activity::created_by(member.tenant_id, "customer", &authors).await?;
+        let by_name =
+            Customer::name.contains(term) | Customer::company_name.contains(term) | Customer::id.is_in(&added);
         let matches = if digits.len() >= 3 {
             by_name | Customer::phone.contains(&digits)
         } else {
@@ -94,8 +99,9 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
     }
 
     if member.can_do(Permission::ProductsView) {
+        let added = Activity::created_by(member.tenant_id, "product", &authors).await?;
         let products = Product::query()
-            .filter(Product::name.contains(term) | Product::category.contains(term))
+            .filter(Product::name.contains(term) | Product::category.contains(term) | Product::id.is_in(&added))
             .order_by(Product::name)
             .limit(PER_KIND)
             .get()
@@ -115,7 +121,11 @@ pub async fn index(Query(filters): Query<SearchFilters>) -> laravel::Result<Json
 
     if member.can_do(Permission::ExpensesView) {
         let expenses = Expense::query()
-            .filter(Expense::title.contains(term) | Expense::notes.contains(term))
+            .filter(
+                Expense::title.contains(term)
+                    | Expense::notes.contains(term)
+                    | Expense::created_by_user_id.is_in(&authors),
+            )
             .order_by(Expense::spent_at.desc())
             .order_by(Expense::id.desc())
             .limit(PER_KIND)

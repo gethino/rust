@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, ChartColumn, ChevronLeft, type LucideIcon, Scale, Users } from 'lucide-react';
+import { BookOpen, ChartColumn, ChevronLeft, type LucideIcon, Scale, Users, Hourglass } from 'lucide-react';
 
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
@@ -8,6 +8,7 @@ import type { Permission, ReportKind } from '@/types';
 const reports: { kind: ReportKind; icon: LucideIcon; permission: Permission }[] = [
     { kind: 'summary', icon: ChartColumn, permission: 'reports.view_sales' },
     { kind: 'customers', icon: Users, permission: 'reports.view_sales' },
+    { kind: 'unpaid', icon: Hourglass, permission: 'reports.view_sales' },
     { kind: 'ledger', icon: BookOpen, permission: 'reports.view_profit_loss' },
     { kind: 'profit-loss', icon: Scale, permission: 'reports.view_profit_loss' },
 ];

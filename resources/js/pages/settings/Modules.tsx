@@ -1,8 +1,8 @@
 import { Form } from '@inertiajs/react';
-import { Banknote, Check, Puzzle } from 'lucide-react';
+import { Banknote, Check, Landmark, Puzzle } from 'lucide-react';
 
 import { Toggle } from '@/components/Toggle';
-import { Button, Card, EmptyState } from '@/components/ui';
+import { Button, Card, EmptyState, Segmented } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import type { PaymentMethod } from '@/types';
@@ -11,9 +11,10 @@ interface Props {
     modules: { module: string; enabled: boolean }[];
     payment_methods: PaymentMethod[];
     pos_payment_methods: PaymentMethod[];
+    register_count_mode: 'total' | 'denominations';
 }
 
-export default function Modules({ modules, payment_methods, pos_payment_methods }: Props) {
+export default function Modules({ modules, payment_methods, pos_payment_methods, register_count_mode }: Props) {
     const { t } = useLocale();
 
     return (
@@ -57,6 +58,23 @@ export default function Modules({ modules, payment_methods, pos_payment_methods 
                                             disabled={method === 'cash'}
                                         />
                                     ))}
+                                </Card>
+                            )}
+
+                            {modules.some(({ module }) => module === 'pos') && (
+                                <Card title={t('modules.register_count')} icon={Landmark}>
+                                    <div className="grid gap-3">
+                                        <p className="text-sm text-muted">{t('modules.register_count_hint')}</p>
+                                        <Segmented
+                                            name="register_count_mode"
+                                            label={t('modules.register_count')}
+                                            defaultValue={register_count_mode}
+                                            options={[
+                                                { value: 'total', label: t('modules.count_total') },
+                                                { value: 'denominations', label: t('modules.count_denominations') },
+                                            ]}
+                                        />
+                                    </div>
                                 </Card>
                             )}
 

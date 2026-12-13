@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::actions::invoices::{self, Draft, Line};
 use crate::http::handlers::pos;
-use crate::models::{Customer, InvoicePolicy, PaymentMethod, Product, TenantUser};
+use crate::models::{Customer, InvoicePolicy, PaymentMethod, Product, Register, TenantUser};
 use crate::rules::Rejected;
 use crate::support::money;
 
@@ -63,6 +63,9 @@ impl ValidatesRequest for SaleForm {
 
 pub async fn store(Valid(form): Valid<SaleForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
+    let Some(register) = Register::open_for(member.user_id).await? else {
+        invalid!(register => "register_closed");
+    };
     let customer_id = match form.customer_id {
         Some(id) => id,
         None => Customer::walk_in(member.tenant.locale).await?.id,
@@ -113,7 +116,7 @@ pub async fn store(Valid(form): Valid<SaleForm>) -> laravel::Result<Redirect> {
         invalid!(items => "zero_total");
     }
 
-    let invoice = invoices::sell(&member, draft, form.method).await?;
+    let invoice = invoices::sell(&member, &register, draft, form.method).await?;
     inertia::flash("sale", json!({ "id": invoice.id, "number": invoice.number() }))?;
 
     Ok(redirect!(pos::show))

@@ -220,6 +220,7 @@ async fn a_payment_rechecks_the_balance_that_others_changed(_app: Application) -
         paid_at: dates::today(),
         method: PaymentMethod::Cash,
         reference: None,
+        register_id: None,
     };
 
     in_tenant(&tenant, || actions::record_payment(&member, &stale, full())).await?;

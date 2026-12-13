@@ -11,6 +11,7 @@ use crate::models::{Permission, TenantUser};
 pub enum ReportKind {
     Summary,
     Customers,
+    Unpaid,
     Ledger,
     ProfitLoss,
 }
@@ -18,7 +19,7 @@ pub enum ReportKind {
 impl ReportKind {
     pub fn permission(self) -> Permission {
         match self {
-            Self::Summary | Self::Customers => Permission::ReportsViewSales,
+            Self::Summary | Self::Customers | Self::Unpaid => Permission::ReportsViewSales,
             Self::Ledger | Self::ProfitLoss => Permission::ReportsViewProfitLoss,
         }
     }
@@ -28,6 +29,7 @@ impl ReportKind {
         match self {
             Self::Summary => "summary",
             Self::Customers => "customers",
+            Self::Unpaid => "unpaid",
             Self::Ledger => "ledger",
             Self::ProfitLoss => "profit-loss",
         }

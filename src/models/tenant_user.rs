@@ -38,6 +38,28 @@ impl TenantUser {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    /// The ids of this company's members whose name or username contains `term`, for finding what they created.
+    pub async fn ids_named(tenant_id: u64, term: &str) -> laravel::Result<Vec<u64>> {
+        let users: Vec<u64> = User::query()
+            .filter(User::name.contains(term) | User::username.contains(term))
+            .get()
+            .await?
+            .into_iter()
+            .map(|user| user.id)
+            .collect();
+        if users.is_empty() {
+            return Ok(users);
+        }
+
+        Ok(Self::query()
+            .filter(Self::tenant_id.eq(tenant_id) & Self::user_id.is_in(&users))
+            .get()
+            .await?
+            .into_iter()
+            .map(|member| member.user_id)
+            .collect())
+    }
+
     pub fn can_do(&self, permission: Permission) -> bool {
         permission.is_active_for(&self.tenant) && self.role.allows(permission)
     }

@@ -342,11 +342,17 @@ pub async fn index(Query(filters): Query<InvoiceFilters>) -> laravel::Result<Pag
     member.authorize(InvoicePolicy::view_any, ()).await?;
 
     let term = filters.q.trim();
+    let authors = if term.is_empty() {
+        Vec::new()
+    } else {
+        TenantUser::ids_named(member.tenant_id, term).await?
+    };
     let matches = (!term.is_empty()).then(|| {
         Invoice::proforma_number.contains(term)
             | Invoice::invoice_number.contains(term)
             | Invoice::customer_snapshot.path("name").contains(term)
             | Invoice::customer_snapshot.path("company_name").contains(term)
+            | Invoice::created_by_user_id.is_in(&authors)
     });
 
     let (sort, dir) = (filters.sort.unwrap_or(InvoiceSort::Date), filters.dir);

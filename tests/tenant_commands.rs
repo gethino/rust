@@ -30,7 +30,7 @@ async fn tenant_create_seeds_roles_a_database_and_an_owner_invitation(app: Appli
     )
     .scalar::<i64>()
     .await?;
-    assert_eq!(migrated, Some(1));
+    assert_eq!(migrated, Some(app::tenant_migrations::COUNT));
 
     let invitation = TenantInvitation::query()
         .filter(TenantInvitation::tenant_id.eq(tenant.id))

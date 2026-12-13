@@ -156,7 +156,7 @@ export interface ExpenseRow {
 
 export type PeriodKind = 'month' | 'year' | 'custom';
 
-export type ReportKind = 'summary' | 'customers' | 'ledger' | 'profit-loss';
+export type ReportKind = 'summary' | 'customers' | 'unpaid' | 'ledger' | 'profit-loss';
 
 /** The period a report covers, as the server resolved it (the picker reads its state from this). */
 export interface Period {
@@ -169,4 +169,24 @@ export interface Period {
     to: string;
     /** Preformatted in the tenant locale, the same text the PDF prints. */
     label: string;
+}
+
+/** A cashier's register: open until `closed_at` is set. Amounts are dirhams. */
+export interface RegisterRow {
+    id: number;
+    cashier: string | null;
+    cashier_user_id: number;
+    opened_at: string;
+    opened_on: string;
+    opening_float: number;
+    closed_at: string | null;
+    expected_cash: number | null;
+    counted_cash: number | null;
+    difference: number | null;
+}
+
+export interface RegisterTotals {
+    methods: { method: PaymentMethod; count: number; amount: number }[];
+    reversed_count: number;
+    reversed_cash: number;
 }

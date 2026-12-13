@@ -8,7 +8,7 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
 use crate::activity;
-use crate::models::{Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
+use crate::models::{Activity, Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
 use crate::support::money;
 use crate::support::sort::Direction;
 
@@ -69,9 +69,18 @@ pub async fn index(Query(filters): Query<ProductFilters>) -> laravel::Result<Pag
     member.authorize(ProductPolicy::view_any, ()).await?;
 
     let term = filters.q.trim();
+    let authors = if term.is_empty() {
+        Vec::new()
+    } else {
+        TenantUser::ids_named(member.tenant_id, term).await?
+    };
+    let added = Activity::created_by(member.tenant_id, "product", &authors).await?;
     let ordered = Product::query()
         .filter(Product::is_active.eq(!filters.inactive))
-        .filter((!term.is_empty()).then(|| Product::name.contains(term) | Product::category.contains(term)));
+        .filter(
+            (!term.is_empty())
+                .then(|| Product::name.contains(term) | Product::category.contains(term) | Product::id.is_in(&added)),
+        );
     let ordered = match (
         filters.sort.unwrap_or(ProductSort::Name),
         filters.dir.unwrap_or(Direction::Asc),

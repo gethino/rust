@@ -18,3 +18,25 @@ export function formatMonth(month: string, locale: Locale, style: 'long' | 'shor
         new Date(Date.UTC(year, number - 1, 1)),
     );
 }
+
+/** The business runs on Libyan time, whatever the browser's clock says. */
+const BUSINESS_ZONE = 'Africa/Tripoli';
+
+/** `12 Dec 2026, 01:26` in Tripoli time. */
+export function formatDateTime(value: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        numberingSystem: 'latn',
+        timeZone: BUSINESS_ZONE,
+    }).format(new Date(value));
+}
+
+/** `01:26` in Tripoli time. */
+export function formatTime(value: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY' : 'en-GB', {
+        timeStyle: 'short',
+        numberingSystem: 'latn',
+        timeZone: BUSINESS_ZONE,
+    }).format(new Date(value));
+}

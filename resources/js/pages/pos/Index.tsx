@@ -1,7 +1,9 @@
-import { router, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import {
     Check,
     ChevronDown,
+    Landmark,
+    Lock,
     Minus,
     Pencil,
     Plus,
@@ -19,12 +21,25 @@ import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
 import { MethodIcon } from '@/components/MethodPicker';
-import { Button, Card, EmptyState, IconButton, Input, LinkButton, Money, Phone } from '@/components/ui';
+import { PosTabs } from '@/components/PosTabs';
+import {
+    Button,
+    Card,
+    EmptyState,
+    Field,
+    IconButton,
+    Input,
+    LinkButton,
+    Money,
+    MoneyInput,
+    Phone,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { formatTime } from '@/lib/dates';
 import { useLocale } from '@/lib/i18n';
 import { beep, useSound } from '@/lib/beep';
 import { formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
-import type { PaymentMethod } from '@/types';
+import type { PaymentMethod, RegisterRow } from '@/types';
 
 interface Customer {
     id: number;
@@ -46,10 +61,41 @@ interface Props {
     products: Product[];
     walk_in_id: number;
     payment_methods: PaymentMethod[];
+    /** The signed-in cashier's open register; selling needs one. */
+    register: RegisterRow | null;
+    suggested_float: number;
 }
 
-export default function Pos({ customers, products, walk_in_id, payment_methods }: Props) {
-    const { t, tMessage } = useLocale();
+function OpenRegister({ suggestedFloat }: { suggestedFloat: number }) {
+    const { t } = useLocale();
+
+    return (
+        <Card title={t('registers.open_title')} icon={Landmark}>
+            <Form action="/registers" method="post" className="grid max-w-sm gap-4">
+                {({ errors, processing }) => (
+                    <>
+                        <p className="text-sm text-muted">{t('registers.open_hint')}</p>
+                        <Field label={t('registers.float_label')} error={errors.opening_float}>
+                            <MoneyInput
+                                name="opening_float"
+                                autoFocus
+                                defaultValue={moneyInput(suggestedFloat, true)}
+                            />
+                        </Field>
+                        <div>
+                            <Button icon={Check} disabled={processing}>
+                                {t('registers.open_button')}
+                            </Button>
+                        </div>
+                    </>
+                )}
+            </Form>
+        </Card>
+    );
+}
+
+export default function Pos({ customers, products, walk_in_id, payment_methods, register, suggested_float }: Props) {
+    const { t, tMessage, locale } = useLocale();
     const { flash, props } = usePage();
     const errors = props.errors as Record<string, string | undefined>;
     const [search, setSearch] = useState('');
@@ -158,12 +204,21 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
         }
     }, [saleId]);
 
-    const problem = errors.items ?? errors.method ?? errors.customer_id;
+    const problem = errors.items ?? errors.method ?? errors.customer_id ?? errors.register;
     useEffect(() => {
         if (problem) {
             beep('error');
         }
     }, [problem]);
+
+    if (!register) {
+        return (
+            <AppLayout foldSidebar title={t('pos.title')} subtitle={t('pos.subtitle')}>
+                <PosTabs />
+                <OpenRegister suggestedFloat={suggested_float} />
+            </AppLayout>
+        );
+    }
 
     return (
         <AppLayout
@@ -178,6 +233,16 @@ export default function Pos({ customers, products, walk_in_id, payment_methods }
                 />
             }
         >
+            <PosTabs />
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
+                <Link href={`/registers/${register.id}`} className="text-muted hover:text-brand-text">
+                    {t('registers.since', { time: formatTime(register.opened_at, locale) })}
+                </Link>
+                <LinkButton href={`/registers/${register.id}/closure`} variant="secondary" icon={Lock}>
+                    {t('registers.close_button')}
+                </LinkButton>
+            </div>
+
             <InvoiceViewer url={receipt?.url ?? null} autoPrint={receipt?.print} onClose={() => setReceipt(null)} />
 
             {flash.sale && (

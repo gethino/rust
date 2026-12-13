@@ -62,6 +62,7 @@ impl PaymentForm {
             paid_at: self.paid_at,
             method: self.method,
             reference: self.reference,
+            register_id: None,
         })
     }
 }
