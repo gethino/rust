@@ -7,7 +7,9 @@ import {
     ChevronLeft,
     ChevronRight,
     FileDown,
+    Download,
     History,
+    Link2,
     Mail,
     Pencil,
     ReceiptText,
@@ -23,6 +25,8 @@ import {
     useRef,
     useState,
 } from 'react';
+
+import { toast } from 'sonner';
 
 import { ActionMenu } from '@/components/ActionMenu';
 import { confirmAction } from '@/components/ConfirmDialog';
@@ -77,6 +81,8 @@ interface Props {
     payment_methods: PaymentMethod[];
     today: string;
     pdf_url: string;
+    /** A signed link to the PDF that opens without signing in, for sending to the customer. */
+    share_url: string;
     email_url: string;
     customer_email: string | null;
     /** Null until the company uploads its own HTML layout. */
@@ -165,6 +171,7 @@ export default function InvoiceShow({
     payment_methods,
     today,
     pdf_url,
+    share_url,
     email_url,
     customer_email,
     html_url,
@@ -214,6 +221,8 @@ export default function InvoiceShow({
                     </span>
                     <PdfButton
                         url={pdf_url}
+                        shareUrl={share_url}
+                        title={number}
                         htmlUrl={html_url}
                         templates={templates}
                         defaultTemplate={default_template}
@@ -235,9 +244,19 @@ export default function InvoiceShow({
                     )}
                     <ActionMenu
                         items={[
-                            { label: t('invoices.email'), icon: Mail, onSelect: () => setEmailing(true) },
+                            {
+                                label: t('invoices.email'),
+                                icon: Mail,
+                                onSelect: () => setEmailing(true),
+                            },
                             ...(can.update
-                                ? [{ label: t('app.edit'), icon: Pencil, href: `/invoices/${invoice.id}/edit` }]
+                                ? [
+                                      {
+                                          label: t('app.edit'),
+                                          icon: Pencil,
+                                          href: `/invoices/${invoice.id}/edit`,
+                                      },
+                                  ]
                                 : []),
                             ...(can.cancel
                                 ? [
@@ -293,11 +312,15 @@ export default function InvoiceShow({
  */
 function PdfButton({
     url,
+    shareUrl,
+    title,
     htmlUrl,
     templates,
     defaultTemplate,
 }: {
     url: string;
+    shareUrl: string;
+    title: string;
     htmlUrl: string | null;
     templates: PdfTemplate[];
     defaultTemplate: PdfTemplate;
@@ -400,6 +423,29 @@ function PdfButton({
                     onKeyDown={moveFocus}
                     className="absolute end-0 top-full z-20 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-0.5 rounded-xl border border-line bg-surface p-1 shadow-lg"
                 >
+                    <a
+                        role="menuitem"
+                        href={`${url}?download=true`}
+                        download
+                        onClick={() => setOpen(false)}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
+                    >
+                        <Download aria-hidden className="size-4 shrink-0" />
+                        {t('pdf.download')}
+                    </a>
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            setOpen(false);
+                            void share(shareUrl, title, t);
+                        }}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5"
+                    >
+                        <Link2 aria-hidden className="size-4 shrink-0" />
+                        {t('pdf.share')}
+                    </button>
+                    <div role="separator" className="my-1 border-t border-line" />
                     {htmlUrl && (
                         <button
                             type="button"
@@ -434,6 +480,28 @@ function PdfButton({
             )}
         </div>
     );
+}
+
+/**
+ * Hands the customer link to the phone's share sheet (WhatsApp and the like), or copies it where there is none. The
+ * link opens the PDF without signing in and can't be edited to reach another invoice.
+ */
+async function share(url: string, title: string, t: ReturnType<typeof useLocale>['t']) {
+    if (navigator.share) {
+        try {
+            await navigator.share({ title, url });
+        } catch {
+            // Closing the share sheet rejects; nothing to report.
+        }
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(url);
+        toast.success(t('pdf.link_copied'));
+    } catch {
+        toast.error(t('pdf.link_copy_failed'));
+    }
 }
 
 /** A torn-paper zigzag along the bottom edge. */

@@ -516,6 +516,10 @@ const en = {
 
     'pdf.open': 'PDF',
     'pdf.html': 'Your layout',
+    'pdf.download': 'Download PDF',
+    'pdf.share': 'Share link with customer',
+    'pdf.link_copied': 'Link copied. Anyone with it can open this invoice only.',
+    'pdf.link_copy_failed': 'Could not copy the link. Allow clipboard access and try again.',
     'pdf.templates': 'Choose a PDF template',
     'pdf.default': 'Default',
     'pdf.template.minimal': 'Minimal',
@@ -1273,6 +1277,10 @@ const ar: Record<keyof typeof en, string> = {
 
     'pdf.open': 'PDF',
     'pdf.html': 'تصميمك',
+    'pdf.download': 'تنزيل PDF',
+    'pdf.share': 'مشاركة الرابط مع الزبون',
+    'pdf.link_copied': 'تم نسخ الرابط. من يملكه يفتح هذه الفاتورة فقط.',
+    'pdf.link_copy_failed': 'تعذّر نسخ الرابط. اسمح بالوصول إلى الحافظة وحاول مجددًا.',
     'pdf.templates': 'اختر قالب PDF',
     'pdf.default': 'الافتراضي',
     'pdf.template.minimal': 'بسيط',

@@ -53,6 +53,7 @@ pub mod roles;
 pub mod searches;
 pub mod sessions;
 pub mod settings;
+pub mod shared_invoice_pdfs;
 pub mod units;
 pub mod user_passwords;
 pub mod user_profiles;

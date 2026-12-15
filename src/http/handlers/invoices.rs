@@ -3,11 +3,12 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::url;
 use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::actions::invoices::{self, Draft, Line};
-use crate::http::handlers::{activities, invoice_emails, invoice_html, invoice_pdfs};
+use crate::http::handlers::{activities, invoice_emails, invoice_html, invoice_pdfs, shared_invoice_pdfs};
 use crate::models::{
     Activity, Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
     PaymentPolicy, Permission, Product, StatusFilter, TenantUser, Unit, User,
@@ -466,6 +467,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
     let (tenant_id, invoice_id) = (member.tenant_id, invoice.id);
     let authors = Authors::of(&invoice, tenant_id).await?;
     let pdf_url = route!(invoice_pdfs::show, &invoice)?;
+    let share_url = url::signed_route(shared_invoice_pdfs::show, (&*member.tenant, &invoice))?;
     let email_url = route!(invoice_emails::store, &invoice)?;
     let customer_email = Customer::find(invoice.customer_id)
         .await?
@@ -479,6 +481,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
         "invoices/Show",
         props! {
             pdf_url,
+            share_url,
             email_url,
             customer_email,
             html_url,
