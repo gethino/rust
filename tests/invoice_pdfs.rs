@@ -195,3 +195,82 @@ async fn several_invoices_render_into_one_document(_app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_pdf_can_be_downloaded_instead_of_shown(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+
+    app.get(format!("/invoices/{}/pdf?download=true", invoice.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_header("content-disposition", "attachment; filename=\"INV-0001.pdf\"");
+
+    Ok(())
+}
+
+async fn share_url(app: &Application, owner: &User, invoice: &Invoice) -> String {
+    let mut url = String::new();
+    app.get(format!("/invoices/{}", invoice.id))
+        .acting_as(owner)
+        .await
+        .assert_inertia()
+        .satisfies("share_url", |shared: String| {
+            url = shared;
+            true
+        });
+    url
+}
+
+#[laravel::test]
+async fn a_shared_link_opens_the_pdf_without_signing_in(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+    let url = share_url(&app, &owner, &invoice).await;
+
+    let response = app.get(&url).await;
+    response
+        .assert_ok()
+        .assert_header("content-disposition", "inline; filename=\"INV-0001.pdf\"");
+    assert!(response.text().starts_with("%PDF"));
+
+    app.get(format!("{url}&download=true"))
+        .await
+        .assert_ok()
+        .assert_header("content-disposition", "attachment; filename=\"INV-0001.pdf\"");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_shared_link_cannot_be_changed_to_open_another_invoice(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let shared = final_invoice(&tenant, &owner, 5_000).await?;
+    let other = final_invoice(&tenant, &owner, 9_000).await?;
+    let url = share_url(&app, &owner, &shared).await;
+
+    let tampered = url.replace(
+        &format!("/invoices/{}/pdf", shared.id),
+        &format!("/invoices/{}/pdf", other.id),
+    );
+    assert_ne!(tampered, url);
+    app.get(&tampered).await.assert_forbidden();
+
+    let unsigned = url.split('?').next().unwrap().to_owned();
+    app.get(&unsigned).await.assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_signed_in_pdf_still_needs_a_login(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+    let invoice = final_invoice(&tenant, &owner, 5_000).await?;
+
+    app.get(format!("/invoices/{}/pdf", invoice.id))
+        .await
+        .assert_redirect_to("/login");
+
+    Ok(())
+}

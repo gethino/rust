@@ -4,7 +4,7 @@ use laravel::db;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
-use crate::models::{TenantUser, User};
+use crate::models::{Tenant, TenantUser, User};
 use crate::services::tenant_databases::TenantDatabases;
 
 /// Run the request against the signed-in user's current tenant database.
@@ -52,6 +52,21 @@ pub async fn resolve_tenant(
     if let Some(admin_id) = session.get::<u64>("impersonator_id") {
         laravel::context::add("impersonator_id", admin_id);
     }
+
+    Ok(db::using_connection(&connection, next.run(request)).await)
+}
+
+/// Run a signed public link against the database of the company named in its `{tenant}` parameter.
+#[middleware]
+pub async fn resolve_linked_tenant(
+    databases: Inject<TenantDatabases>,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let tenant = Tenant::find_or_fail(request.route_as::<u64>("tenant")?).await?;
+    laravel::abort_if(tenant.is_disabled(), 404)?;
+    let connection = databases.connect(&tenant).await?;
+    laravel::context::add("tenant_id", tenant.id);
 
     Ok(db::using_connection(&connection, next.run(request)).await)
 }

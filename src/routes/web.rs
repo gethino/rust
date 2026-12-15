@@ -10,9 +10,9 @@ use crate::http::handlers::{
     invoice_pdfs, invoice_receipts, invoices, locale, members, modules, new_passwords, password_resets,
     payment_reversals, payments, pos, pos_sales, products, register_closures, register_pdfs, registers,
     report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, report_unpaid, reports, roles,
-    searches, sessions, settings, units, user_passwords, user_profiles, waitlist_entries,
+    searches, sessions, settings, shared_invoice_pdfs, units, user_passwords, user_profiles, waitlist_entries,
 };
-use crate::http::middleware::{require_super_admin, resolve_tenant};
+use crate::http::middleware::{require_super_admin, resolve_linked_tenant, resolve_tenant};
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -34,6 +34,10 @@ pub fn routes(route: &mut Router) {
             invitation_acceptances::store,
         )
         .middleware(ValidateSignature);
+    route
+        .get("/shared/{tenant}/invoices/{invoice}/pdf", shared_invoice_pdfs::show)
+        .middleware(ValidateSignature::ignore(["download"]))
+        .middleware(resolve_linked_tenant);
     route.put("/locale", locale::update);
     route
         .post("/waitlist", waitlist_entries::store)
