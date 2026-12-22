@@ -553,11 +553,11 @@ function PdfButton({
 }
 
 /**
- * Hands the customer link to the phone's share sheet (WhatsApp and the like), or copies it where there is none. The
- * link opens the PDF without signing in and can't be edited to reach another invoice.
+ * Hands the customer link to a phone's share sheet (WhatsApp and the like), and copies it on desktop, where browsers
+ * offer a share dialog too but pasting is quicker. The link opens the PDF without signing in and can't be edited to reach another invoice.
  */
 async function share(url: string, title: string, t: ReturnType<typeof useLocale>['t']) {
-    if (navigator.share) {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
         try {
             await navigator.share({ title, url });
         } catch {
