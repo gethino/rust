@@ -481,7 +481,7 @@ async fn the_list_filters_by_status_and_searches_numbers_and_customers(app: Appl
         .equals("invoices.data.1.invoice_number", Value::Null)
         .equals(
             "filters",
-            json!({ "q": "", "status": "all", "sort": null, "dir": null }),
+            json!({ "q": "", "status": "all", "project": null, "sort": null, "dir": null }),
         )
         .equals("can_create", true);
 
@@ -559,7 +559,7 @@ async fn the_invoice_page_shows_totals_payments_and_what_the_member_may_do(app: 
         .equals("payments.0.reversed_at", Value::Null)
         .equals(
             "can",
-            json!({ "update": true, "finalize": false, "cancel": false, "record_payment": true, "reverse_payment": true }),
+            json!({ "update": true, "finalize": false, "cancel": false, "record_payment": true, "reverse_payment": true, "assign_project": false }),
         )
         .equals("payment_methods", json!(["cash", "card", "cheque", "bank_transfer"]));
 
@@ -571,7 +571,7 @@ async fn the_invoice_page_shows_totals_payments_and_what_the_member_may_do(app: 
         .equals("payments", Value::Null)
         .equals(
             "can",
-            json!({ "update": false, "finalize": false, "cancel": false, "record_payment": false, "reverse_payment": false }),
+            json!({ "update": false, "finalize": false, "cancel": false, "record_payment": false, "reverse_payment": false, "assign_project": false }),
         );
 
     Ok(())
@@ -714,6 +714,7 @@ async fn an_edit_rechecks_payments_that_landed_after_it_loaded(app: Application)
         due_date: None,
         discount: 0,
         notes: None,
+        project_id: None,
         lines: vec![Line {
             product_id: None,
             description: "Goods".to_owned(),

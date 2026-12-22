@@ -152,6 +152,16 @@ html.dark[data-brand='custom'] {
         transform: scale(1.08);
     }
 }
+@keyframes lp-drop {
+    from {
+        height: 0;
+        opacity: 0;
+    }
+}
+.lp-drop {
+    overflow: hidden;
+    animation: lp-drop 0.45s ease-out;
+}
 .lp-pop {
     animation: lp-pop 0.35s ease-out;
 }
@@ -160,6 +170,7 @@ html.dark[data-brand='custom'] {
 }
 @media (prefers-reduced-motion: reduce) {
     .lp-pop,
+    .lp-drop,
     .lp-bump {
         animation: none;
     }

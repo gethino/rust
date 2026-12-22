@@ -4,6 +4,7 @@ import {
     ChartPie,
     ChevronLeft,
     ChevronsUpDown,
+    FolderKanban,
     History,
     Languages,
     LayoutDashboard,
@@ -63,6 +64,7 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
             { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
+            { href: '/projects', label: 'app.projects', icon: FolderKanban, permission: 'projects.view' },
         ],
     },
     {

@@ -15,6 +15,14 @@ export type FeatureIcon =
     | 'phone'
     | 'language';
 
+export interface ProjectEntry {
+    kind: 'invoice' | 'payment' | 'expense';
+    title: string;
+    by: string;
+    /** In dirhams, like every amount in the app. */
+    amount: number;
+}
+
 export interface Copy {
     meta: { title: string; description: string };
     nav: { features: string; pricing: string; stories: string; faq: string; join: string };
@@ -30,19 +38,18 @@ export interface Copy {
     pains: { title: string; items: { title: string; text: string }[] };
     stats: { value: number; suffix?: string; label: string }[];
     live: {
-        board: { columns: [string, string, string]; hint: string; customers: string[] };
-        pay: {
-            title: string;
-            text: string;
-            invoice: string;
-            customer: string;
-            paid: string;
-            add: string;
-            final: string;
-            done: string;
-        };
-        pos: { title: string; text: string; cart: string; charge: string; products: { name: string; price: number }[] };
-        currency: string;
+        board: { hint: string; customers: string[] };
+        pay: { title: string; text: string; invoice: string; customer: string };
+        pos: { title: string; text: string; products: { name: string; category: string; price: number }[] };
+    };
+    projects: {
+        label: string;
+        title: string;
+        text: string;
+        points: string[];
+        name: string;
+        agreedPrice: number;
+        entries: ProjectEntry[];
     };
     showcase: { image: string; label: string; title: string; text: string; points: string[] }[];
     features: { title: string; subtitle: string; items: { icon: FeatureIcon; title: string; text: string }[] };
@@ -108,8 +115,7 @@ export const copy: Record<Locale, Copy> = {
         ],
         live: {
             board: {
-                columns: ['مبدئية', 'نهائية', 'مدفوعة'],
-                hint: 'اضغط على أي فاتورة تحركها بنفسك',
+                hint: 'اضغط الزر على أي فاتورة وحرّكها بنفسك',
                 customers: ['شركة البحر', 'مكتب الفرسان', 'سالم بن عمران', 'فاطمة الزروق', 'أحمد المبروك'],
             },
             pay: {
@@ -117,24 +123,17 @@ export const copy: Record<Locale, Copy> = {
                 text: 'كل دفعة تنسجل، والباقي يتحسب لوحده. أول ما يكتمل المبلغ تتقفل الفاتورة.',
                 invoice: 'INV-0042',
                 customer: 'شركة الأفق للمقاولات',
-                paid: 'المدفوع',
-                add: 'سجّل دفعة',
-                final: 'نهائية',
-                done: 'مدفوعة',
             },
             pos: {
                 title: 'بيع سريع بلمسة',
                 text: 'اضغط على المنتج يدخل السلة، وخلاص. الفاتورة تتسجل بدون ما تكتب شي.',
-                cart: 'السلة',
-                charge: 'تحصيل',
                 products: [
-                    { name: 'إسمنت 50 كجم', price: 24 },
-                    { name: 'دهان 18 لتر', price: 185 },
-                    { name: 'بلاط 60×60', price: 45 },
-                    { name: 'مصباح LED', price: 6.5 },
+                    { name: 'إسمنت 50 كجم', category: 'مواد بناء', price: 24_000 },
+                    { name: 'دهان 18 لتر', category: 'دهانات', price: 185_000 },
+                    { name: 'بلاط 60×60', category: 'بلاط', price: 45_000 },
+                    { name: 'مصباح LED', category: 'كهرباء', price: 6_500 },
                 ],
             },
-            currency: 'د.ل',
         },
         pains: {
             title: 'تعبت من الدفتر والإكسل؟',
@@ -148,6 +147,26 @@ export const copy: Record<Locale, Copy> = {
                     text: 'تحسب في راسك ولا في ورقة، وفي الآخر فلوس تتنسى وزباين تتحرج منهم.',
                 },
                 { title: 'وقتك يروح في الحساب', text: 'بدل ما تخدم زباينك، تقعد تجمع وتطرح وتعيد الكتابة.' },
+            ],
+        },
+        projects: {
+            label: 'المشاريع',
+            title: 'اعرف كل مشروع كم ربّحك',
+            text: 'اجمع فواتير ومصروفات الشغل الواحد في مشروع: تجديد بيت، ولا طباعة لفعالية مدرسة. وتشوف كم فوترت، كم قبضت، كم صرفت، وكم ربحت.',
+            points: [
+                'الربح يتحسب لوحده مع كل فاتورة ومصروف',
+                'مشروع واحد وفواتيره لأكثر من زبون',
+                'حدد السعر المتفق عليه وتابع الباقي للفوترة',
+            ],
+            name: 'اليوم المفتوح للمدرسة',
+            agreedPrice: 20_000_000,
+            entries: [
+                { kind: 'invoice', title: 'لافتات وقمصان', by: 'مدرسة النور', amount: 12_000_000 },
+                { kind: 'expense', title: 'ورق وحبر', by: 'مصروف', amount: 1_500_000 },
+                { kind: 'payment', title: 'دفعة', by: 'مدرسة النور', amount: 8_000_000 },
+                { kind: 'invoice', title: 'مطويات', by: 'شركة البحر، الراعي', amount: 3_000_000 },
+                { kind: 'expense', title: 'توصيل', by: 'مصروف', amount: 500_000 },
+                { kind: 'payment', title: 'دفعة', by: 'شركة البحر، الراعي', amount: 3_000_000 },
             ],
         },
         showcase: [
@@ -329,8 +348,7 @@ export const copy: Record<Locale, Copy> = {
         ],
         live: {
             board: {
-                columns: ['Proforma', 'Final', 'Paid'],
-                hint: 'Tap any invoice to move it yourself',
+                hint: 'Press a button on any invoice to move it yourself',
                 customers: ['Al Bahr Co.', 'Al Forsan Office', 'Salem Omran', 'Fatma Zarrouk', 'Ahmed Mabrouk'],
             },
             pay: {
@@ -338,24 +356,17 @@ export const copy: Record<Locale, Copy> = {
                 text: 'Every payment is recorded and the balance is worked out for you. When it is covered, the invoice closes.',
                 invoice: 'INV-0042',
                 customer: 'Al Ufuq Contracting',
-                paid: 'Paid',
-                add: 'Record payment',
-                final: 'Final',
-                done: 'Paid',
             },
             pos: {
                 title: 'Sell fast with a tap',
                 text: 'Tap a product and it is in the cart. The invoice is created without typing anything.',
-                cart: 'Cart',
-                charge: 'Charge',
                 products: [
-                    { name: 'Cement 50kg', price: 24 },
-                    { name: 'Wall paint 18L', price: 185 },
-                    { name: 'Tiles 60×60', price: 45 },
-                    { name: 'LED bulb', price: 6.5 },
+                    { name: 'Cement 50kg', category: 'Building', price: 24_000 },
+                    { name: 'Wall paint 18L', category: 'Paint', price: 185_000 },
+                    { name: 'Tiles 60×60', category: 'Tiles', price: 45_000 },
+                    { name: 'LED bulb', category: 'Electrical', price: 6_500 },
                 ],
             },
-            currency: 'LYD',
         },
         pains: {
             title: 'Tired of notebooks and spreadsheets?',
@@ -372,6 +383,26 @@ export const copy: Record<Locale, Copy> = {
                     title: 'Your time goes on bookkeeping',
                     text: 'Instead of serving customers, you add, subtract and retype.',
                 },
+            ],
+        },
+        projects: {
+            label: 'Projects',
+            title: 'Know what every job earns you',
+            text: 'Group the invoices and expenses of one job into a project: a home renovation, or the printing for a school event. See what you invoiced, collected, spent and made.',
+            points: [
+                'Profit updates with every invoice and expense',
+                'One project can bill several customers',
+                'Set the agreed price and see what is left to invoice',
+            ],
+            name: 'School open day',
+            agreedPrice: 20_000_000,
+            entries: [
+                { kind: 'invoice', title: 'Banners and shirts', by: 'Al Noor School', amount: 12_000_000 },
+                { kind: 'expense', title: 'Paper and ink', by: 'Expense', amount: 1_500_000 },
+                { kind: 'payment', title: 'Payment', by: 'Al Noor School', amount: 8_000_000 },
+                { kind: 'invoice', title: 'Flyers', by: 'Al Bahr Co., sponsor', amount: 3_000_000 },
+                { kind: 'expense', title: 'Delivery', by: 'Expense', amount: 500_000 },
+                { kind: 'payment', title: 'Payment', by: 'Al Bahr Co., sponsor', amount: 3_000_000 },
             ],
         },
         showcase: [

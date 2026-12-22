@@ -110,6 +110,7 @@ pub async fn store(Valid(form): Valid<SaleForm>) -> laravel::Result<Redirect> {
         due_date: None,
         discount: 0,
         notes: None,
+        project_id: None,
         lines,
     };
     if draft.total().is_none_or(|total| total <= 0) {

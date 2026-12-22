@@ -22,10 +22,11 @@ pub enum Locale {
 pub enum Module {
     InvoiceKanban,
     Pos,
+    Projects,
 }
 
 impl Module {
-    pub const ALL: [Self; 2] = [Self::InvoiceKanban, Self::Pos];
+    pub const ALL: [Self; 3] = [Self::InvoiceKanban, Self::Pos, Self::Projects];
 }
 
 #[model(connection = "central")]

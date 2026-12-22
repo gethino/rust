@@ -143,6 +143,7 @@ pub async fn proforma(tenant: &Tenant, user: &User, total: i64) -> laravel::Resu
             due_date: None,
             discount: 0,
             notes: None,
+            project_id: None,
             lines: vec![Line {
                 product_id: None,
                 description: "Goods".to_owned(),

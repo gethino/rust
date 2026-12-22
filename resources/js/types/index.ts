@@ -111,6 +111,7 @@ export interface InvoiceDetail {
     amount_paid: number;
     balance: number;
     notes: string | null;
+    project_id: number | null;
     items: InvoiceItem[];
 }
 
@@ -150,6 +151,7 @@ export interface ExpenseRow {
     amount: number;
     spent_at: string;
     notes: string | null;
+    project_id: number | null;
     /** `/expenses/{id}/receipt`, opened in a new tab; null without a receipt. */
     receipt: { url: string; kind: 'image' | 'pdf' } | null;
 }
@@ -189,4 +191,14 @@ export interface RegisterTotals {
     methods: { method: PaymentMethod; count: number; amount: number }[];
     reversed_count: number;
     reversed_cash: number;
+}
+
+export type ProjectStatus = 'active' | 'completed';
+
+/** A project as forms and filters offer it; the list is empty for members who don't see projects. */
+export interface ProjectOption {
+    id: number;
+    name: string;
+    status: ProjectStatus;
+    customer_id: number | null;
 }
