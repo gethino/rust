@@ -21,11 +21,11 @@ pub async fn create() -> Page {
 }
 
 pub async fn store(passwords: Passwords<User>, Valid(form): Valid<ForgotPassword>) -> laravel::Result<Redirect> {
-    let username = User::username_for(&form.username).await?;
+    let email = User::email_for(&form.username).await?;
 
     passwords
-        .send_reset_link_with(&username, async |user, token| {
-            let url = route!(new_passwords::create, token = &token, username = &username)?;
+        .send_reset_link_with(&email, async |user, token| {
+            let url = route!(new_passwords::create, token = &token, username = &user.username)?;
 
             mail::to(&user).queue(ResetPassword { token, url }).await
         })
