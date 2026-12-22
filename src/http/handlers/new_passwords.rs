@@ -31,7 +31,8 @@ pub async fn create(
     Params(token): Params<String>,
     Query(ResetLink { username }): Query<ResetLink>,
 ) -> laravel::Result<Page> {
-    let valid = passwords.validate(&username, &token).await?.is_some();
+    let email = User::email_for(&username).await?;
+    let valid = passwords.validate(&email, &token).await?.is_some();
 
     Ok(inertia::render("auth/ResetPassword", props! { token, username, valid }))
 }
@@ -41,7 +42,8 @@ pub async fn store(
     auth: Auth<User>,
     Valid(form): Valid<ResetPassword>,
 ) -> laravel::Result<Redirect> {
-    let user = passwords.reset(&form.username, &form.token, &form.password).await?;
+    let email = User::email_for(&form.username).await?;
+    let user = passwords.reset(&email, &form.token, &form.password).await?;
 
     auth.login(&user).await?;
     activity::log_for(Some(user.id), None, "password.reset", None, None).await;

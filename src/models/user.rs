@@ -58,6 +58,17 @@ impl User {
 
         Ok(user.map_or_else(|| login.to_owned(), |user| user.username))
     }
+
+    /// The email behind what someone typed to reset a password, which is what the reset broker looks accounts up by.
+    pub async fn email_for(login: &str) -> laravel::Result<String> {
+        if login.contains('@') {
+            return Ok(login.to_owned());
+        }
+
+        let user = Self::query().filter(Self::username.eq(login)).first().await?;
+
+        Ok(user.map_or_else(|| login.to_owned(), |user| user.email))
+    }
 }
 
 impl From<&User> for Address {

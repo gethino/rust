@@ -139,3 +139,18 @@ async fn profile_changes_need_the_current_password_and_a_free_email(app: Applica
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_reset_link_can_be_requested_by_email(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    create!(User::factory() { username: "sara", email: "sara@example.com" }).await?;
+
+    app.post("/forgot-password")
+        .form([("username", "Sara@Example.com")])
+        .await
+        .assert_redirect_to("/login");
+
+    mail.assert_queued_to::<ResetPassword>("sara@example.com");
+
+    Ok(())
+}
