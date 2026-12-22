@@ -23,7 +23,7 @@ import { useDocumentDirection } from '@/layouts/AppLayout';
 import BrandMark from '@/components/BrandMark';
 import { Button, Field, Input, NameInput, PhoneInput } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
-import { CountUp, HeroBoard, PayVisual, PosVisual } from '@/pages/landing/Visuals';
+import { CountUp, HeroBoard, PayVisual, PosVisual, ProjectVisual } from '@/pages/landing/Visuals';
 import { brand, type Copy, copy, type FeatureIcon } from '@/pages/landing/copy';
 import type { Locale } from '@/types';
 
@@ -64,6 +64,7 @@ export default function Landing() {
                 <Showcase text={text} locale={locale} />
                 <Features text={text} />
                 <LiveDemos text={text} />
+                <Projects text={text} />
                 <MobileBand text={text} locale={locale} />
                 <Steps text={text} />
                 <Pricing text={text} />
@@ -197,7 +198,7 @@ function Hero({ text, locale }: { text: Copy; locale: Locale }) {
                 </div>
 
                 <div className="mx-auto w-full max-w-3xl">
-                    <HeroBoard text={text.live} currency={text.live.currency} />
+                    <HeroBoard text={text.live} />
                 </div>
             </div>
         </section>
@@ -276,12 +277,12 @@ function LiveDemos({ text }: { text: Copy }) {
                     {
                         title: live.pay.title,
                         body: live.pay.text,
-                        visual: <PayVisual text={live} currency={live.currency} />,
+                        visual: <PayVisual text={live} />,
                     },
                     {
                         title: live.pos.title,
                         body: live.pos.text,
-                        visual: <PosVisual text={live} currency={live.currency} />,
+                        visual: <PosVisual text={live} />,
                     },
                 ].map((demo) => (
                     <div key={demo.title} className="grid content-start gap-5">
@@ -325,26 +326,44 @@ function Showcase({ text, locale }: { text: Copy; locale: Locale }) {
                         key={item.image}
                         className={`grid items-center gap-8 lg:grid-cols-2 lg:gap-14 ${index % 2 === 1 ? 'lg:[&>*:first-child]:order-2' : ''}`}
                     >
-                        <div className="grid gap-5">
-                            <span className="w-fit rounded-full bg-brand-soft px-3.5 py-1 text-sm font-bold text-brand-text">
-                                {item.label}
-                            </span>
-                            <h2 className="text-3xl leading-tight font-extrabold sm:text-4xl">{item.title}</h2>
-                            <p className="text-lg leading-relaxed text-muted">{item.text}</p>
-                            <ul className="grid gap-3">
-                                {item.points.map((point) => (
-                                    <li key={point} className="flex items-start gap-3 text-[17px] font-medium">
-                                        <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
-                                            <Check aria-hidden className="size-4" />
-                                        </span>
-                                        {point}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
+                        <Pitch item={item} />
                         <BrowserShot locale={locale} name={item.image} alt={item.title} />
                     </div>
                 ))}
+            </div>
+        </section>
+    );
+}
+
+/** A feature's label, title, text and ticked points, beside its picture. */
+function Pitch({ item }: { item: { label: string; title: string; text: string; points: string[] } }) {
+    return (
+        <div className="grid gap-5">
+            <span className="w-fit rounded-full bg-brand-soft px-3.5 py-1 text-sm font-bold text-brand-text">
+                {item.label}
+            </span>
+            <h2 className="text-3xl leading-tight font-extrabold sm:text-4xl">{item.title}</h2>
+            <p className="text-lg leading-relaxed text-muted">{item.text}</p>
+            <ul className="grid gap-3">
+                {item.points.map((point) => (
+                    <li key={point} className="flex items-start gap-3 text-[17px] font-medium">
+                        <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+                            <Check aria-hidden className="size-4" />
+                        </span>
+                        {point}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+function Projects({ text }: { text: Copy }) {
+    return (
+        <section id="projects" className="scroll-mt-16 bg-surface py-16 sm:py-24">
+            <div className={`${section} grid items-center gap-10 lg:grid-cols-2 lg:gap-14`}>
+                <Pitch item={text.projects} />
+                <ProjectVisual text={text.projects} />
             </div>
         </section>
     );
