@@ -43,6 +43,10 @@ pub enum Permission {
     ExpensesView,
     #[serde(rename = "expenses.manage")]
     ExpensesManage,
+    #[serde(rename = "projects.view")]
+    ProjectsView,
+    #[serde(rename = "projects.manage")]
+    ProjectsManage,
     #[serde(rename = "reports.view_sales")]
     ReportsViewSales,
     #[serde(rename = "reports.view_profit_loss")]
@@ -56,7 +60,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 24] = [
         Self::CustomersView,
         Self::CustomersManage,
         Self::ProductsView,
@@ -74,6 +78,8 @@ impl Permission {
         Self::PaymentsReverse,
         Self::ExpensesView,
         Self::ExpensesManage,
+        Self::ProjectsView,
+        Self::ProjectsManage,
         Self::ReportsViewSales,
         Self::ReportsViewProfitLoss,
         Self::TenantManageSettings,
@@ -86,6 +92,7 @@ impl Permission {
         match self {
             Self::InvoicesBoard => Some(Module::InvoiceKanban),
             Self::PosSell | Self::RegistersManage => Some(Module::Pos),
+            Self::ProjectsView | Self::ProjectsManage => Some(Module::Projects),
             _ => None,
         }
     }
@@ -155,6 +162,8 @@ impl Role {
                     PaymentsReverse,
                     ExpensesView,
                     ExpensesManage,
+                    ProjectsView,
+                    ProjectsManage,
                     ReportsViewSales,
                     ReportsViewProfitLoss,
                 ],
@@ -169,6 +178,7 @@ impl Role {
                     InvoicesCreateEdit,
                     PaymentsView,
                     PaymentsRecord,
+                    ProjectsView,
                 ],
             ),
         ]

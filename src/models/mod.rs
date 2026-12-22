@@ -5,6 +5,7 @@ mod export;
 mod invoice;
 mod payment;
 mod product;
+mod project;
 mod register;
 mod role;
 mod tenant;
@@ -21,6 +22,7 @@ pub use export::{Export, ExportFormat, ExportPolicy, ExportStatus};
 pub use invoice::{CustomerSnapshot, Invoice, InvoiceFactory, InvoiceItem, InvoicePolicy, InvoiceStatus, StatusFilter};
 pub use payment::{Payment, PaymentMethod, PaymentPolicy};
 pub use product::{Product, ProductFactory, ProductPolicy, ProductType};
+pub use project::{Project, ProjectFactory, ProjectPolicy, ProjectStatus};
 pub use register::{
     CountBreakdown, CountMode, DENOMINATIONS, MethodTotal, Register, RegisterFactory, RegisterPolicy, Totals,
 };

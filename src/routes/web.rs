@@ -7,10 +7,11 @@ use crate::http::handlers::{
     current_tenant, customer_archives, customers, dashboard, disabled_companies, expense_activities, expense_receipts,
     expenses, exports, home, impersonations, invitation_acceptances, invitation_resends, invitations, invoice_board,
     invoice_cancellations, invoice_emails, invoice_exports, invoice_finalizations, invoice_html, invoice_items,
-    invoice_pdfs, invoice_receipts, invoices, locale, members, modules, new_passwords, password_resets,
-    payment_reversals, payments, pos, pos_sales, products, register_closures, register_pdfs, registers,
-    report_customers, report_ledger, report_pdfs, report_profit_loss, report_summary, report_unpaid, reports, roles,
-    searches, sessions, settings, shared_invoice_pdfs, units, user_passwords, user_profiles, waitlist_entries,
+    invoice_pdfs, invoice_projects, invoice_receipts, invoices, locale, members, modules, new_passwords,
+    password_resets, payment_reversals, payments, pos, pos_sales, products, project_completions, projects,
+    register_closures, register_pdfs, registers, report_customers, report_ledger, report_pdfs, report_profit_loss,
+    report_summary, report_unpaid, reports, roles, searches, sessions, settings, shared_invoice_pdfs, units,
+    user_passwords, user_profiles, waitlist_entries,
 };
 use crate::http::middleware::{require_super_admin, resolve_linked_tenant, resolve_tenant};
 
@@ -98,6 +99,7 @@ pub fn routes(route: &mut Router) {
             route.get("/invoices/{invoice}/receipt", invoice_receipts::show);
             route.get("/invoices/{invoice}/items", invoice_items::index);
             route.put("/invoices/{invoice}", invoices::update);
+            route.put("/invoices/{invoice}/project", invoice_projects::update);
             route.post("/invoices/{invoice}/finalization", invoice_finalizations::store);
             route.post("/invoices/{invoice}/cancellation", invoice_cancellations::store);
             route.post("/invoices/{invoice}/email", invoice_emails::store);
@@ -120,6 +122,14 @@ pub fn routes(route: &mut Router) {
             route.delete("/expenses/{expense}", expenses::destroy);
             route.get("/expenses/{expense}/receipt", expense_receipts::show);
             route.get("/expenses/{expense}/activity", expense_activities::show);
+
+            route.get("/projects", projects::index);
+            route.post("/projects", projects::store);
+            route.get("/projects/{project}", projects::show);
+            route.put("/projects/{project}", projects::update);
+            route.delete("/projects/{project}", projects::destroy);
+            route.post("/projects/{project}/completion", project_completions::store);
+            route.delete("/projects/{project}/completion", project_completions::destroy);
 
             route.get("/reports", reports::index);
             route.get("/reports/summary", report_summary::show);

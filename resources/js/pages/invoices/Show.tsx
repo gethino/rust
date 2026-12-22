@@ -3,10 +3,12 @@ import {
     Ban,
     BadgeCheck,
     Banknote,
+    Check,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     FileDown,
+    FolderKanban,
     Download,
     History,
     Link2,
@@ -34,6 +36,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { MethodIcon } from '@/components/MethodPicker';
 import { PaymentForm } from '@/components/PaymentForm';
 import { InvoiceViewer } from '@/components/InvoiceViewer';
+import { ProjectField } from '@/components/ProjectField';
 import { ItemCard, ListView, td, th } from '@/components/ListView';
 import {
     Badge,
@@ -55,7 +58,7 @@ import { useLocale } from '@/lib/i18n';
 import { useUpKey } from '@/lib/up-key';
 import { isPlaceholderPhone } from '@/lib/phone';
 import { formatMoney, formatQuantity } from '@/lib/money';
-import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate } from '@/types';
+import type { InvoiceDetail, PaymentMethod, PaymentRow, PdfTemplate, ProjectOption } from '@/types';
 
 interface Neighbor {
     id: number;
@@ -77,7 +80,9 @@ interface Props {
         cancel: boolean;
         record_payment: boolean;
         reverse_payment: boolean;
+        assign_project: boolean;
     };
+    projects: ProjectOption[];
     payment_methods: PaymentMethod[];
     today: string;
     pdf_url: string;
@@ -168,6 +173,7 @@ export default function InvoiceShow({
     older,
     payments,
     can,
+    projects,
     payment_methods,
     today,
     pdf_url,
@@ -190,6 +196,10 @@ export default function InvoiceShow({
     useUpKey('/invoices');
 
     const [emailing, setEmailing] = useState(false);
+    const [assigning, setAssigning] = useState(false);
+    const project = projects.find((option) => option.id === invoice.project_id);
+    const canAssign =
+        can.assign_project && (project !== undefined || projects.some((option) => option.status === 'active'));
 
     return (
         <AppLayout
@@ -258,6 +268,15 @@ export default function InvoiceShow({
                                       },
                                   ]
                                 : []),
+                            ...(canAssign
+                                ? [
+                                      {
+                                          label: t('projects.change'),
+                                          icon: FolderKanban,
+                                          onSelect: () => setAssigning(true),
+                                      },
+                                  ]
+                                : []),
                             ...(can.cancel
                                 ? [
                                       {
@@ -280,7 +299,7 @@ export default function InvoiceShow({
         >
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
                 <div className="grid content-start gap-4 sm:gap-6 lg:col-span-2">
-                    <Details invoice={invoice} authors={authors} />
+                    <Details invoice={invoice} authors={authors} project={project} />
                     <Items invoice={invoice} />
                     {payments !== null && invoice.status !== 'proforma' && (
                         <Payments payments={payments} canReverse={can.reverse_payment} />
@@ -301,8 +320,59 @@ export default function InvoiceShow({
                 open={emailing}
                 onClose={() => setEmailing(false)}
             />
+            <AssignProject invoice={invoice} projects={projects} open={assigning} onClose={() => setAssigning(false)} />
             <ActivityToggle rows={activity} />
         </AppLayout>
+    );
+}
+
+/** Moves the invoice to another project; it works on paid and cancelled invoices, which can't be edited otherwise. */
+function AssignProject({
+    invoice,
+    projects,
+    open,
+    onClose,
+}: {
+    invoice: InvoiceDetail;
+    projects: ProjectOption[];
+    open: boolean;
+    onClose: () => void;
+}) {
+    const { t } = useLocale();
+
+    return (
+        <FormDialog open={open} onClose={onClose} title={t('projects.change')}>
+            {(close) => (
+                <Form
+                    action={`/invoices/${invoice.id}/project`}
+                    method="put"
+                    options={{ preserveScroll: true }}
+                    onSuccess={close}
+                    className="grid gap-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <ProjectField
+                                name="project_id"
+                                projects={projects}
+                                current={invoice.project_id}
+                                customerId={invoice.customer_id}
+                                defaultValue={invoice.project_id}
+                                error={errors.project_id}
+                            />
+                            <div className="flex items-center gap-3">
+                                <Button icon={Check} disabled={processing}>
+                                    {t('app.save')}
+                                </Button>
+                                <Button type="button" variant="ghost" onClick={close}>
+                                    {t('app.cancel')}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            )}
+        </FormDialog>
     );
 }
 
@@ -531,7 +601,7 @@ function Stamp({ value }: { value: string }) {
     );
 }
 
-function Details({ invoice, authors }: { invoice: InvoiceDetail; authors: Authors }) {
+function Details({ invoice, authors, project }: { invoice: InvoiceDetail; authors: Authors; project?: ProjectOption }) {
     const { permissions } = usePage().props;
     const { t } = useLocale();
     const { customer } = invoice;
@@ -594,6 +664,13 @@ function Details({ invoice, authors }: { invoice: InvoiceDetail; authors: Author
                 {invoice.due_date && invoice.status !== 'paid' && (
                     <Fact label={t('invoices.due_date')}>
                         <Ltr>{invoice.due_date}</Ltr>
+                    </Fact>
+                )}
+                {project && (
+                    <Fact label={t('projects.project')}>
+                        <Link href={`/projects/${project.id}`} className="text-brand-text hover:underline">
+                            {project.name}
+                        </Link>
                     </Fact>
                 )}
                 {invoice.invoice_number && (

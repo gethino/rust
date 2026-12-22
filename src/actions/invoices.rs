@@ -7,7 +7,7 @@ use laravel::validation::invalid;
 use crate::activity;
 use crate::models::{
     Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
-    PaymentPolicy, Register, TenantUser, Unit,
+    PaymentPolicy, Project, Register, TenantUser, Unit,
 };
 use crate::support::{dates, money};
 
@@ -18,6 +18,7 @@ pub struct Draft {
     pub due_date: Option<Date>,
     pub discount: i64,
     pub notes: Option<String>,
+    pub project_id: Option<u64>,
     pub lines: Vec<Line>,
 }
 
@@ -75,6 +76,7 @@ pub async fn create(member: &TenantUser, draft: Draft) -> laravel::Result<Invoic
             discount_amount: draft.discount,
             total_amount: total,
             notes: draft.notes.as_deref(),
+            project_id: draft.project_id,
             created_by_user_id: member.user_id,
         })
         .await?;
@@ -124,7 +126,8 @@ pub async fn update(member: &TenantUser, invoice: &Invoice, draft: Draft) -> lar
             .filter(InvoiceItem::invoice_id.eq(invoice.id))
             .get()
             .await?;
-        let changes = changes(&invoice, &before, &draft, &snapshot, total);
+        let mut changes = changes(&invoice, &before, &draft, &snapshot, total);
+        changes.extend(project_change(invoice.project_id, draft.project_id).await?);
 
         update!(invoice {
             customer_id: draft.customer_id,
@@ -134,6 +137,7 @@ pub async fn update(member: &TenantUser, invoice: &Invoice, draft: Draft) -> lar
             discount_amount: draft.discount,
             total_amount: total,
             notes: draft.notes.clone(),
+            project_id: draft.project_id,
             status,
         })
         .await?;
@@ -145,6 +149,30 @@ pub async fn update(member: &TenantUser, invoice: &Invoice, draft: Draft) -> lar
     .await?;
 
     activity::log_changes("invoice.updated", ("invoice", invoice.id, invoice.number()), &changes).await;
+
+    Ok(invoice)
+}
+
+/// Move an invoice to another project, or out of any, whatever its status: its amounts don't change.
+pub async fn assign_project(
+    member: &TenantUser,
+    invoice: &Invoice,
+    project_id: Option<u64>,
+) -> laravel::Result<Invoice> {
+    let (invoice, change) = db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let mut invoice = locked(invoice.id).await?;
+        member.authorize(InvoicePolicy::assign_project, &invoice).await?;
+        let change = project_change(invoice.project_id, project_id).await?;
+
+        update!(invoice { project_id }).await?;
+
+        Ok((invoice, change))
+    })
+    .await?;
+
+    if let Some(change) = change {
+        activity::log_changes("invoice.updated", ("invoice", invoice.id, invoice.number()), &[change]).await;
+    }
 
     Ok(invoice)
 }
@@ -345,6 +373,19 @@ fn changes(
 
     changes.truncate(LIMIT);
     changes
+}
+
+/// The activity entry for moving between projects, by name so it still reads right once a project is renamed.
+async fn project_change(from: Option<u64>, to: Option<u64>) -> laravel::Result<Option<serde_json::Value>> {
+    if from == to {
+        return Ok(None);
+    }
+
+    Ok(Some(serde_json::json!({
+        "field": "project",
+        "from": Project::name_of(from).await?,
+        "to": Project::name_of(to).await?,
+    })))
 }
 
 async fn write_items(invoice: &Invoice, draft: &Draft) -> laravel::Result<()> {

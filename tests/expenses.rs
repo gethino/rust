@@ -168,7 +168,7 @@ async fn the_list_filters_by_month_category_and_text_and_totals_every_page(app: 
         .assert_inertia()
         .equals(
             "filters",
-            json!({ "month": "2026-11", "category": "", "q": "", "sort": null, "dir": null }),
+            json!({ "month": "2026-11", "category": "", "project": null, "q": "", "sort": null, "dir": null }),
         )
         .equals("expenses.total", 25)
         .has_count("expenses.data", 20)

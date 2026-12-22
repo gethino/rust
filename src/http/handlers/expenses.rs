@@ -8,12 +8,12 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::time::civil::Date;
-use laravel::validation::invalid;
+use laravel::validation::{Rule, Rules, Sometimes, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::activity;
-use crate::http::handlers::expense_receipts;
-use crate::models::{Expense, ExpensePolicy, Permission, TenantUser};
+use crate::http::handlers::{expense_receipts, projects};
+use crate::models::{Expense, ExpensePolicy, Permission, Project, TenantUser};
 use crate::rules::MaxPixels;
 use crate::support::dates::{self, NotFuture};
 use crate::support::money;
@@ -32,6 +32,8 @@ pub struct ExpenseFilters {
     #[default]
     #[validate(max_length(60))]
     category: String,
+    /// Only this project's expenses.
+    project: Option<u64>,
     #[default]
     #[validate(max_length(100))]
     q: String,
@@ -49,7 +51,7 @@ enum ExpenseSort {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub struct ExpenseForm {
     #[validate(required.message("required"), max_length(120).message("too_long::max"))]
     title: String,
@@ -67,6 +69,8 @@ pub struct ExpenseForm {
     spent_at: Date,
     #[validate(max_length(1000).message("too_long::max"))]
     notes: Option<String>,
+    /// Left out by members who don't see projects, so their edits keep the expense where it is.
+    project_id: Sometimes<Option<u64>>,
     #[validate(
         bail,
         mimes("jpg", "png", "webp", "pdf").message("receipt_type"),
@@ -79,6 +83,31 @@ pub struct ExpenseForm {
 }
 
 impl ExpenseForm {
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        if !TenantUser::current().await?.can_do(Permission::ProjectsView) {
+            return Ok(rules);
+        }
+        let current = match request.route("expense") {
+            Some(_) => request.model::<Expense>("expense").await?.project_id,
+            None => None,
+        };
+
+        Ok(rules.field(
+            "project_id",
+            [Rule::exists(Project::id)
+                .filter(Project::choosable(current))
+                .message("project")],
+        ))
+    }
+
+    /// `current` is the project the expense is in now, kept unless a member who sees projects sent another.
+    fn project_id(&self, member: &TenantUser, current: Option<u64>) -> Option<u64> {
+        match self.project_id {
+            Sometimes::Present(chosen) if member.can_do(Permission::ProjectsView) => chosen,
+            _ => current,
+        }
+    }
+
     fn amount(&self) -> laravel::Result<i64> {
         let Some(dirhams) = money::to_milli(&self.amount) else {
             invalid!(amount => "money");
@@ -89,13 +118,14 @@ impl ExpenseForm {
 }
 
 #[derive(Serialize)]
-struct ExpenseRow {
+pub struct ExpenseRow {
     id: u64,
     title: String,
     category: Option<String>,
     amount: i64,
     spent_at: Date,
     notes: Option<String>,
+    project_id: Option<u64>,
     receipt: Option<Receipt>,
 }
 
@@ -124,7 +154,10 @@ pub async fn index(Query(mut filters): Query<ExpenseFilters>) -> laravel::Result
         TenantUser::ids_named(member.tenant_id, term).await?
     };
 
+    let project = filters.project.filter(|_| member.can_do(Permission::ProjectsView));
+
     let matching = Expense::query()
+        .filter(project.map(|id| Expense::project_id.eq(id)))
         .filter(month.map(|first| Expense::spent_at.ge(first) & Expense::spent_at.le(first.last_of_month())))
         .filter((!category.is_empty()).then(|| Expense::category.eq(category)))
         .filter((!term.is_empty()).then(|| {
@@ -159,6 +192,7 @@ pub async fn index(Query(mut filters): Query<ExpenseFilters>) -> laravel::Result
             filters,
             total,
             categories => categories().await?,
+            projects => projects::options(&member).await?,
             today => dates::today(),
             can_manage => member.can_do(Permission::ExpensesManage),
         },
@@ -177,6 +211,7 @@ pub async fn store(Valid(form): Valid<ExpenseForm>) -> laravel::Result<Redirect>
             amount: form.amount()?,
             spent_at: form.spent_at,
             notes: form.notes.as_deref(),
+            project_id: form.project_id(&member, None),
             created_by_user_id: member.user_id,
         })
         .await?;
@@ -215,6 +250,7 @@ pub async fn update(mut expense: Expense, Valid(form): Valid<ExpenseForm>) -> la
         amount: form.amount()?,
         spent_at: form.spent_at,
         notes: form.notes.clone(),
+        project_id: form.project_id(&member, expense.project_id),
         receipt_path: receipt_path.clone(),
     })
     .await?;
@@ -248,7 +284,7 @@ pub async fn destroy(expense: Expense) -> laravel::Result<Redirect> {
 }
 
 /// Every category the company has used, for the filter and the form's suggestions.
-async fn categories() -> laravel::Result<BTreeSet<String>> {
+pub(crate) async fn categories() -> laravel::Result<BTreeSet<String>> {
     Ok(Expense::query()
         .filter(Expense::category.is_not_null())
         .pluck(Expense::category)
@@ -292,6 +328,7 @@ impl From<Expense> for ExpenseRow {
             amount: expense.amount,
             spent_at: expense.spent_at,
             notes: expense.notes,
+            project_id: expense.project_id,
         }
     }
 }

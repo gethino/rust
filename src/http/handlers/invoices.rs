@@ -4,14 +4,14 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::url;
-use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
+use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::actions::invoices::{self, Draft, Line};
-use crate::http::handlers::{activities, invoice_emails, invoice_html, invoice_pdfs, shared_invoice_pdfs};
+use crate::http::handlers::{activities, invoice_emails, invoice_html, invoice_pdfs, projects, shared_invoice_pdfs};
 use crate::models::{
     Activity, Customer, CustomerSnapshot, Invoice, InvoiceItem, InvoicePolicy, InvoiceStatus, Payment, PaymentMethod,
-    PaymentPolicy, Permission, Product, StatusFilter, TenantUser, Unit, User,
+    PaymentPolicy, Permission, Product, Project, StatusFilter, TenantUser, Unit, User,
 };
 use crate::pdf::PdfTemplate;
 use crate::rules::Rejected;
@@ -26,6 +26,8 @@ pub struct InvoiceFilters {
     q: String,
     #[default]
     status: StatusFilter,
+    /// Only this project's invoices.
+    project: Option<u64>,
     sort: Option<InvoiceSort>,
     dir: Option<Direction>,
 }
@@ -42,6 +44,7 @@ enum InvoiceSort {
 #[laravel::query]
 pub struct NewInvoice {
     customer_id: Option<u64>,
+    project_id: Option<u64>,
 }
 
 #[laravel::input]
@@ -61,6 +64,8 @@ pub struct InvoiceForm {
     discount_amount: Option<Decimal>,
     #[validate(max_length(2000).message("too_long::max"))]
     notes: Option<String>,
+    /// Left out by members who don't see projects, so their edits keep the invoice where it is.
+    project_id: Sometimes<Option<u64>>,
     #[serde(default)]
     #[validate(required.message("no_items"), max_items(200).message("too_many_items"))]
     items: Vec<ItemForm>,
@@ -117,6 +122,16 @@ impl ValidatesRequest for InvoiceForm {
             [Rule::exists(Customer::id).filter(choosable).message("customer")],
         );
 
+        if TenantUser::current().await?.can_do(Permission::ProjectsView) {
+            let current = invoice.as_ref().and_then(|invoice| invoice.project_id);
+            rules = rules.field(
+                "project_id",
+                [Rule::exists(Project::id)
+                    .filter(Project::choosable(current))
+                    .message("project")],
+            );
+        }
+
         let Some(draft) = self.draft() else {
             return Ok(rules);
         };
@@ -172,13 +187,19 @@ impl InvoiceForm {
             due_date: self.due_date,
             discount: self.discount_amount.as_ref().map_or(Some(0), money::to_milli)?,
             notes: self.notes.clone(),
+            project_id: None,
             lines,
         })
     }
 
-    fn into_draft(self) -> laravel::Result<Draft> {
-        let Some(draft) = self.draft() else {
+    /// `current` is the project the invoice is in now, kept unless a member who sees projects sent another.
+    fn into_draft(self, member: &TenantUser, current: Option<u64>) -> laravel::Result<Draft> {
+        let Some(mut draft) = self.draft() else {
             invalid!(items => "too_large");
+        };
+        draft.project_id = match self.project_id {
+            Sometimes::Present(chosen) if member.can_do(Permission::ProjectsView) => chosen,
+            _ => current,
         };
 
         Ok(draft)
@@ -270,6 +291,7 @@ struct InvoiceDetail {
     amount_paid: i64,
     balance: i64,
     notes: Option<String>,
+    project_id: Option<u64>,
     items: Vec<ItemRow>,
 }
 
@@ -320,6 +342,17 @@ pub(crate) struct CustomerOption {
     pub(crate) phone: String,
 }
 
+impl From<Customer> for CustomerOption {
+    fn from(customer: Customer) -> Self {
+        Self {
+            id: customer.id,
+            name: customer.name,
+            company_name: customer.company_name,
+            phone: customer.phone,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub(crate) struct ProductOption {
     pub(crate) id: u64,
@@ -336,6 +369,7 @@ struct Abilities {
     cancel: bool,
     record_payment: bool,
     reverse_payment: bool,
+    assign_project: bool,
 }
 
 pub async fn index(Query(filters): Query<InvoiceFilters>) -> laravel::Result<Page> {
@@ -357,7 +391,11 @@ pub async fn index(Query(filters): Query<InvoiceFilters>) -> laravel::Result<Pag
     });
 
     let (sort, dir) = (filters.sort.unwrap_or(InvoiceSort::Date), filters.dir);
-    let ordered = Invoice::query().filter(filters.status.condition()).filter(matches);
+    let project = filters.project.filter(|_| member.can_do(Permission::ProjectsView));
+    let ordered = Invoice::query()
+        .filter(filters.status.condition())
+        .filter(project.map(|id| Invoice::project_id.eq(id)))
+        .filter(matches);
     let ordered = match (sort, dir.unwrap_or(Direction::Desc)) {
         (InvoiceSort::Number, Direction::Asc) => ordered.order_by(Invoice::id),
         (InvoiceSort::Number, Direction::Desc) => ordered.order_by(Invoice::id.desc()),
@@ -379,6 +417,7 @@ pub async fn index(Query(filters): Query<InvoiceFilters>) -> laravel::Result<Pag
         props! {
             invoices,
             filters,
+            projects => projects::options(&member).await?,
             can_create => member.can_do(Permission::InvoicesCreateEdit),
             can_board => member.can_do(Permission::InvoicesBoard),
         },
@@ -389,13 +428,13 @@ pub async fn create(Query(new): Query<NewInvoice>) -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
     member.authorize(InvoicePolicy::create, ()).await?;
 
-    form_page(None, new.customer_id).await
+    form_page(&member, None, new.customer_id, new.project_id).await
 }
 
 pub async fn store(Valid(form): Valid<InvoiceForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
 
-    let invoice = invoices::create(&member, form.into_draft()?).await?;
+    let invoice = invoices::create(&member, form.into_draft(&member, None)?).await?;
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(show, &invoice))
@@ -461,6 +500,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
         cancel: member.can(InvoicePolicy::cancel, &invoice).await?,
         record_payment: member.can(PaymentPolicy::record, &invoice).await?,
         reverse_payment: member.can_do(Permission::PaymentsReverse),
+        assign_project: member.can(InvoicePolicy::assign_project, &invoice).await?,
     };
     load_items(&mut invoice).await?;
     let (newer, older) = neighbors(&invoice).await?;
@@ -494,6 +534,7 @@ pub async fn show(mut invoice: Invoice) -> laravel::Result<Page> {
             payments,
             activity => inertia::optional(async move || activities::of(tenant_id, "invoice", invoice_id).await),
             can,
+            projects => projects::options(&member).await?,
             payment_methods => PaymentMethod::ALL,
             today => dates::today(),
         },
@@ -505,14 +546,15 @@ pub async fn edit(mut invoice: Invoice) -> laravel::Result<Page> {
     member.authorize(InvoicePolicy::update, &invoice).await?;
 
     load_items(&mut invoice).await?;
-    let customer_id = invoice.customer_id;
+    let (customer_id, project_id) = (invoice.customer_id, invoice.project_id);
 
-    form_page(Some(invoice), Some(customer_id)).await
+    form_page(&member, Some(invoice), Some(customer_id), project_id).await
 }
 
 pub async fn update(invoice: Invoice, Valid(form): Valid<InvoiceForm>) -> laravel::Result<Redirect> {
     let member = TenantUser::current().await?;
-    let invoice = invoices::update(&member, &invoice, form.into_draft()?).await?;
+    let draft = form.into_draft(&member, invoice.project_id)?;
+    let invoice = invoices::update(&member, &invoice, draft).await?;
     inertia::flash("status", "saved")?;
 
     Ok(redirect!(show, &invoice))
@@ -525,7 +567,12 @@ pub(crate) async fn load_items(invoice: &mut Invoice) -> laravel::Result<()> {
 }
 
 /// Active customers and products to pick from, plus the invoice's own customer even once archived.
-async fn form_page(invoice: Option<Invoice>, customer_id: Option<u64>) -> laravel::Result<Page> {
+async fn form_page(
+    member: &TenantUser,
+    invoice: Option<Invoice>,
+    customer_id: Option<u64>,
+    project_id: Option<u64>,
+) -> laravel::Result<Page> {
     let mut choosable = Customer::archived_at.is_null();
     if let Some(invoice) = &invoice {
         choosable |= Customer::id.eq(invoice.customer_id);
@@ -537,12 +584,7 @@ async fn form_page(invoice: Option<Invoice>, customer_id: Option<u64>) -> larave
         .get()
         .await?
         .into_iter()
-        .map(|customer| CustomerOption {
-            id: customer.id,
-            name: customer.name,
-            company_name: customer.company_name,
-            phone: customer.phone,
-        })
+        .map(CustomerOption::from)
         .collect();
     let products: Vec<ProductOption> = Product::query()
         .filter(Product::is_active.eq(true))
@@ -568,6 +610,8 @@ async fn form_page(invoice: Option<Invoice>, customer_id: Option<u64>) -> larave
             units => Unit::query().order_by(Unit::id).get().await?,
             today => dates::today(),
             customer_id,
+            projects => projects::options(member).await?,
+            project_id,
         },
     ))
 }
@@ -590,6 +634,7 @@ impl From<Invoice> for InvoiceDetail {
             total_amount: invoice.total_amount,
             amount_paid: invoice.amount_paid,
             notes: invoice.notes,
+            project_id: invoice.project_id,
         }
     }
 }

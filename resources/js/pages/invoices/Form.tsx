@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
+import { ProjectField } from '@/components/ProjectField';
 import {
     Button,
     Card,
@@ -38,7 +39,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { isPlaceholderPhone } from '@/lib/phone';
 import { decimalInput, formatMoney, formatQuantity, lineTotal, moneyInput, parseMilli } from '@/lib/money';
-import type { InvoiceDetail, Unit } from '@/types';
+import type { InvoiceDetail, ProjectOption, Unit } from '@/types';
 
 interface CustomerOption {
     id: number;
@@ -62,6 +63,9 @@ interface Props {
     units: Unit[];
     today: string;
     customer_id: number | null;
+    projects: ProjectOption[];
+    /** The project the invoice is in, or the one a new invoice was started from. */
+    project_id: number | null;
 }
 
 /** A line as typed; `key` is client-only and never sent. */
@@ -75,7 +79,7 @@ interface Line {
 }
 
 const lineFields = ['product_id', 'description', 'unit_id', 'quantity', 'unit_price'] as const;
-const formFields = ['customer_id', 'issue_date', 'due_date', 'discount_amount', 'notes', 'items'];
+const formFields = ['customer_id', 'issue_date', 'due_date', 'discount_amount', 'notes', 'project_id', 'items'];
 
 /** A new invoice is kept in this browser as it is typed, so a closed tab or a refresh doesn't lose it. */
 const DRAFT_KEY = 'draft:invoice:new';
@@ -86,10 +90,11 @@ interface Draft {
     due_date: string;
     discount_amount: string;
     notes: string;
+    project_id: number | null;
     items: Line[];
 }
 
-function readDraft(customers: CustomerOption[], units: Unit[]): Draft | null {
+function readDraft(customers: CustomerOption[], units: Unit[], projects: ProjectOption[]): Draft | null {
     try {
         const draft = JSON.parse(globalThis.localStorage?.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
         if (!draft || !Array.isArray(draft.items)) {
@@ -102,6 +107,9 @@ function readDraft(customers: CustomerOption[], units: Unit[]): Draft | null {
             due_date: String(draft.due_date ?? ''),
             discount_amount: String(draft.discount_amount ?? ''),
             notes: String(draft.notes ?? ''),
+            project_id: projects.some(({ id, status }) => id === draft.project_id && status === 'active')
+                ? draft.project_id
+                : null,
             items: draft.items.map((line, key) => ({
                 key,
                 product_id: line.product_id ?? null,
@@ -116,7 +124,16 @@ function readDraft(customers: CustomerOption[], units: Unit[]): Draft | null {
     }
 }
 
-export default function InvoiceForm({ invoice, customers, products, units, today, customer_id }: Props) {
+export default function InvoiceForm({
+    invoice,
+    customers,
+    products,
+    units,
+    today,
+    customer_id,
+    projects,
+    project_id,
+}: Props) {
     const { t, tMessage, unitName } = useLocale();
     const unitLabel = (id: number) => {
         const unit = units.find((candidate) => candidate.id === id);
@@ -124,7 +141,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
         return unit ? unitName(unit) : '';
     };
     const firstUnit = units[0]?.id ?? 0;
-    const [draft] = useState(() => (invoice ? null : readDraft(customers, units)));
+    const [draft] = useState(() => (invoice ? null : readDraft(customers, units, projects)));
     const nextKey = useRef(invoice?.items.length ?? draft?.items.length ?? 0);
     const blank = {
         customer_id: invoice?.customer_id ?? customer_id,
@@ -132,6 +149,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
         due_date: invoice?.due_date ?? '',
         discount_amount: invoice?.discount_amount ? moneyInput(invoice.discount_amount, true) : '',
         notes: invoice?.notes ?? '',
+        project_id,
         items: (invoice?.items ?? []).map((item, index): Line => ({
             key: index,
             product_id: item.product_id,
@@ -141,7 +159,15 @@ export default function InvoiceForm({ invoice, customers, products, units, today
             unit_price: moneyInput(item.unit_price, true),
         })),
     };
-    const form = useForm(draft ? { ...draft, customer_id: customer_id ?? draft.customer_id } : blank);
+    const form = useForm(
+        draft
+            ? {
+                  ...draft,
+                  customer_id: customer_id ?? draft.customer_id,
+                  project_id: project_id ?? draft.project_id,
+              }
+            : blank,
+    );
     const { data, setData, processing } = form;
     const [restored, setRestored] = useState(draft !== null);
     const { flash, props } = usePage();
@@ -213,8 +239,10 @@ export default function InvoiceForm({ invoice, customers, products, units, today
     };
 
     const submit = () => {
-        form.transform((values) => ({
+        form.transform(({ project_id: project, ...values }) => ({
             ...values,
+            // Left out when the field isn't shown, so the server keeps the project the invoice is in.
+            ...(projects.length > 0 ? { project_id: project } : {}),
             due_date: values.due_date || null,
             discount_amount: values.discount_amount.trim() ? decimalInput(values.discount_amount) : null,
             notes: values.notes.trim() || null,
@@ -298,7 +326,7 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                 )}
 
                 <Card>
-                    <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className="grid gap-4 md:items-start md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
                         <div className="grid gap-1.5">
                             <span className="text-[13px] font-medium">{t('invoices.customer')}</span>
                             <Combobox
@@ -369,6 +397,14 @@ export default function InvoiceForm({ invoice, customers, products, units, today
                                 onChange={(event) => setData('due_date', event.target.value)}
                             />
                         </Field>
+                        <ProjectField
+                            projects={projects}
+                            current={invoice?.project_id ?? null}
+                            customerId={data.customer_id}
+                            value={data.project_id}
+                            onChange={(id) => setData('project_id', id)}
+                            error={errors.project_id}
+                        />
                     </div>
                 </Card>
 

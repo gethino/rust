@@ -1,25 +1,37 @@
+import { router } from '@inertiajs/react';
 import { Plus, ReceiptText } from 'lucide-react';
 
 import { InvoiceList, statusTabs, ViewSwitch } from '@/components/InvoiceList';
 import { LayoutSwitch, SortSelect, useListLayout } from '@/components/ListView';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Pagination } from '@/components/Pagination';
+import { ProjectFilter } from '@/components/ProjectField';
 import { Card, EmptyState, LinkButton } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
-import type { InvoiceRow, InvoiceStatus, Paginator } from '@/types';
+import type { InvoiceRow, InvoiceStatus, Paginator, ProjectOption } from '@/types';
 
 interface Props {
     invoices: Paginator<InvoiceRow>;
-    filters: { q: string; status: 'all' | InvoiceStatus; sort: string | null; dir: 'asc' | 'desc' | null };
+    filters: {
+        q: string;
+        status: 'all' | InvoiceStatus;
+        project: number | null;
+        sort: string | null;
+        dir: 'asc' | 'desc' | null;
+    };
+    projects: ProjectOption[];
     can_create: boolean;
     can_board: boolean;
 }
 
-export default function InvoicesIndex({ invoices, filters, can_create, can_board }: Props) {
+export default function InvoicesIndex({ invoices, filters, projects, can_create, can_board }: Props) {
     const { t } = useLocale();
     const [layout, setLayout] = useListLayout();
     const order = { sort: filters.sort ?? 'date', dir: filters.dir ?? 'desc' } as const;
+    const project: Record<string, string> = filters.project ? { project: String(filters.project) } : {};
+    const status: Record<string, string> = filters.status === 'all' ? {} : { status: filters.status };
+    const sorted: Record<string, string> = filters.sort ? { sort: order.sort, dir: order.dir } : {};
     const search: Record<string, string> = filters.q ? { q: filters.q } : {};
 
     return (
@@ -43,15 +55,27 @@ export default function InvoicesIndex({ invoices, filters, can_create, can_board
                     query={filters.q}
                     placeholder={t('invoices.search')}
                     keep={{
-                        ...(filters.status === 'all' ? {} : { status: filters.status }),
-                        ...(filters.sort ? { sort: order.sort, dir: order.dir } : {}),
+                        ...status,
+                        ...project,
+                        ...sorted,
                     }}
                     primaryTabs={3}
-                    tabs={statusTabs('/invoices', filters.status, search).map((tab) => ({
+                    tabs={statusTabs('/invoices', filters.status, { ...search, ...project }).map((tab) => ({
                         ...tab,
                         label: tab.status === 'all' ? t('invoices.all') : t(`invoices.status.${tab.status}`),
                     }))}
                 >
+                    <ProjectFilter
+                        projects={projects}
+                        value={filters.project}
+                        onChange={(id) =>
+                            router.get(
+                                '/invoices',
+                                { ...search, ...status, ...sorted, ...(id ? { project: id } : {}) },
+                                { preserveScroll: true },
+                            )
+                        }
+                    />
                     <SortSelect
                         cards={layout === 'cards'}
                         order={order}
@@ -71,6 +95,7 @@ export default function InvoicesIndex({ invoices, filters, can_create, can_board
                         action={
                             !filters.q &&
                             filters.status === 'all' &&
+                            !filters.project &&
                             can_create && (
                                 <LinkButton href="/invoices/create" icon={Plus}>
                                     {t('invoices.new')}
@@ -78,7 +103,9 @@ export default function InvoicesIndex({ invoices, filters, can_create, can_board
                             )
                         }
                     >
-                        {filters.q || filters.status !== 'all' ? t('app.no_results') : t('invoices.empty')}
+                        {filters.q || filters.project || filters.status !== 'all'
+                            ? t('app.no_results')
+                            : t('invoices.empty')}
                     </EmptyState>
                 ) : (
                     <InvoiceList

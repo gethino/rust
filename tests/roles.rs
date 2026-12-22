@@ -19,7 +19,7 @@ async fn owners_create_custom_roles(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("settings/roles/Form")
-        .has_count("permissions", Permission::ALL.len() - 3);
+        .has_count("permissions", Permission::ALL.len() - 5);
 
     app.post("/settings/roles")
         .acting_as(&owner)

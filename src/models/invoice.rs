@@ -101,6 +101,8 @@ pub struct Invoice {
     pub cancelled_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// The project this invoice is part of. Last, as the column was added after the others.
+    pub project_id: Option<u64>,
 
     #[belongs_to]
     pub customer: BelongsTo<Customer>,
@@ -220,6 +222,11 @@ impl InvoicePolicy {
         }
 
         Access::allow()
+    }
+
+    /// A project only groups invoices, so it can change even once the invoice is paid or cancelled.
+    pub fn assign_project(member: &TenantUser, _invoice: &Invoice) -> bool {
+        member.can_do(Permission::InvoicesCreateEdit) && member.can_do(Permission::ProjectsView)
     }
 
     pub fn finalize(member: &TenantUser, invoice: &Invoice) -> Access {

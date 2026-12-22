@@ -18,6 +18,8 @@ pub struct Expense {
     pub created_by_user_id: u64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// The project this was spent on. Last, as the column was added after the others.
+    pub project_id: Option<u64>,
 }
 
 pub struct ExpensePolicy;

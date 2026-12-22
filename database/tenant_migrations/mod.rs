@@ -2,6 +2,8 @@
 
 #[path = "2026_12_03_000000_create_business_tables.rs"]
 mod create_business_tables;
+#[path = "2026_12_22_100000_create_projects_table.rs"]
+mod create_projects_table;
 #[path = "2026_12_12_100000_create_registers_table.rs"]
 mod create_registers_table;
 
@@ -9,9 +11,10 @@ use laravel::db::{self, Transaction};
 
 pub const COUNT: i64 = MIGRATIONS.len() as i64;
 
-const MIGRATIONS: [&str; 2] = [
+const MIGRATIONS: [&str; 3] = [
     "2026_12_03_000000_create_business_tables",
     "2026_12_12_100000_create_registers_table",
+    "2026_12_22_100000_create_projects_table",
 ];
 
 /// Run the pending tenant migrations on `connection`, returning how many ran.
@@ -68,6 +71,7 @@ async fn apply(name: &str, tx: &mut Transaction<'_>) -> laravel::Result<()> {
     match name {
         "2026_12_03_000000_create_business_tables" => create_business_tables::migrate(tx).await,
         "2026_12_12_100000_create_registers_table" => create_registers_table::migrate(tx).await,
+        "2026_12_22_100000_create_projects_table" => create_projects_table::migrate(tx).await,
         _ => unreachable!("tenant migration `{name}` isn't listed in `apply`"),
     }
 }

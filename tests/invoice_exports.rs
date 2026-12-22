@@ -29,6 +29,7 @@ async fn invoice_for(tenant: &Tenant, user: &User, customer: &Customer, finalize
             due_date: None,
             discount: 0,
             notes: None,
+            project_id: None,
             lines: vec![Line {
                 product_id: None,
                 description: "Tiles".to_owned(),
