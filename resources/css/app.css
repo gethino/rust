@@ -158,6 +158,25 @@ html.dark[data-brand='custom'] {
         opacity: 0;
     }
 }
+@keyframes lp-progress {
+    from {
+        width: 0;
+    }
+    to {
+        width: 100%;
+    }
+}
+@keyframes lp-print {
+    from {
+        transform: translateY(-100%);
+    }
+}
+.lp-progress {
+    animation: lp-progress 7s linear forwards;
+}
+.lp-print {
+    animation: lp-print 0.9s ease-out;
+}
 .lp-drop {
     overflow: hidden;
     animation: lp-drop 0.45s ease-out;
@@ -171,7 +190,9 @@ html.dark[data-brand='custom'] {
 @media (prefers-reduced-motion: reduce) {
     .lp-pop,
     .lp-drop,
-    .lp-bump {
+    .lp-bump,
+    .lp-print,
+    .lp-progress {
         animation: none;
     }
 }

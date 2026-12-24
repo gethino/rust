@@ -39,8 +39,8 @@ export interface Copy {
     stats: { value: number; suffix?: string; label: string }[];
     live: {
         board: { hint: string; customers: string[] };
-        pay: { title: string; text: string; invoice: string; customer: string };
-        pos: { title: string; text: string; products: { name: string; category: string; price: number }[] };
+        pay: { invoice: string; customer: string; message: string };
+        pos: { walkIn: string; products: { name: string; category: string; price: number }[] };
     };
     projects: {
         label: string;
@@ -51,7 +51,7 @@ export interface Copy {
         agreedPrice: number;
         entries: ProjectEntry[];
     };
-    showcase: { image: string; label: string; title: string; text: string; points: string[] }[];
+    showcase: { demo: 'invoices' | 'pos' | 'payments'; label: string; title: string; text: string; points: string[] }[];
     features: { title: string; subtitle: string; items: { icon: FeatureIcon; title: string; text: string }[] };
     steps: { title: string; items: { title: string; text: string }[] };
     mobile: { title: string; text: string; points: string[] };
@@ -119,14 +119,12 @@ export const copy: Record<Locale, Copy> = {
                 customers: ['شركة البحر', 'مكتب الفرسان', 'سالم بن عمران', 'فاطمة الزروق', 'أحمد المبروك'],
             },
             pay: {
-                title: 'تحصيل الدفعات خطوة خطوة',
-                text: 'كل دفعة تنسجل، والباقي يتحسب لوحده. أول ما يكتمل المبلغ تتقفل الفاتورة.',
                 invoice: 'INV-0042',
                 customer: 'شركة الأفق للمقاولات',
+                message: 'تفضل فاتورتك، وتقدر تنزلها من الرابط.',
             },
             pos: {
-                title: 'بيع سريع بلمسة',
-                text: 'اضغط على المنتج يدخل السلة، وخلاص. الفاتورة تتسجل بدون ما تكتب شي.',
+                walkIn: 'زبون عابر',
                 products: [
                     { name: 'إسمنت 50 كجم', category: 'مواد بناء', price: 24_000 },
                     { name: 'دهان 18 لتر', category: 'دهانات', price: 185_000 },
@@ -171,14 +169,14 @@ export const copy: Record<Locale, Copy> = {
         },
         showcase: [
             {
-                image: 'invoices',
+                demo: 'invoices',
                 label: 'الفواتير',
                 title: 'كل فواتيرك مرتبة وواضحة',
                 text: 'ابدأ بفاتورة مبدئية، وحوّلها لنهائية بضغطة واحدة. الرقم يجي لوحده، والحالة واضحة: مبدئية، نهائية، مدفوعة.',
                 points: ['ترقيم تلقائي للفواتير', 'بحث سريع بالرقم أو اسم الزبون', 'تعرف الباقي على كل زبون في لحظة'],
             },
             {
-                image: 'pos',
+                demo: 'pos',
                 label: 'نقطة البيع',
                 title: 'كاشير سريع للبيع المباشر',
                 text: 'اختار المنتجات، اضغط تحصيل، وخلاص. كل عملية بيع تتحفظ كفاتورة مدفوعة بدون ما تعيد الكتابة.',
@@ -189,14 +187,14 @@ export const copy: Record<Locale, Copy> = {
                 ],
             },
             {
-                image: 'board',
-                label: 'لوحة الفواتير',
-                title: 'شوف شغلك كله في لوحة وحدة',
-                text: 'فواتيرك في أعمدة: مبدئية، نهائية، مدفوعة. انقل الفاتورة بالسحب أو اضغط الزر، وسجّل الدفعة من نفس المكان.',
+                demo: 'payments',
+                label: 'التحصيل',
+                title: 'تحصيل الدفعات خطوة خطوة',
+                text: 'كل دفعة تنسجل، والباقي يتحسب لوحده. أول ما يكتمل المبلغ تتقفل الفاتورة.',
                 points: [
-                    'عرفت شنو ناقص من نظرة',
-                    'تحصيل الدفعة بدون ما تفتح صفحة جديدة',
-                    'مفيدة للفريق اللي يتابع التحصيل',
+                    'دفعة على مرات: كاش، بطاقة، أو تحويل',
+                    'الحالة تتغير لمدفوعة لوحدها',
+                    'ابعت للزبون رابط فاتورته',
                 ],
             },
         ],
@@ -352,14 +350,12 @@ export const copy: Record<Locale, Copy> = {
                 customers: ['Al Bahr Co.', 'Al Forsan Office', 'Salem Omran', 'Fatma Zarrouk', 'Ahmed Mabrouk'],
             },
             pay: {
-                title: 'Collect payments step by step',
-                text: 'Every payment is recorded and the balance is worked out for you. When it is covered, the invoice closes.',
                 invoice: 'INV-0042',
                 customer: 'Al Ufuq Contracting',
+                message: 'Here is your invoice. You can download it from the link.',
             },
             pos: {
-                title: 'Sell fast with a tap',
-                text: 'Tap a product and it is in the cart. The invoice is created without typing anything.',
+                walkIn: 'Walk-in customer',
                 products: [
                     { name: 'Cement 50kg', category: 'Building', price: 24_000 },
                     { name: 'Wall paint 18L', category: 'Paint', price: 185_000 },
@@ -407,7 +403,7 @@ export const copy: Record<Locale, Copy> = {
         },
         showcase: [
             {
-                image: 'invoices',
+                demo: 'invoices',
                 label: 'Invoices',
                 title: 'Every invoice, tidy and clear',
                 text: 'Start with a proforma and turn it into a final invoice in one click. Numbers come automatically and the status is always clear: proforma, final, paid.',
@@ -418,7 +414,7 @@ export const copy: Record<Locale, Copy> = {
                 ],
             },
             {
-                image: 'pos',
+                demo: 'pos',
                 label: 'Point of sale',
                 title: 'A quick till for walk-in sales',
                 text: 'Pick the products, tap collect, and you are done. Every sale is saved as a paid invoice with no retyping.',
@@ -429,14 +425,14 @@ export const copy: Record<Locale, Copy> = {
                 ],
             },
             {
-                image: 'board',
-                label: 'Invoice board',
-                title: 'Your whole workload on one board',
-                text: 'Your invoices sit in columns: proforma, final, paid. Drag an invoice or tap the button, and record the payment right where you are.',
+                demo: 'payments',
+                label: 'Payments',
+                title: 'Collect payments step by step',
+                text: 'Every payment is recorded and the balance is worked out for you. When it is covered, the invoice closes.',
                 points: [
-                    'See what is missing at a glance',
-                    'Collect a payment without opening another page',
-                    'Great for the person chasing payments',
+                    'Pay in parts: cash, card or bank transfer',
+                    'The status turns to paid by itself',
+                    'Send the customer a link to their invoice',
                 ],
             },
         ],
