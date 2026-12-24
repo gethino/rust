@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Combobox, searchable } from '@/components/Combobox';
 import { CustomerDialog } from '@/components/CustomerDialog';
+import { ProductDialog } from '@/components/ProductDialog';
 import { ProjectField } from '@/components/ProjectField';
 import {
     Button,
@@ -172,7 +173,16 @@ export default function InvoiceForm({
     const [restored, setRestored] = useState(draft !== null);
     const { flash, props } = usePage();
     const canAddCustomer = props.permissions.includes('customers.manage');
-    const [addingCustomer, setAddingCustomer] = useState(false);
+    // The name a dialog starts with; null while it is closed.
+    const [newCustomer, setNewCustomer] = useState<string | null>(null);
+    const canAddProduct = props.permissions.includes('products.manage');
+    /** `line` is the key of the line that asked for the product; without one it becomes a new line. */
+    const [newProduct, setNewProduct] = useState<{ name: string; line?: number } | null>(null);
+    const pendingLine = useRef<number | undefined>(undefined);
+    const createProduct = (name: string, line?: number) => {
+        pendingLine.current = line;
+        setNewProduct({ name, line });
+    };
     // A customer added from the dialog arrives flashed with the refreshed list; pick it.
     const addedCustomer = flash.customer?.id;
     useEffect(() => {
@@ -219,6 +229,23 @@ export default function InvoiceForm({
             data.items.map((line, at) => (at === index ? { ...line, ...changes } : line)),
         );
     };
+    // A product added from the dialog arrives the same way, and goes on the line that asked for it.
+    const addedProduct = flash.product?.id;
+    useEffect(() => {
+        const product = products.find((candidate) => candidate.id === addedProduct);
+        if (!product) {
+            return;
+        }
+
+        const index = data.items.findIndex((line) => line.key === pendingLine.current);
+        const chosen = { product_id: product.id, description: product.name, unit_id: product.unit_id };
+        const price = moneyInput(product.default_price, true);
+        if (index < 0) {
+            addLine({ ...chosen, quantity: '1', unit_price: price });
+        } else {
+            updateLine(index, { ...chosen, unit_price: data.items[index].unit_price.trim() || price });
+        }
+    }, [addedProduct]);
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -353,6 +380,8 @@ export default function InvoiceForm({
                                 )}
                                 onSelect={(option) => setData('customer_id', option.id)}
                                 selectedText={customer?.name}
+                                nameOf={(option) => option.name}
+                                onCreate={canAddCustomer ? setNewCustomer : undefined}
                                 icon={UserRound}
                                 label={t('invoices.customer')}
                                 placeholder={t('invoices.choose_customer')}
@@ -371,7 +400,7 @@ export default function InvoiceForm({
                             {canAddCustomer && (
                                 <button
                                     type="button"
-                                    onClick={() => setAddingCustomer(true)}
+                                    onClick={() => setNewCustomer('')}
                                     className="inline-flex min-h-8 items-center gap-1 justify-self-start text-sm font-medium text-brand-text hover:underline"
                                 >
                                     <Plus aria-hidden className="size-4" />
@@ -426,6 +455,8 @@ export default function InvoiceForm({
                                     unit_price: moneyInput(product.default_price, true),
                                 })
                             }
+                            nameOf={(product) => product.name}
+                            onCreate={canAddProduct ? createProduct : undefined}
                             extra={(query) => ({
                                 label: (
                                     <span className="flex items-center gap-2 font-medium">
@@ -537,6 +568,12 @@ export default function InvoiceForm({
                                                                         ? line.unit_price
                                                                         : moneyInput(product.default_price, true),
                                                                 })
+                                                            }
+                                                            nameOf={(product) => product.name}
+                                                            onCreate={
+                                                                canAddProduct
+                                                                    ? (name) => createProduct(name, line.key)
+                                                                    : undefined
                                                             }
                                                             maxLength={255}
                                                             label={t('invoices.description')}
@@ -689,7 +726,19 @@ export default function InvoiceForm({
                     {saveButton}
                 </div>
             </form>
-            <CustomerDialog open={addingCustomer} customer={null} onClose={() => setAddingCustomer(false)} />
+            <CustomerDialog
+                open={newCustomer !== null}
+                customer={null}
+                name={newCustomer ?? undefined}
+                onClose={() => setNewCustomer(null)}
+            />
+            <ProductDialog
+                product={newProduct ? 'new' : null}
+                name={newProduct?.name}
+                categories={[...new Set(products.flatMap((product) => product.category ?? []))].sort()}
+                units={units}
+                onClose={() => setNewProduct(null)}
+            />
         </AppLayout>
     );
 }

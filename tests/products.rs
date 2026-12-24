@@ -156,3 +156,26 @@ async fn viewers_cannot_manage_products(app: Application) -> laravel::Result<()>
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_new_product_is_flashed_so_the_open_form_can_pick_it(app: Application) -> laravel::Result<()> {
+    let (tenant, owner) = member_of_new_tenant(OWNER).await?;
+
+    let page = app
+        .post("/products")
+        .acting_as(&owner)
+        .header("referer", "/invoices/create")
+        .form([
+            ("name", "Grout"),
+            ("product_type", "product"),
+            ("unit_id", "1"),
+            ("default_price", "8"),
+        ])
+        .follow_redirects()
+        .await;
+
+    let product = in_tenant(&tenant, || Product::query().first_or_fail()).await?;
+    page.assert_inertia().flash("product.id", product.id);
+
+    Ok(())
+}

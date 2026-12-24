@@ -41,18 +41,21 @@ export function CustomerDialog({
     open,
     customer,
     companies = [],
+    name,
     onClose,
 }: {
     open: boolean;
     customer: Customer | null;
     companies?: string[];
+    /** What a new customer's name starts as. */
+    name?: string;
     onClose: () => void;
 }) {
     const { t } = useLocale();
 
     return (
         <FormDialog open={open} onClose={onClose} title={customer ? t('customers.edit') : t('customers.new')}>
-            {(close) => <CustomerFields customer={customer} companies={companies} close={close} />}
+            {(close) => <CustomerFields customer={customer} companies={companies} name={name} close={close} />}
         </FormDialog>
     );
 }
@@ -60,10 +63,12 @@ export function CustomerDialog({
 function CustomerFields({
     customer,
     companies,
+    name,
     close,
 }: {
     customer: Customer | null;
     companies: string[];
+    name?: string;
     close: () => void;
 }) {
     const { t } = useLocale();
@@ -132,7 +137,7 @@ function CustomerFields({
                         >
                             <NameInput
                                 name="name"
-                                defaultValue={customer?.name}
+                                defaultValue={customer?.name ?? name}
                                 placeholder={
                                     kind === 'person_in_company'
                                         ? t('customers.contact_hint')

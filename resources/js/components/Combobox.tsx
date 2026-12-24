@@ -1,4 +1,4 @@
-import { type LucideIcon, X } from 'lucide-react';
+import { type LucideIcon, Plus, X } from 'lucide-react';
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -52,7 +52,7 @@ function useListPosition(input: React.RefObject<HTMLInputElement | null>, open: 
 }
 
 /**
- * A type-to-search list. `extra` is an always-available last option (such as "add as a custom line")
+ * A type-to-search list. `onCreate` offers to create what was typed. `extra` is an always-available last option (such as "add as a custom line")
  * for the current query. With `text`, it is a free-text field with suggestions: typing calls `onText`, and
  * choosing a suggestion calls `onSelect`. The list floats above the page, so cards never clip it.
  */
@@ -64,6 +64,8 @@ export function Combobox<T>({
     onSelect,
     selectedText = '',
     extra,
+    onCreate,
+    nameOf,
     icon: Icon,
     placeholder,
     label,
@@ -84,6 +86,10 @@ export function Combobox<T>({
     /** What the input shows while the user isn't typing. */
     selectedText?: string;
     extra?: (query: string) => { label: ReactNode; select: () => void } | null;
+    /** Left out for people who may not create these. */
+    onCreate?: (name: string) => void;
+    /** An item's name, so creating isn't offered for one that exists. */
+    nameOf?: (item: T) => string;
     icon?: LucideIcon;
     placeholder: string;
     label: string;
@@ -99,7 +105,7 @@ export function Combobox<T>({
     compact?: boolean;
 }) {
     const id = useId();
-    const { dir } = useLocale();
+    const { dir, t } = useLocale();
     const input = useRef<HTMLInputElement>(null);
     const free = text !== undefined;
     const [query, setQuery] = useState<string | null>(null);
@@ -115,8 +121,25 @@ export function Combobox<T>({
         .filter(Boolean);
     const found = items.filter((item) => terms.every((term) => matches(item, term))).slice(0, limit);
     const custom = typed?.trim() ? (extra?.(typed.trim()) ?? null) : null;
+    const wanted = typed?.trim() ?? '';
+    // Not offered for a name that already exists, which would make a twin of it.
+    const create = onCreate && wanted && !items.some((item) => searchable(nameOf?.(item) ?? '') === searchable(wanted));
     const options = [
         ...found.map((item) => ({ key: itemKey(item), label: renderItem(item), select: () => onSelect(item) })),
+        ...(create
+            ? [
+                  {
+                      key: 'create',
+                      label: (
+                          <span className="flex min-w-0 items-center gap-2 font-medium text-brand-text">
+                              <Plus aria-hidden className="size-4 shrink-0" />
+                              <span className="truncate">{t('app.create_named', { text: wanted })}</span>
+                          </span>
+                      ),
+                      select: () => onCreate(wanted),
+                  },
+              ]
+            : []),
         ...(custom ? [{ key: 'extra', ...custom }] : []),
     ];
 

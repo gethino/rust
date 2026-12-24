@@ -6,6 +6,7 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::activity;
 use crate::models::{Activity, Permission, Product, ProductPolicy, ProductType, TenantUser, Unit};
@@ -131,6 +132,7 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
     activity::log("product.created", Some(("product", product.id, &product.name)), None).await;
 
     inertia::flash("status", "saved")?;
+    inertia::flash("product", json!({ "id": product.id }))?;
 
     Ok(Redirect::back())
 }
