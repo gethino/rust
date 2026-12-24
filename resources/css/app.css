@@ -171,6 +171,14 @@ html.dark[data-brand='custom'] {
         transform: translateY(-100%);
     }
 }
+@keyframes lp-rise {
+    from {
+        transform: translateY(100%);
+    }
+}
+.lp-rise {
+    animation: lp-rise 0.35s ease-out;
+}
 .lp-progress {
     animation: lp-progress 7s linear forwards;
 }
@@ -192,6 +200,7 @@ html.dark[data-brand='custom'] {
     .lp-drop,
     .lp-bump,
     .lp-print,
+    .lp-rise,
     .lp-progress {
         animation: none;
     }
