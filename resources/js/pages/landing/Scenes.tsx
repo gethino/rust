@@ -3,6 +3,7 @@ import {
     Check,
     Copy as CopyIcon,
     FileText,
+    Image as ImageIcon,
     ImagePlus,
     Palette,
     Printer,
@@ -330,13 +331,16 @@ function Paper({ text, layout, logo }: { text: Live; layout: Layout; logo: boole
     const lines = text.pos.products.slice(0, 3);
     const total = lines.reduce((sum, line) => sum + line.price, 0);
     const mark = logo && (
-        <span className="lp-pop inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-extrabold text-white">
-            {text.design.company.charAt(0)}
+        <span
+            className={`lp-pop inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-2 text-xs font-semibold ${layout === 'classic' || layout === 'custom' ? 'border-white/70 text-white' : 'border-brand text-brand-text'}`}
+        >
+            <ImageIcon aria-hidden className="size-4" />
+            {text.design.logo}
         </span>
     );
     const header = {
         minimal: 'border-t-4 border-brand pt-3',
-        classic: '-mx-4 -mt-4 bg-ink px-4 py-3 text-white',
+        classic: '-mx-4 -mt-4 bg-brand-strong px-4 py-3 text-white',
         receipt: 'flex-col border-b border-dashed border-line pb-2 text-center',
         custom: '-mx-4 -mt-4 flex-row-reverse rounded-b-3xl bg-linear-to-br from-info-text to-danger-text px-4 py-4 text-white',
     }[layout];

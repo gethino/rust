@@ -39,7 +39,7 @@ export interface Copy {
     stats: { value: number; suffix?: string; label: string }[];
     live: {
         board: { hint: string; customers: string[] };
-        design: { company: string };
+        design: { company: string; logo: string };
         pay: { invoice: string; customer: string; message: string };
         pos: { walkIn: string; products: { name: string; category: string; price: number }[] };
     };
@@ -125,7 +125,7 @@ export const copy: Record<Locale, Copy> = {
                 hint: 'اضغط الزر على أي فاتورة وحرّكها بنفسك',
                 customers: ['شركة البحر', 'مكتب الفرسان', 'سالم بن عمران', 'فاطمة الزروق', 'أحمد المبروك'],
             },
-            design: { company: 'مؤسسة النور' },
+            design: { company: 'مؤسسة النور', logo: 'شعارك' },
             pay: {
                 invoice: 'INV-0042',
                 customer: 'شركة الأفق للمقاولات',
@@ -368,7 +368,7 @@ export const copy: Record<Locale, Copy> = {
                 hint: 'Press a button on any invoice to move it yourself',
                 customers: ['Al Bahr Co.', 'Al Forsan Office', 'Salem Omran', 'Fatma Zarrouk', 'Ahmed Mabrouk'],
             },
-            design: { company: 'Al Noor Supplies' },
+            design: { company: 'Al Noor Supplies', logo: 'Your logo' },
             pay: {
                 invoice: 'INV-0042',
                 customer: 'Al Ufuq Contracting',
