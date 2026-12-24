@@ -40,6 +40,7 @@ export interface Copy {
     live: {
         board: { hint: string; customers: string[] };
         design: { company: string; logo: string };
+        phone: { sent: string; collected: string };
         pay: { invoice: string; customer: string; message: string };
         pos: { walkIn: string; products: { name: string; category: string; price: number }[] };
     };
@@ -126,6 +127,7 @@ export const copy: Record<Locale, Copy> = {
                 customers: ['شركة البحر', 'مكتب الفرسان', 'سالم بن عمران', 'فاطمة الزروق', 'أحمد المبروك'],
             },
             design: { company: 'مؤسسة النور', logo: 'شعارك' },
+            phone: { sent: 'الإيصال وصل للزبون على الواتساب', collected: 'تم تحصيله' },
             pay: {
                 invoice: 'INV-0042',
                 customer: 'شركة الأفق للمقاولات',
@@ -369,6 +371,7 @@ export const copy: Record<Locale, Copy> = {
                 customers: ['Al Bahr Co.', 'Al Forsan Office', 'Salem Omran', 'Fatma Zarrouk', 'Ahmed Mabrouk'],
             },
             design: { company: 'Al Noor Supplies', logo: 'Your logo' },
+            phone: { sent: 'Receipt sent on WhatsApp', collected: 'Collected' },
             pay: {
                 invoice: 'INV-0042',
                 customer: 'Al Ufuq Contracting',

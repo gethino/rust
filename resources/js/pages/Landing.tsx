@@ -16,6 +16,8 @@ import {
     SquareKanban,
     Users,
     UsersRound,
+    CloudDownload,
+    MousePointerClick,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
@@ -23,7 +25,8 @@ import { useDocumentDirection } from '@/layouts/AppLayout';
 import BrandMark from '@/components/BrandMark';
 import { Button, Field, Input, NameInput, PhoneInput } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
-import { CountUp, HeroBoard, PhoneVisual, ProjectVisual } from '@/pages/landing/Visuals';
+import { PhoneVisual } from '@/pages/landing/Phone';
+import { CountUp, HeroBoard, ProjectVisual } from '@/pages/landing/Visuals';
 import { scenes } from '@/pages/landing/Scenes';
 import { brand, type Copy, copy, type FeatureIcon } from '@/pages/landing/copy';
 import type { Locale } from '@/types';
@@ -398,23 +401,36 @@ function Features({ text }: { text: Copy }) {
     );
 }
 
+const mobileIcons = [MousePointerClick, Languages, CloudDownload];
+
 function MobileBand({ text }: { text: Copy }) {
     return (
         <section className="overflow-hidden bg-linear-to-br from-brand to-brand-strong text-white">
-            <div className={`${section} grid items-center gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr]`}>
-                <div className="grid gap-5">
-                    <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-white/15">
-                        <Smartphone aria-hidden className="size-6" />
+            <div className={`${section} grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[1.15fr_0.85fr]`}>
+                <div className="grid gap-6">
+                    <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-white/15">
+                        <Smartphone aria-hidden className="size-7" />
                     </span>
-                    <h2 className={heading}>{text.mobile.title}</h2>
-                    <p className="text-lg leading-relaxed text-white/90">{text.mobile.text}</p>
-                    <ul className="grid gap-3">
-                        {text.mobile.points.map((point) => (
-                            <li key={point} className="flex items-center gap-3 text-[17px] font-semibold">
-                                <CircleCheck aria-hidden className="size-6 shrink-0" />
-                                {point}
-                            </li>
-                        ))}
+                    <h2 className="text-4xl leading-tight font-extrabold text-balance sm:text-5xl">
+                        {text.mobile.title}
+                    </h2>
+                    <p className="max-w-xl text-xl leading-relaxed text-white/90">{text.mobile.text}</p>
+                    <ul className="grid gap-3 sm:grid-cols-3">
+                        {text.mobile.points.map((point, index) => {
+                            const Icon = mobileIcons[index] ?? CircleCheck;
+
+                            return (
+                                <li
+                                    key={point}
+                                    className="flex items-center gap-4 rounded-2xl bg-white/12 p-4 ring-1 ring-white/20 sm:grid sm:content-start sm:gap-3 sm:p-5"
+                                >
+                                    <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-white text-brand-strong">
+                                        <Icon aria-hidden className="size-6" />
+                                    </span>
+                                    <span className="text-lg leading-snug font-bold">{point}</span>
+                                </li>
+                            );
+                        })}
                     </ul>
                 </div>
                 <PhoneVisual text={text.live} />
