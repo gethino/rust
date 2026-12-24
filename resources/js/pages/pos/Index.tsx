@@ -70,7 +70,7 @@ function OpenRegister({ suggestedFloat }: { suggestedFloat: number }) {
     const { t } = useLocale();
 
     return (
-        <Card title={t('registers.open_title')} icon={Landmark}>
+        <Card title={t('registers.open_title')} icon={Landmark} tour="sale.open">
             <Form action="/registers" method="post" className="grid max-w-sm gap-4">
                 {({ errors, processing }) => (
                     <>
@@ -235,11 +235,19 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
             }
         >
             <PosTabs />
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm">
+            <div
+                data-tour="sale.open"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm"
+            >
                 <Link href={`/registers/${register.id}`} className="text-muted hover:text-brand-text">
                     {t('registers.since', { time: formatTime(register.opened_at, locale) })}
                 </Link>
-                <LinkButton href={`/registers/${register.id}/closure`} variant="secondary" icon={Lock}>
+                <LinkButton
+                    href={`/registers/${register.id}/closure`}
+                    variant="secondary"
+                    icon={Lock}
+                    data-tour="register.close"
+                >
                     {t('registers.close_button')}
                 </LinkButton>
             </div>
@@ -269,7 +277,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
             )}
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                <Card>
+                <Card tour="sale.products">
                     <div className="grid gap-4">
                         <div className="relative">
                             <Search
@@ -331,6 +339,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
 
                 <div
                     ref={cartCard}
+                    data-tour="sale.cart"
                     className="scroll-mt-20 lg:sticky lg:top-[calc(5rem+var(--banner-h,0px))] lg:max-h-[calc(100dvh-6.5rem-var(--banner-h,0px))] lg:overflow-y-auto lg:rounded-2xl"
                 >
                     <Card
@@ -341,6 +350,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
                                 type="button"
                                 aria-expanded={editingDetails}
                                 aria-label={t('pos.change')}
+                                data-tour="sale.details"
                                 title={t('pos.change')}
                                 onClick={() => setEditingDetails((open) => !open)}
                                 className="flex max-w-[60%] items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-canvas hover:text-brand-text focus-visible:outline-2 focus-visible:outline-brand"
@@ -594,6 +604,7 @@ function PayButton({
                     setOpen(false);
                 }
             }}
+            data-tour="sale.charge"
             className="relative flex rounded-[10px] bg-brand"
         >
             <button

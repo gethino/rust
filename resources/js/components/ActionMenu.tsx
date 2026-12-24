@@ -14,7 +14,7 @@ export interface ActionMenuItem {
 }
 
 /** A three-dot button that opens a short list of actions, for the ones that don't need a button of their own. */
-export function ActionMenu({ items }: { items: ActionMenuItem[] }) {
+export function ActionMenu({ items, tour }: { items: ActionMenuItem[]; tour?: string }) {
     const { t } = useLocale();
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ export function ActionMenu({ items }: { items: ActionMenuItem[] }) {
         'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-start text-sm font-medium hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none dark:hover:bg-white/5';
 
     return (
-        <div ref={root} className="relative">
+        <div ref={root} data-tour={tour} className="relative">
             <button
                 type="button"
                 aria-label={t('app.more')}

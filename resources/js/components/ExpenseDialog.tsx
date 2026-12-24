@@ -45,7 +45,7 @@ export function ExpenseDialog({
                                 <Input name="title" defaultValue={existing?.title} maxLength={120} required autoFocus />
                             </Field>
 
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div data-tour="expense.amount" className="grid gap-4 sm:grid-cols-2">
                                 <Field label={`${t('expenses.amount')} (${t('app.currency')})`} error={errors.amount}>
                                     <MoneyInput
                                         name="amount"
@@ -67,7 +67,7 @@ export function ExpenseDialog({
                                 </Field>
                             </div>
 
-                            <Field label={t('expenses.category')} error={errors.category}>
+                            <Field label={t('expenses.category')} error={errors.category} tour="expense.category">
                                 <SuggestInput
                                     name="category"
                                     defaultValue={existing?.category ?? ''}
@@ -97,7 +97,7 @@ export function ExpenseDialog({
                             />
 
                             <div className="flex flex-wrap items-center gap-3">
-                                <Button icon={Check} disabled={processing}>
+                                <Button icon={Check} disabled={processing} data-tour="expense.save">
                                     {t('app.save')}
                                 </Button>
                                 <Button type="button" variant="ghost" onClick={close}>

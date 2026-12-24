@@ -30,6 +30,7 @@ import Toasts from '@/components/Toasts';
 import { ConfirmHost } from '@/components/ConfirmDialog';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { Select } from '@/components/Select';
+import { TourMenu } from '@/components/TourMenu';
 import { IconButton } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
@@ -226,6 +227,7 @@ function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; c
                                     key={item.href}
                                     href={item.href}
                                     onClick={onNavigate}
+                                    data-tour={`nav:${item.href}`}
                                     aria-current={active ? 'page' : undefined}
                                     title={collapsed ? t(item.label) : undefined}
                                     className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'bg-brand-soft font-semibold text-brand-text' : 'text-ink/80 hover:bg-canvas hover:text-ink'}`}
@@ -308,6 +310,7 @@ function UserCard({ collapsed }: { collapsed: boolean }) {
             <div className="flex shrink-0 flex-col items-center gap-1 border-t border-line p-3">
                 <Link
                     href="/account/profile"
+                    data-tour="nav:/account/profile"
                     className="inline-flex min-h-11 items-center"
                     title={t('account.profile')}
                     aria-label={t('account.profile')}
@@ -328,6 +331,7 @@ function UserCard({ collapsed }: { collapsed: boolean }) {
         <div className="flex shrink-0 items-center gap-3 border-t border-line p-3">
             <Link
                 href="/account/profile"
+                data-tour="nav:/account/profile"
                 className="flex min-w-0 flex-1 items-center gap-3"
                 title={t('account.profile')}
             >
@@ -382,6 +386,7 @@ function Header({
 
             <div className="ms-auto flex items-center gap-2">
                 {tenant && <GlobalSearch />}
+                <TourMenu />
                 {!tenant && (
                     <IconButton
                         icon={Languages}

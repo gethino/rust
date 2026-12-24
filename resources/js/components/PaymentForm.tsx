@@ -39,7 +39,11 @@ export function PaymentForm({
         >
             {({ errors, processing }) => (
                 <>
-                    <Field label={`${t('payments.amount')} (${t('app.currency')})`} error={errors.amount}>
+                    <Field
+                        label={`${t('payments.amount')} (${t('app.currency')})`}
+                        error={errors.amount}
+                        tour="payment.amount"
+                    >
                         <MoneyInput
                             name="amount"
                             defaultValue={moneyInput(invoice.balance, true)}
@@ -50,14 +54,16 @@ export function PaymentForm({
                             autoFocus={Boolean(onSuccess)}
                         />
                     </Field>
-                    <Field label={t('payments.date')} error={errors.paid_at}>
+                    <Field label={t('payments.date')} error={errors.paid_at} tour="payment.date">
                         <Input name="paid_at" type="date" dir="ltr" max={today} defaultValue={today} required />
                     </Field>
-                    <MethodPicker methods={methods} error={errors.method} />
+                    <div data-tour="payment.method">
+                        <MethodPicker methods={methods} error={errors.method} />
+                    </div>
                     <Field label={t('payments.reference')} error={errors.reference}>
                         <Input name="reference" maxLength={100} />
                     </Field>
-                    <Button icon={Check} disabled={processing}>
+                    <Button icon={Check} disabled={processing} data-tour="payment.save">
                         <span>
                             {t('payments.record')}
                             {collecting > 0 && (

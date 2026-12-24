@@ -11,7 +11,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
 import { Card, EmptyState, LinkButton, Ltr, Money, Stat } from '@/components/ui';
@@ -19,6 +19,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMonth } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { startWelcomeTour } from '@/lib/tour';
 import type { InvoiceRow } from '@/types';
 
 interface Monthly {
@@ -64,8 +65,16 @@ const statColumns: Record<number, string> = {
 };
 
 export default function Dashboard({ customers, products, invoices, recent, expenses_month, cash_profit_month }: Props) {
-    const { auth, tenant, permissions } = usePage().props;
+    const { flash, props } = usePage();
+    const { auth, tenant, permissions } = props;
     const { t } = useLocale();
+    const firstVisit = flash.first_visit === true;
+    useEffect(() => {
+        if (firstVisit) {
+            void startWelcomeTour(permissions, t);
+        }
+        // Once, when the page opens.
+    }, [firstVisit]);
     const money = (dirhams: number) => <Money value={dirhams} compact currencyClassName="text-base font-semibold" />;
     const stats = [customers, products, invoices, invoices, expenses_month, cash_profit_month].filter(
         (value) => value !== null,
@@ -83,7 +92,7 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                             {t('app.welcome', { name: auth?.name ?? '' })}
                         </h2>
                         <p className="mt-1 text-white/85">{t('app.welcome_body', { company: tenant?.name ?? '' })}</p>
-                        <div className="mt-5 flex flex-wrap gap-2">
+                        <div data-tour="dashboard.shortcuts" className="mt-5 flex flex-wrap gap-2">
                             {permissions.includes('invoices.create_edit') && (
                                 <BannerLink primary href="/invoices/create" label={t('invoices.new')} />
                             )}
@@ -91,14 +100,17 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                                 <BannerLink href="/customers?new=1" label={t('customers.new')} />
                             )}
                             {permissions.includes('products.manage') && (
-                                <BannerLink href="/products/create" label={t('products.new')} />
+                                <BannerLink href="/products?new=1" label={t('products.new')} />
                             )}
                         </div>
                     </div>
                 </div>
             </section>
 
-            <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${statColumns[stats] ?? statColumns[4]}`}>
+            <div
+                data-tour="dashboard.stats"
+                className={`grid grid-cols-2 gap-3 sm:gap-4 ${statColumns[stats] ?? statColumns[4]}`}
+            >
                 {customers !== null && (
                     <Stat icon={Users} tone="info" label={t('dashboard.customers')} href="/customers">
                         <Ltr>{customers}</Ltr>
@@ -145,7 +157,7 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                 <>
                     <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
                         <div className="xl:col-span-2">
-                            <Card title={t('dashboard.sales')} icon={ChartSpline}>
+                            <Card title={t('dashboard.sales')} icon={ChartSpline} tour="dashboard.sales">
                                 <SalesChart monthly={invoices.monthly} yearly={invoices.yearly} money={money} />
                             </Card>
                         </div>
@@ -190,6 +202,7 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                     <Card
                         title={t('dashboard.recent')}
                         icon={ReceiptText}
+                        tour="dashboard.recent"
                         actions={
                             <Link
                                 href="/invoices"

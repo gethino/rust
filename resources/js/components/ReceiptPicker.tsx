@@ -42,7 +42,7 @@ export function ReceiptPicker({
           : null;
 
     return (
-        <fieldset className="grid gap-1.5">
+        <fieldset data-tour="expense.receipt" className="grid gap-1.5">
             <legend className="mb-1.5 text-[13px] font-medium">{t('expenses.receipt')}</legend>
             {removed && !picked && <input type="hidden" name="remove_receipt" value="1" />}
             <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-line p-3">

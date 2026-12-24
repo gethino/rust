@@ -100,13 +100,13 @@ export default function ExpensesIndex({ expenses, filters, total, categories, pr
             subtitle={t('expenses.subtitle')}
             actions={
                 can_manage && (
-                    <Button icon={Plus} onClick={() => setEditing('new')}>
+                    <Button icon={Plus} onClick={() => setEditing('new')} data-tour="expense.add">
                         {t('expenses.new')}
                     </Button>
                 )
             }
         >
-            <Card>
+            <Card tour="expense.month">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     {allTime ? (
                         <p className="text-lg font-semibold">{t('expenses.all_time')}</p>

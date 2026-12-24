@@ -23,7 +23,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
             >
                 {({ errors, processing }) => (
                     <>
-                        <Card>
+                        <Card tour="role.name">
                             <Field label={t('roles.name')} error={errors.name}>
                                 <Input
                                     name="name"
@@ -35,7 +35,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                             </Field>
                         </Card>
 
-                        <Card title={t('roles.permissions')} icon={ShieldCheck}>
+                        <Card title={t('roles.permissions')} icon={ShieldCheck} tour="role.permissions">
                             <div className="grid gap-6 sm:grid-cols-2">
                                 {[...groups].map(([group, keys]) => (
                                     <fieldset key={group}>
@@ -57,7 +57,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                         </Card>
 
                         <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-                            <Button icon={Check} disabled={processing}>
+                            <Button icon={Check} disabled={processing} data-tour="role.save">
                                 {t('app.save')}
                             </Button>
                             <LinkButton variant="ghost" href="/settings/roles">

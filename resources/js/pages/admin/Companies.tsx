@@ -32,7 +32,7 @@ export default function Companies({ companies }: { companies: Company[] }) {
                 <GeneratedPassword username={flash.account_username} password={flash.generated_password} />
             )}
 
-            <Card title={t('companies.new')} icon={Plus}>
+            <Card title={t('companies.new')} icon={Plus} tour="platform.new">
                 <Form
                     action="/admin/companies"
                     method="post"
@@ -101,7 +101,7 @@ export default function Companies({ companies }: { companies: Company[] }) {
                 </Form>
             </Card>
 
-            <Card title={t('companies.title')} icon={Building2}>
+            <Card title={t('companies.title')} icon={Building2} tour="platform.list">
                 <ul className="divide-y divide-line">
                     {companies.map((company) => (
                         <li

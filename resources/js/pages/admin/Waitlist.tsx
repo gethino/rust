@@ -16,7 +16,7 @@ interface Entry {
 export default function Waitlist({ entries }: { entries: Entry[] }) {
     return (
         <AppLayout title="Waitlist" subtitle={`${entries.length} people asked to hear when the app opens.`}>
-            <Card flush>
+            <Card flush tour="platform.waitlist">
                 {entries.length === 0 ? (
                     <EmptyState icon={ListChecks}>Nobody has joined yet.</EmptyState>
                 ) : (

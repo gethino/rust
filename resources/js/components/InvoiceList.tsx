@@ -138,6 +138,7 @@ export function InvoiceList({
                                         <>
                                             <Link
                                                 href={`/invoices/${invoice.id}`}
+                                                data-tour="invoice-link"
                                                 className="text-brand-text hover:underline"
                                             >
                                                 <Ltr>{invoice.number}</Ltr>
@@ -174,6 +175,7 @@ export function InvoiceNumber({ invoice }: { invoice: InvoiceRow }) {
     return (
         <Link
             href={`/invoices/${invoice.id}`}
+            data-tour="invoice-link"
             className="inline-flex min-h-11 items-center font-semibold text-brand-text hover:underline"
         >
             <Ltr>{invoice.number}</Ltr>
@@ -191,7 +193,10 @@ export function ViewSwitch({ active }: { active: 'list' | 'board' }) {
     ] as const;
 
     return (
-        <nav className="inline-flex rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5">
+        <nav
+            data-tour="board.switch"
+            className="inline-flex rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5"
+        >
             {options.map(({ value, href, label, icon: Icon }) => (
                 <Link
                     key={value}

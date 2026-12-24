@@ -41,7 +41,7 @@ export function PeriodPicker({ path, period }: { path: string; period: Period })
               };
 
     return (
-        <section className="grid gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <section data-tour="report.period" className="grid gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3">
                 <Tabs
                     preserveScroll
@@ -120,6 +120,7 @@ export function ReportPdfButton({ kind, period }: { kind: ReportKind; period: Pe
             rel="noopener"
             variant="secondary"
             icon={FileDown}
+            data-tour="report.pdf"
         >
             {t('pdf.open')}
         </AnchorButton>

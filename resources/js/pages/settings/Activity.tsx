@@ -7,7 +7,9 @@ export default function Activity({ rows, nextBefore }: { rows: ActivityRow[]; ne
 
     return (
         <SettingsLayout title={t('app.activity')} subtitle={t('activity.subtitle')}>
-            <ActivityList rows={rows} nextBefore={nextBefore} />
+            <div data-tour="activity.list">
+                <ActivityList rows={rows} nextBefore={nextBefore} />
+            </div>
         </SettingsLayout>
     );
 }

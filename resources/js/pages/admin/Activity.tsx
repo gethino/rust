@@ -17,7 +17,7 @@ export default function Activity({ rows, nextBefore, companies, company }: Props
 
     return (
         <AppLayout title={t('app.activity')} subtitle={t('activity.platform_subtitle')}>
-            <div className="max-w-xs">
+            <div data-tour="platform.activity" className="max-w-xs">
                 <Select
                     aria-label={t('companies.title')}
                     value={company}

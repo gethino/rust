@@ -95,6 +95,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
             }
         >
             <div
+                data-tour="board.columns"
                 className={`${quietScrollbar} -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0 2xl:grid ${voidFolded ? '2xl:grid-cols-[repeat(3,minmax(0,1fr))_3.5rem]' : '2xl:grid-cols-4'}`}
             >
                 {invoiceStatuses.map((status) => {
@@ -180,6 +181,7 @@ export default function InvoiceBoard({ columns, can, can_create, payment_methods
                                         <Fragment key={invoice.id}>
                                             {index === slot && <DropSlot invoice={dragging!} />}
                                             <article
+                                                data-tour="board.card"
                                                 draggable
                                                 onDragStart={(event) => {
                                                     event.dataTransfer.effectAllowed = 'move';

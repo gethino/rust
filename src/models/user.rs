@@ -22,6 +22,9 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// When the dashboard tour started by itself, on their first visit.
+    #[serde(skip)]
+    pub toured_at: Option<Timestamp>,
 }
 
 #[factory(User)]

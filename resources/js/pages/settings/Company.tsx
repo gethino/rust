@@ -51,29 +51,31 @@ export default function Company({
                 <Form action="/settings/company" method="put" options={{ preserveScroll: true }} className="grid gap-4">
                     {({ errors, processing }) => (
                         <>
-                            <Field label={t('company.name')} error={errors.name}>
-                                <NameInput
-                                    name="name"
-                                    defaultValue={company.name}
-                                    placeholder={t('company.name_hint')}
-                                    required
-                                />
-                            </Field>
-                            <Field label={t('company.phone')} error={errors.phone}>
-                                <PhoneInput
-                                    name="phone"
-                                    defaultValue={company.phone ?? ''}
-                                    placeholder={t('customers.phone_hint')}
-                                />
-                            </Field>
-                            <BrandColorField initial={company.brand_color} error={errors.brand_color} />
-                            <Field label={t('company.address')} error={errors.address}>
-                                <Textarea name="address" defaultValue={company.address ?? ''} />
-                            </Field>
-                            <Field label={t('company.bank_details')} error={errors.bank_details}>
-                                <Textarea name="bank_details" defaultValue={company.bank_details ?? ''} />
-                            </Field>
-                            <div className="grid gap-4 sm:grid-cols-3">
+                            <div data-tour="company.details" className="grid gap-4">
+                                <Field label={t('company.name')} error={errors.name}>
+                                    <NameInput
+                                        name="name"
+                                        defaultValue={company.name}
+                                        placeholder={t('company.name_hint')}
+                                        required
+                                    />
+                                </Field>
+                                <Field label={t('company.phone')} error={errors.phone}>
+                                    <PhoneInput
+                                        name="phone"
+                                        defaultValue={company.phone ?? ''}
+                                        placeholder={t('customers.phone_hint')}
+                                    />
+                                </Field>
+                                <BrandColorField initial={company.brand_color} error={errors.brand_color} />
+                                <Field label={t('company.address')} error={errors.address}>
+                                    <Textarea name="address" defaultValue={company.address ?? ''} />
+                                </Field>
+                                <Field label={t('company.bank_details')} error={errors.bank_details}>
+                                    <Textarea name="bank_details" defaultValue={company.bank_details ?? ''} />
+                                </Field>
+                            </div>
+                            <div data-tour="company.numbering" className="grid gap-4 sm:grid-cols-3">
                                 <Field label={t('company.locale')} error={errors.locale}>
                                     <Select name="locale" defaultValue={company.locale}>
                                         <option value="ar">العربية</option>
@@ -106,7 +108,7 @@ export default function Company({
                                 errors={errors}
                             />
                             <div>
-                                <Button icon={Check} disabled={processing}>
+                                <Button icon={Check} disabled={processing} data-tour="company.save">
                                     {t('app.save')}
                                 </Button>
                             </div>
@@ -153,7 +155,7 @@ function TemplateChoice({
     ];
 
     return (
-        <fieldset className="grid gap-3">
+        <fieldset data-tour="company.template" className="grid gap-3">
             <legend className="mb-1.5 text-[13px] font-medium">{t('company.template')}</legend>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {options.map((option) => (
@@ -371,7 +373,11 @@ function Logo({ kind, url, companyName }: { kind: 'brand' | 'invoice'; url: stri
     const endpoint = kind === 'brand' ? '/settings/company/brand-logo' : '/settings/company/logo';
 
     return (
-        <Card title={t(kind === 'brand' ? 'company.brand_logo' : 'company.logo')} icon={ImageUp}>
+        <Card
+            title={t(kind === 'brand' ? 'company.brand_logo' : 'company.logo')}
+            icon={ImageUp}
+            tour={kind === 'brand' ? 'company.brand' : 'company.logo'}
+        >
             <Form
                 action={endpoint}
                 method="post"
