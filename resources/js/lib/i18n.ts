@@ -824,6 +824,24 @@ const en = {
     'error.unauthorized': "You don't have permission to do this.",
     'error.not_found': "This page doesn't exist.",
     'error.server': 'Something went wrong. Please try again.',
+    'tour.done': 'Done',
+    'tour.progress': ':current of :total',
+    'tour.invoice': 'Show me how to create an invoice',
+    'tour.invoice.nav': 'Your invoices',
+    'tour.invoice.nav_body':
+        'Open Invoices from the menu to see every proforma and invoice. Press Next and we will go there.',
+    'tour.invoice.new': 'Start a new invoice',
+    'tour.invoice.new_body': 'This button opens an empty invoice.',
+    'tour.invoice.customer': 'Choose the customer',
+    'tour.invoice.customer_body': 'Search by name or phone, then set the issue date and, if you need one, a due date.',
+    'tour.invoice.items': 'Add the items',
+    'tour.invoice.items_body':
+        'Type a product name to add it, then set the quantity and price. For something that is not in your products, add an empty line.',
+    'tour.invoice.totals': 'Check the total',
+    'tour.invoice.totals_body': 'The total adds itself up. You can enter a discount here.',
+    'tour.invoice.save': 'Save',
+    'tour.invoice.save_body':
+        'The invoice is saved as a proforma. Finalize it when it is ready, and it can then take payments.',
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -1646,6 +1664,22 @@ const ar: Record<keyof typeof en, string> = {
     'error.unauthorized': 'ليست لديك صلاحية للقيام بذلك.',
     'error.not_found': 'هذه الصفحة غير موجودة.',
     'error.server': 'حدث خطأ ما. حاول مرة أخرى.',
+    'tour.done': 'تم',
+    'tour.progress': ':current من :total',
+    'tour.invoice': 'أرني كيف أنشئ فاتورة',
+    'tour.invoice.nav': 'فواتيرك',
+    'tour.invoice.nav_body':
+        'افتح «الفواتير» من القائمة لترى كل الفواتير المبدئية والنهائية. اضغط «التالي» لننتقل إليها.',
+    'tour.invoice.new': 'ابدأ فاتورة جديدة',
+    'tour.invoice.new_body': 'يفتح هذا الزر فاتورة فارغة.',
+    'tour.invoice.customer': 'اختر العميل',
+    'tour.invoice.customer_body': 'ابحث بالاسم أو رقم الهاتف، ثم حدد تاريخ الإصدار وتاريخ الاستحقاق إن احتجت إليه.',
+    'tour.invoice.items': 'أضف البنود',
+    'tour.invoice.items_body': 'اكتب اسم المنتج لإضافته، ثم حدد الكمية والسعر. وإن لم يكن ضمن منتجاتك، فأضف بندًا فارغًا.',
+    'tour.invoice.totals': 'راجع الإجمالي',
+    'tour.invoice.totals_body': 'يُحسب الإجمالي تلقائيًا، ويمكنك إدخال خصم هنا.',
+    'tour.invoice.save': 'احفظ',
+    'tour.invoice.save_body': 'تُحفظ الفاتورة كفاتورة مبدئية. اعتمدها عندما تصبح جاهزة، ويمكنك بعدها تسجيل المدفوعات.',
 };
 
 export type TranslationKey = keyof typeof en;

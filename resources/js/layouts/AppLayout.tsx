@@ -4,6 +4,7 @@ import {
     ChartPie,
     ChevronLeft,
     ChevronsUpDown,
+    CircleHelp,
     FolderKanban,
     History,
     Languages,
@@ -33,6 +34,7 @@ import { Select } from '@/components/Select';
 import { IconButton } from '@/components/ui';
 import { type TranslationKey, useLocale } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
+import { startTour, tours } from '@/lib/tour';
 import type { Permission } from '@/types';
 
 interface NavItem {
@@ -45,6 +47,8 @@ interface NavItem {
     also?: string;
     /** Shown only to platform super admins. */
     superAdmin?: boolean;
+    /** Lets a guided tour point at this item. */
+    tour?: string;
 }
 
 const navigation: { label: TranslationKey; items: NavItem[] }[] = [
@@ -61,7 +65,13 @@ const navigation: { label: TranslationKey; items: NavItem[] }[] = [
         label: 'app.sales',
         items: [
             { href: '/pos', label: 'app.pos', icon: ShoppingCart, permission: 'pos.sell', also: '/registers' },
-            { href: '/invoices', label: 'app.invoices', icon: ReceiptText, permission: 'invoices.view' },
+            {
+                href: '/invoices',
+                label: 'app.invoices',
+                icon: ReceiptText,
+                permission: 'invoices.view',
+                tour: 'nav-invoices',
+            },
             { href: '/customers', label: 'app.customers', icon: Users, permission: 'customers.view' },
             { href: '/products', label: 'app.products', icon: Package, permission: 'products.view' },
             { href: '/projects', label: 'app.projects', icon: FolderKanban, permission: 'projects.view' },
@@ -226,6 +236,7 @@ function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; c
                                     key={item.href}
                                     href={item.href}
                                     onClick={onNavigate}
+                                    data-tour={item.tour}
                                     aria-current={active ? 'page' : undefined}
                                     title={collapsed ? t(item.label) : undefined}
                                     className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'bg-brand-soft font-semibold text-brand-text' : 'text-ink/80 hover:bg-canvas hover:text-ink'}`}
@@ -362,7 +373,7 @@ function Header({
     title: string;
     parent?: { label: string; href: string };
 }) {
-    const { tenant } = usePage().props;
+    const { tenant, permissions } = usePage().props;
     const { locale, t } = useLocale();
     const { dark, toggle } = useTheme();
 
@@ -382,6 +393,13 @@ function Header({
 
             <div className="ms-auto flex items-center gap-2">
                 {tenant && <GlobalSearch />}
+                {permissions.includes('invoices.create_edit') && (
+                    <IconButton
+                        icon={CircleHelp}
+                        label={t('tour.invoice')}
+                        onClick={() => void startTour(tours.invoice, t)}
+                    />
+                )}
                 {!tenant && (
                     <IconButton
                         icon={Languages}
