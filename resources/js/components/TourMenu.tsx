@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { ChevronLeft, CircleHelp } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/FormDialog';
@@ -16,33 +16,31 @@ export function TourMenu() {
     const tours = allowedTours(props.permissions, props.tenant !== null, props.auth?.isSuperAdmin ?? false);
     const here = tours.filter((tour) => path.startsWith(tour.path));
     const others = tours.filter((tour) => !here.includes(tour));
-    const groups = [...new Set(others.map((tour) => tour.group))];
 
     if (tours.length === 0) {
         return null;
     }
 
-    const list = (label: string, items: Tour[], close: () => void) => (
-        <section key={label}>
-            <h3 className="px-3 text-xs font-semibold text-muted">{label}</h3>
-            <ul>
-                {items.map((tour) => (
-                    <li key={tour.id}>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                close();
-                                void startTour(tour, t);
-                            }}
-                            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-start text-sm font-medium hover:bg-canvas dark:hover:bg-white/5"
-                        >
-                            {tourLabel(tour, t)}
-                            <ChevronLeft aria-hidden className="size-4 shrink-0 text-muted ltr:rotate-180" />
-                        </button>
-                    </li>
-                ))}
-            </ul>
-        </section>
+    const list = (items: Tour[], close: () => void) => (
+        <ul className="-mx-2 grid grid-cols-2 gap-x-1">
+            {items.map((tour) => (
+                <li key={tour.id}>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            close();
+                            void startTour(tour, t);
+                        }}
+                        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 py-1 text-start text-sm font-medium hover:bg-canvas dark:hover:bg-white/5"
+                    >
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand-text">
+                            <tour.icon aria-hidden className="size-4" />
+                        </span>
+                        {tourLabel(tour, t)}
+                    </button>
+                </li>
+            ))}
+        </ul>
     );
 
     return (
@@ -51,14 +49,13 @@ export function TourMenu() {
             <FormDialog open={open} onClose={() => setOpen(false)} title={t('tour.menu')}>
                 {(close) => (
                     <>
-                        {here.length > 0 && list(t('tour.this_page'), here, close)}
-                        {groups.map((group) =>
-                            list(
-                                t(group),
-                                others.filter((tour) => tour.group === group),
-                                close,
-                            ),
+                        {here.length > 0 && (
+                            <section className="border-b border-line pb-3">
+                                <h3 className="text-xs font-semibold text-muted">{t('tour.this_page')}</h3>
+                                {list(here, close)}
+                            </section>
                         )}
+                        {list(others, close)}
                     </>
                 )}
             </FormDialog>

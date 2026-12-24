@@ -1,4 +1,27 @@
 import { router } from '@inertiajs/react';
+import {
+    BadgeCheck,
+    Banknote,
+    Building2,
+    ChartPie,
+    FolderKanban,
+    Globe,
+    History,
+    Landmark,
+    LayoutDashboard,
+    type LucideIcon,
+    Package,
+    Puzzle,
+    ReceiptText,
+    Ruler,
+    ShieldCheck,
+    ShoppingCart,
+    SquareKanban,
+    UserCog,
+    UserRound,
+    Users,
+    Wallet,
+} from 'lucide-react';
 
 import type { TranslationKey, useLocale } from '@/lib/i18n';
 import type { Permission } from '@/types';
@@ -21,7 +44,7 @@ interface TourStep {
 
 export interface Tour {
     id: string;
-    group: TranslationKey;
+    icon: LucideIcon;
     /** The section the tour is about, named in its first step. */
     section: TranslationKey;
     /** The page the tour belongs to. */
@@ -43,7 +66,7 @@ export interface Tour {
 export const tours: Tour[] = [
     {
         id: 'dashboard',
-        group: 'app.overview',
+        icon: LayoutDashboard,
         section: 'app.dashboard',
         path: '/dashboard',
         steps: [
@@ -55,7 +78,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'account',
-        group: 'app.overview',
+        icon: UserRound,
         section: 'account.profile',
         path: '/account',
         nav: '/account/profile',
@@ -66,7 +89,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'sale',
-        group: 'app.sales',
+        icon: ShoppingCart,
         section: 'app.pos',
         path: '/pos',
         permission: 'pos.sell',
@@ -74,7 +97,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'register',
-        group: 'app.sales',
+        icon: Landmark,
         section: 'app.pos',
         path: '/registers',
         nav: '/pos',
@@ -89,7 +112,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'invoice',
-        group: 'app.sales',
+        icon: ReceiptText,
         section: 'app.invoices',
         path: '/invoices',
         permission: 'invoices.create_edit',
@@ -103,7 +126,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'finalize',
-        group: 'app.sales',
+        icon: BadgeCheck,
         section: 'app.invoices',
         path: '/invoices',
         permission: 'invoices.finalize',
@@ -116,7 +139,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'payment',
-        group: 'app.sales',
+        icon: Banknote,
         section: 'app.invoices',
         path: '/invoices',
         permission: 'payments.record',
@@ -131,7 +154,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'board',
-        group: 'app.sales',
+        icon: SquareKanban,
         section: 'app.invoices',
         path: '/invoices/board',
         nav: '/invoices',
@@ -144,7 +167,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'customer',
-        group: 'app.sales',
+        icon: Users,
         section: 'app.customers',
         path: '/customers',
         permission: 'customers.manage',
@@ -159,7 +182,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'product',
-        group: 'app.sales',
+        icon: Package,
         section: 'app.products',
         path: '/products',
         permission: 'products.manage',
@@ -174,7 +197,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'project',
-        group: 'app.sales',
+        icon: FolderKanban,
         section: 'app.projects',
         path: '/projects',
         permission: 'projects.manage',
@@ -188,7 +211,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'expense',
-        group: 'app.finance',
+        icon: Wallet,
         section: 'app.expenses',
         path: '/expenses',
         permission: 'expenses.manage',
@@ -203,7 +226,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'report',
-        group: 'app.finance',
+        icon: ChartPie,
         section: 'app.reports',
         path: '/reports',
         permission: ['reports.view_sales', 'reports.view_profit_loss'],
@@ -219,7 +242,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'company',
-        group: 'app.company',
+        icon: Building2,
         section: 'app.company',
         path: '/settings/company',
         nav: '/settings',
@@ -235,7 +258,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'module',
-        group: 'app.company',
+        icon: Puzzle,
         section: 'app.modules',
         path: '/settings/modules',
         nav: '/settings',
@@ -244,7 +267,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'unit',
-        group: 'app.company',
+        icon: Ruler,
         section: 'units.tab',
         path: '/settings/units',
         nav: '/settings',
@@ -253,7 +276,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'member',
-        group: 'app.company',
+        icon: UserCog,
         section: 'app.members',
         path: '/settings/members',
         nav: '/settings',
@@ -262,7 +285,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'role',
-        group: 'app.company',
+        icon: ShieldCheck,
         section: 'app.roles',
         path: '/settings/roles',
         nav: '/settings',
@@ -277,7 +300,7 @@ export const tours: Tour[] = [
     },
     {
         id: 'activity',
-        group: 'app.company',
+        icon: History,
         section: 'app.activity',
         path: '/settings/activity',
         nav: '/settings',
@@ -286,12 +309,12 @@ export const tours: Tour[] = [
     },
     {
         id: 'platform',
-        group: 'app.platform',
+        icon: Globe,
         section: 'app.companies',
         path: '/admin',
         nav: '/admin/companies',
         superAdmin: true,
-        label: 'Manage companies on the platform',
+        label: 'Manage companies',
         steps: [
             {
                 at: 'new',
