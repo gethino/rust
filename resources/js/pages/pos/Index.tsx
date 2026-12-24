@@ -110,7 +110,8 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
     const [receipt, setReceipt] = useState<{ url: string; print: boolean } | null>(null);
     const printNext = useRef(false);
     const [editingDetails, setEditingDetails] = useState(false);
-    const [addingCustomer, setAddingCustomer] = useState(false);
+    // The name the new-customer dialog starts with; null while it is closed.
+    const [newCustomer, setNewCustomer] = useState<string | null>(null);
     const canAddCustomer = props.permissions.includes('customers.manage');
     // A customer added from the dialog arrives flashed with the refreshed list; pick it.
     const addedCustomer = flash.customer?.id;
@@ -373,6 +374,8 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
                                             )}
                                             onSelect={(option) => setCustomerId(option.id)}
                                             selectedText={customer?.name}
+                                            nameOf={(option) => option.name}
+                                            onCreate={canAddCustomer ? setNewCustomer : undefined}
                                             icon={UserRound}
                                             label={t('pos.customer')}
                                             placeholder={t('invoices.choose_customer')}
@@ -382,7 +385,7 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
                                         {canAddCustomer && (
                                             <button
                                                 type="button"
-                                                onClick={() => setAddingCustomer(true)}
+                                                onClick={() => setNewCustomer('')}
                                                 className="inline-flex min-h-8 items-center gap-1 justify-self-start text-sm font-medium text-brand-text hover:underline"
                                             >
                                                 <Plus aria-hidden className="size-4" />
@@ -526,7 +529,12 @@ export default function Pos({ customers, products, walk_in_id, payment_methods, 
                     </Button>
                 </div>
             )}
-            <CustomerDialog open={addingCustomer} customer={null} onClose={() => setAddingCustomer(false)} />
+            <CustomerDialog
+                open={newCustomer !== null}
+                customer={null}
+                name={newCustomer ?? undefined}
+                onClose={() => setNewCustomer(null)}
+            />
         </AppLayout>
     );
 }
