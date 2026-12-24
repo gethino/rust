@@ -5,6 +5,8 @@ declare module '@inertiajs/core' {
         flashDataType: {
             status?: string;
             invitation_url?: string;
+            /** Set the first time a member opens the dashboard, to start its tour. */
+            first_visit?: boolean;
             account_username?: string;
             generated_password?: string;
             sale?: { id: number; number: string };

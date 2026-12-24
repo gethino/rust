@@ -45,7 +45,13 @@ export function TourMenu() {
 
     return (
         <>
-            <IconButton icon={CircleHelp} label={t('tour.menu')} aria-haspopup="dialog" onClick={() => setOpen(true)} />
+            <IconButton
+                icon={CircleHelp}
+                label={t('tour.menu')}
+                aria-haspopup="dialog"
+                data-tour="dashboard.help"
+                onClick={() => setOpen(true)}
+            />
             <FormDialog open={open} onClose={() => setOpen(false)} title={t('tour.menu')}>
                 {(close) => (
                     <>

@@ -8,6 +8,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::date;
+use serde_json::json;
 
 #[laravel::test]
 async fn the_dashboard_counts_active_customers_and_products(app: Application) -> laravel::Result<()> {
@@ -191,4 +192,41 @@ async fn invoice_issued(
     }
 
     Ok(invoice.id)
+}
+
+#[laravel::test]
+async fn the_dashboard_tour_starts_by_itself_only_on_the_first_visit(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get("/dashboard")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .flash("first_visit", true);
+
+    let owner = User::find_or_fail(owner.id).await?;
+    assert!(owner.toured_at.is_some());
+    app.get("/dashboard")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .missing_flash("first_visit");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn impersonating_a_member_does_not_use_up_their_tour(app: Application) -> laravel::Result<()> {
+    let (_, owner) = member_of_new_tenant(OWNER).await?;
+
+    app.get("/dashboard")
+        .acting_as(&owner)
+        .with_session(json!({ "impersonator_id": owner.id + 1 }))
+        .await
+        .assert_inertia()
+        .missing_flash("first_visit");
+
+    assert!(User::find_or_fail(owner.id).await?.toured_at.is_none());
+
+    Ok(())
 }

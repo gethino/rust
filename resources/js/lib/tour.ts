@@ -37,7 +37,7 @@ interface TourStep {
     page?: string;
     /** The `data-tour` value to click when the target isn't showing yet, such as the button that opens its dialog. */
     open?: string;
-    permission?: Permission;
+    permission?: Permission | Permission[];
     /** Title and body in plain English, for the platform pages, which aren't translated. */
     text?: [title: string, body: string];
 }
@@ -70,10 +70,25 @@ export const tours: Tour[] = [
         section: 'app.dashboard',
         path: '/dashboard',
         steps: [
-            { at: 'shortcuts', page: '/dashboard' },
-            { at: 'stats' },
-            { at: 'sales', permission: 'invoices.view' },
-            { at: 'recent', permission: 'invoices.view' },
+            {
+                at: 'shortcuts',
+                page: '/dashboard',
+                permission: ['invoices.create_edit', 'customers.manage', 'products.manage'],
+            },
+            {
+                at: 'stats',
+                page: '/dashboard',
+                permission: [
+                    'customers.view',
+                    'products.view',
+                    'expenses.view',
+                    'reports.view_sales',
+                    'reports.view_profit_loss',
+                ],
+            },
+            { at: 'sales', page: '/dashboard', permission: 'reports.view_sales' },
+            { at: 'recent', page: '/dashboard', permission: 'invoices.view' },
+            { at: 'help', page: '/dashboard' },
         ],
     },
     {
@@ -353,6 +368,13 @@ export function allowedTours(permissions: Permission[], inCompany: boolean, isSu
         .map((tour) => ({ ...tour, steps: tour.steps.filter((step) => can(step.permission)) }));
 }
 
+/** Starts the dashboard tour, which every member may take. */
+export function startWelcomeTour(permissions: Permission[], t: Translate) {
+    const tour = allowedTours(permissions, true, false).find(({ id }) => id === 'dashboard');
+
+    return tour && startTour(tour, t);
+}
+
 export const tourLabel = (tour: Tour, t: Translate) => tour.label ?? t(`tour.${tour.id}` as TranslationKey);
 
 /** Phones and desktops can each have their own copy of a target; use the one on screen. */
@@ -376,13 +398,18 @@ export async function startTour(tour: Tour, t: Translate) {
     const { driver } = await import('driver.js');
     const section = t(tour.section);
     const steps = [
-        {
-            target: `nav:${tour.nav ?? tour.path}`,
-            page: undefined,
-            open: undefined,
-            title: section,
-            body: t(tour.nav === '/settings' ? 'tour.nav_settings' : 'tour.nav', { section }),
-        },
+        // Already there: no need to point at the menu.
+        ...(isAt(tour.steps[0].page ?? tour.path)
+            ? []
+            : [
+                  {
+                      target: `nav:${tour.nav ?? tour.path}`,
+                      page: undefined,
+                      open: undefined,
+                      title: section,
+                      body: t(tour.nav === '/settings' ? 'tour.nav_settings' : 'tour.nav', { section }),
+                  },
+              ]),
         ...tour.steps.map(({ at, target, page, open, text }) => ({
             target: target ?? `${tour.id}.${at}`,
             page,

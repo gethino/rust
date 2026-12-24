@@ -1,10 +1,13 @@
+use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
+use laravel::model::update;
+use laravel::prelude::*;
 use laravel::time::{Dates, ToSpan};
 use serde::Serialize;
 
 use crate::actions::reports::{self, MonthFigures};
 use crate::http::handlers::invoices::InvoiceRow;
-use crate::models::{Customer, Invoice, InvoiceStatus, Permission, Product, TenantUser};
+use crate::models::{Customer, Invoice, InvoiceStatus, Permission, Product, TenantUser, User};
 use crate::support::dates;
 
 const CHART_MONTHS: i32 = 6;
@@ -32,7 +35,7 @@ struct YearTotal {
 }
 
 #[laravel::auth::page(home)]
-pub async fn show() -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, session: Session) -> laravel::Result<Page> {
     let member = TenantUser::current().await?;
 
     let customers = if member.can_do(Permission::CustomersView) {
@@ -82,10 +85,23 @@ pub async fn show() -> laravel::Result<Page> {
         None
     };
 
-    Ok(inertia::render(
+    let page = inertia::render(
         "Dashboard",
         props! { customers, products, invoices, recent, expenses_month, cash_profit_month },
-    ))
+    );
+
+    // A super admin looking around as this member must not use up their tour.
+    if user.toured_at.is_some() || session.get::<u64>("impersonator_id").is_some() {
+        return Ok(page);
+    }
+
+    let mut user = (*user).clone();
+    update!(user {
+        toured_at: laravel::now()
+    })
+    .await?;
+
+    Ok(page.flash("first_visit", true))
 }
 
 /// This month's billing and collections, what's still owed, and the last six months and years of final invoices; gated by `reports.view_sales`.

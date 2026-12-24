@@ -11,7 +11,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
 import { Card, EmptyState, LinkButton, Ltr, Money, Stat } from '@/components/ui';
@@ -19,6 +19,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { useLocale } from '@/lib/i18n';
 import { formatMonth } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { startWelcomeTour } from '@/lib/tour';
 import type { InvoiceRow } from '@/types';
 
 interface Monthly {
@@ -64,8 +65,16 @@ const statColumns: Record<number, string> = {
 };
 
 export default function Dashboard({ customers, products, invoices, recent, expenses_month, cash_profit_month }: Props) {
-    const { auth, tenant, permissions } = usePage().props;
+    const { flash, props } = usePage();
+    const { auth, tenant, permissions } = props;
     const { t } = useLocale();
+    const firstVisit = flash.first_visit === true;
+    useEffect(() => {
+        if (firstVisit) {
+            void startWelcomeTour(permissions, t);
+        }
+        // Once, when the page opens.
+    }, [firstVisit]);
     const money = (dirhams: number) => <Money value={dirhams} compact currencyClassName="text-base font-semibold" />;
     const stats = [customers, products, invoices, invoices, expenses_month, cash_profit_month].filter(
         (value) => value !== null,
