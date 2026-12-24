@@ -39,6 +39,7 @@ export interface Copy {
     stats: { value: number; suffix?: string; label: string }[];
     live: {
         board: { hint: string; customers: string[] };
+        design: { company: string };
         pay: { invoice: string; customer: string; message: string };
         pos: { walkIn: string; products: { name: string; category: string; price: number }[] };
     };
@@ -51,7 +52,13 @@ export interface Copy {
         agreedPrice: number;
         entries: ProjectEntry[];
     };
-    showcase: { demo: 'invoices' | 'pos' | 'payments'; label: string; title: string; text: string; points: string[] }[];
+    showcase: {
+        demo: 'invoices' | 'pos' | 'payments' | 'design';
+        label: string;
+        title: string;
+        text: string;
+        points: string[];
+    }[];
     features: { title: string; subtitle: string; items: { icon: FeatureIcon; title: string; text: string }[] };
     steps: { title: string; items: { title: string; text: string }[] };
     mobile: { title: string; text: string; points: string[] };
@@ -118,6 +125,7 @@ export const copy: Record<Locale, Copy> = {
                 hint: 'اضغط الزر على أي فاتورة وحرّكها بنفسك',
                 customers: ['شركة البحر', 'مكتب الفرسان', 'سالم بن عمران', 'فاطمة الزروق', 'أحمد المبروك'],
             },
+            design: { company: 'مؤسسة النور' },
             pay: {
                 invoice: 'INV-0042',
                 customer: 'شركة الأفق للمقاولات',
@@ -195,6 +203,17 @@ export const copy: Record<Locale, Copy> = {
                     'دفعة على مرات: كاش، بطاقة، أو تحويل',
                     'الحالة تتغير لمدفوعة لوحدها',
                     'ابعت للزبون رابط فاتورته',
+                ],
+            },
+            {
+                demo: 'design',
+                label: 'التصميم',
+                title: 'فاتورة بشكل محلك',
+                text: 'حط شعارك واختار قالب جاهز، ولا ارفع تصميمك الخاص. الفاتورة تطلع باسمك وبالشكل اللي يعجبك.',
+                points: [
+                    'شعارك على كل فاتورة',
+                    'ثلاثة قوالب جاهزة: بسيط، كلاسيكي، وإيصال',
+                    'تصميم خاص بيك، والذكاء الاصطناعي يساعدك فيه',
                 ],
             },
         ],
@@ -349,6 +368,7 @@ export const copy: Record<Locale, Copy> = {
                 hint: 'Press a button on any invoice to move it yourself',
                 customers: ['Al Bahr Co.', 'Al Forsan Office', 'Salem Omran', 'Fatma Zarrouk', 'Ahmed Mabrouk'],
             },
+            design: { company: 'Al Noor Supplies' },
             pay: {
                 invoice: 'INV-0042',
                 customer: 'Al Ufuq Contracting',
@@ -433,6 +453,17 @@ export const copy: Record<Locale, Copy> = {
                     'Pay in parts: cash, card or bank transfer',
                     'The status turns to paid by itself',
                     'Send the customer a link to their invoice',
+                ],
+            },
+            {
+                demo: 'design',
+                label: 'Design',
+                title: 'Invoices that look like your business',
+                text: 'Add your logo and pick a ready template, or upload a layout of your own. Every invoice goes out with your name on it, looking the way you like.',
+                points: [
+                    'Your logo on every invoice',
+                    'Three ready templates: minimal, classic and receipt',
+                    'Your own design, with an AI assistant to help',
                 ],
             },
         ],

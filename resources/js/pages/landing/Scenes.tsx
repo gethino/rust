@@ -1,4 +1,18 @@
-import { BadgeCheck, Check, FileText, Printer, ReceiptText, Search, Send, UserRound } from 'lucide-react';
+import {
+    BadgeCheck,
+    Check,
+    Copy as CopyIcon,
+    FileText,
+    ImagePlus,
+    Palette,
+    Printer,
+    ReceiptText,
+    Search,
+    Send,
+    Sparkles,
+    Upload,
+    UserRound,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { StatusBadge } from '@/components/InvoiceList';
@@ -308,8 +322,145 @@ function ShareScene({ text }: { text: Live }) {
     );
 }
 
+type Layout = 'minimal' | 'classic' | 'receipt' | 'custom';
+
+/** A printed invoice in miniature, laid out the way each template does it. */
+function Paper({ text, layout, logo }: { text: Live; layout: Layout; logo: boolean }) {
+    const { t } = useLocale();
+    const lines = text.pos.products.slice(0, 3);
+    const total = lines.reduce((sum, line) => sum + line.price, 0);
+    const mark = logo && (
+        <span className="lp-pop inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-extrabold text-white">
+            {text.design.company.charAt(0)}
+        </span>
+    );
+    const header = {
+        minimal: 'border-t-4 border-brand pt-3',
+        classic: '-mx-4 -mt-4 bg-ink px-4 py-3 text-white',
+        receipt: 'flex-col border-b border-dashed border-line pb-2 text-center',
+        custom: '-mx-4 -mt-4 flex-row-reverse rounded-b-3xl bg-linear-to-br from-info-text to-danger-text px-4 py-4 text-white',
+    }[layout];
+
+    return (
+        <div
+            key={layout}
+            className={`lp-pop mx-auto grid h-64 content-start gap-3 overflow-hidden bg-surface p-4 text-sm shadow-md ring-1 ring-line ${layout === 'receipt' ? 'max-w-48' : 'max-w-xs'}`}
+        >
+            <div className={`flex items-center justify-between gap-3 ${header}`}>
+                <div className="min-w-0">
+                    <p className="truncate font-bold">{text.design.company}</p>
+                    <p className="text-xs opacity-70">
+                        <Ltr>{number('INV', 47)}</Ltr>
+                    </p>
+                </div>
+                {mark}
+            </div>
+            <ul className={layout === 'classic' ? 'divide-y divide-line border border-line' : ''}>
+                {lines.map((line) => (
+                    <li
+                        key={line.name}
+                        className={`flex justify-between gap-2 py-1 ${layout === 'classic' ? 'px-2' : ''}`}
+                    >
+                        <span className="truncate">{line.name}</span>
+                        <span className="whitespace-nowrap">
+                            <Money value={line.price} compact />
+                        </span>
+                    </li>
+                ))}
+            </ul>
+            <p
+                className={`flex justify-between gap-2 font-bold ${layout === 'custom' ? 'rounded-full bg-info-soft px-3 py-1.5 text-info-text' : 'border-t border-line pt-2'}`}
+            >
+                <span>{t('invoices.total')}</span>
+                <span className="whitespace-nowrap">
+                    <Money value={total} compact />
+                </span>
+            </p>
+        </div>
+    );
+}
+
+function LogoScene({ text }: { text: Live }) {
+    const { t } = useLocale();
+    const [step, setStep, ref] = useStep(4, 1200);
+    const logo = step > 0;
+
+    return (
+        <Demo ref={ref}>
+            <Card title={t('company.logo')} icon={ImagePlus}>
+                <div className="rounded-xl bg-canvas p-4">
+                    <Paper text={text} layout="minimal" logo={logo} />
+                </div>
+                <Button type="button" icon={logo ? Check : Upload} onClick={() => setStep(1)} className="mt-4 w-full">
+                    {t('company.logo_upload')}
+                </Button>
+            </Card>
+        </Demo>
+    );
+}
+
+const templates = ['minimal', 'classic', 'receipt'] as const;
+
+function TemplateScene({ text }: { text: Live }) {
+    const { t } = useLocale();
+    const [step, setStep, ref] = useStep(templates.length, 2000);
+
+    return (
+        <Demo ref={ref}>
+            <Card title={t('company.template')} icon={Palette}>
+                <div className="rounded-xl bg-canvas p-4">
+                    <Paper text={text} layout={templates[step]} logo />
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                    {templates.map((template, index) => (
+                        <button
+                            key={template}
+                            type="button"
+                            aria-pressed={step === index}
+                            onClick={() => setStep(index)}
+                            className={`min-h-14 rounded-xl border px-1 text-sm font-semibold transition-colors ${step === index ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-canvas text-muted'}`}
+                        >
+                            {t(`pdf.template.${template}`)}
+                        </button>
+                    ))}
+                </div>
+            </Card>
+        </Demo>
+    );
+}
+
+function OwnDesignScene({ text }: { text: Live }) {
+    const { t } = useLocale();
+    const [step, setStep, ref] = useStep(6, 1300);
+    const uploaded = step >= 3;
+
+    return (
+        <Demo ref={ref}>
+            <Card title={t('pdf.html')} icon={Sparkles}>
+                <div className="rounded-xl bg-canvas p-4">
+                    <Paper text={text} layout={uploaded ? 'custom' : 'minimal'} logo />
+                </div>
+                <div className="mt-4 grid gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon={step >= 1 ? Check : CopyIcon}
+                        onClick={() => setStep(1)}
+                    >
+                        {t('company.html_template_copy')}
+                    </Button>
+                    <Button type="button" icon={uploaded ? Check : Upload} onClick={() => setStep(3)}>
+                        {t('company.html_template_upload')}
+                    </Button>
+                </div>
+            </Card>
+        </Demo>
+    );
+}
+
 export const scenes: Record<Copy['showcase'][number]['demo'], Scene[]> = {
     invoices: [NumberScene, SearchScene, OwesScene],
     pos: [PosVisual, MethodScene, PrintScene],
     payments: [PayVisual, StatusScene, ShareScene],
+    design: [LogoScene, TemplateScene, OwnDesignScene],
 };
