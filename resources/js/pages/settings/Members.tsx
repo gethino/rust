@@ -44,7 +44,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
 
     return (
         <SettingsLayout title={t('members.title')} subtitle={t('members.subtitle')}>
-            <Card>
+            <Card tour="member.list">
                 <ul className="divide-y divide-line">
                     {members.map((member) => {
                         const locked = member.isOwner && !canManageOwners;
@@ -119,7 +119,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                 <GeneratedPassword username={flash.account_username} password={flash.generated_password} />
             )}
 
-            <Card title={t('members.add_direct')} icon={UserPlus}>
+            <Card title={t('members.add_direct')} icon={UserPlus} tour="member.direct">
                 <Form
                     key={added}
                     action="/settings/members"
@@ -161,7 +161,7 @@ export default function Members({ members, invitations, roles, canManageOwners }
                 </Form>
             </Card>
 
-            <Card title={t('members.invite')} icon={MailPlus}>
+            <Card title={t('members.invite')} icon={MailPlus} tour="member.invite">
                 <Form
                     action="/settings/invitations"
                     method="post"

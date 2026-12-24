@@ -241,6 +241,7 @@ export default function InvoiceShow({
                         <Button
                             type="button"
                             icon={BadgeCheck}
+                            data-tour="finalize.button"
                             onClick={() =>
                                 confirmAction(
                                     t('invoices.finalize_confirm', { number }),
@@ -253,6 +254,7 @@ export default function InvoiceShow({
                         </Button>
                     )}
                     <ActionMenu
+                        tour="finalize.more"
                         items={[
                             {
                                 label: t('invoices.email'),
@@ -456,6 +458,7 @@ function PdfButton({
                     setOpen(false);
                 }
             }}
+            data-tour="finalize.pdf"
             className="relative flex rounded-[10px] border border-line bg-canvas text-ink dark:bg-white/[0.07]"
         >
             {htmlUrl ? (
@@ -843,7 +846,7 @@ function Payments({ payments, canReverse }: { payments: PaymentRow[]; canReverse
     const { t } = useLocale();
 
     return (
-        <Card title={t('payments.title')} icon={History}>
+        <Card title={t('payments.title')} icon={History} tour="payment.history">
             {payments.length === 0 ? (
                 <EmptyState icon={Banknote}>{t('payments.empty')}</EmptyState>
             ) : (

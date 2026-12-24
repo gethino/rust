@@ -42,7 +42,7 @@ export default function InvoicesIndex({ invoices, filters, projects, can_create,
                 <>
                     {can_board && <ViewSwitch active="list" />}
                     {can_create && (
-                        <LinkButton href="/invoices/create" icon={Plus} data-tour="invoice-new">
+                        <LinkButton href="/invoices/create" icon={Plus} data-tour="invoice.new">
                             {t('invoices.new')}
                         </LinkButton>
                     )}

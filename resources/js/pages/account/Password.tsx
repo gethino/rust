@@ -14,7 +14,7 @@ export default function Password() {
             parent={{ label: t('account.profile'), href: '/account/profile' }}
         >
             <div className="max-w-lg">
-                <Card>
+                <Card tour="account.password">
                     <Form
                         action="/account/password"
                         method="put"

@@ -57,7 +57,7 @@ export function ProjectDialog({
                 >
                     {({ errors, processing }) => (
                         <div className="grid gap-4">
-                            <Field label={t('projects.name')} error={errors.name}>
+                            <Field label={t('projects.name')} error={errors.name} tour="project.name">
                                 <Input
                                     name="name"
                                     defaultValue={project?.name}
@@ -88,7 +88,7 @@ export function ProjectDialog({
                                 </Field>
                             </div>
 
-                            <div className="grid gap-1.5">
+                            <div data-tour="project.price" className="grid gap-1.5">
                                 <Field
                                     label={`${t('projects.agreed_price')} (${t('app.currency')})`}
                                     error={errors.agreed_price}
@@ -113,7 +113,7 @@ export function ProjectDialog({
                             </Field>
 
                             <div className="flex items-center gap-3">
-                                <Button icon={Check} disabled={processing}>
+                                <Button icon={Check} disabled={processing} data-tour="project.save">
                                     {t('app.save')}
                                 </Button>
                                 <Button type="button" variant="ghost" onClick={close}>
@@ -143,7 +143,7 @@ function CustomerField({
     const customer = customers.find((option) => option.id === id);
 
     return (
-        <div className="grid gap-1.5">
+        <div data-tour="project.customer" className="grid gap-1.5">
             <span className="text-[13px] font-medium">{t('projects.customer')}</span>
             <input type="hidden" name="customer_id" value={id ?? ''} />
             <div className="flex items-center gap-1">

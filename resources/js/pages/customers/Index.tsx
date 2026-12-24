@@ -51,7 +51,7 @@ export default function CustomersIndex({ customers, filters, companies, can_mana
             subtitle={t('customers.subtitle')}
             actions={
                 can_manage && (
-                    <Button icon={Plus} onClick={() => setAdding(true)}>
+                    <Button icon={Plus} onClick={() => setAdding(true)} data-tour="customer.add">
                         {t('customers.new')}
                     </Button>
                 )

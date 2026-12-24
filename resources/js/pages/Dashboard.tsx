@@ -83,7 +83,7 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                             {t('app.welcome', { name: auth?.name ?? '' })}
                         </h2>
                         <p className="mt-1 text-white/85">{t('app.welcome_body', { company: tenant?.name ?? '' })}</p>
-                        <div className="mt-5 flex flex-wrap gap-2">
+                        <div data-tour="dashboard.shortcuts" className="mt-5 flex flex-wrap gap-2">
                             {permissions.includes('invoices.create_edit') && (
                                 <BannerLink primary href="/invoices/create" label={t('invoices.new')} />
                             )}
@@ -98,7 +98,10 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                 </div>
             </section>
 
-            <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${statColumns[stats] ?? statColumns[4]}`}>
+            <div
+                data-tour="dashboard.stats"
+                className={`grid grid-cols-2 gap-3 sm:gap-4 ${statColumns[stats] ?? statColumns[4]}`}
+            >
                 {customers !== null && (
                     <Stat icon={Users} tone="info" label={t('dashboard.customers')} href="/customers">
                         <Ltr>{customers}</Ltr>
@@ -145,7 +148,7 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                 <>
                     <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
                         <div className="xl:col-span-2">
-                            <Card title={t('dashboard.sales')} icon={ChartSpline}>
+                            <Card title={t('dashboard.sales')} icon={ChartSpline} tour="dashboard.sales">
                                 <SalesChart monthly={invoices.monthly} yearly={invoices.yearly} money={money} />
                             </Card>
                         </div>
@@ -190,6 +193,7 @@ export default function Dashboard({ customers, products, invoices, recent, expen
                     <Card
                         title={t('dashboard.recent')}
                         icon={ReceiptText}
+                        tour="dashboard.recent"
                         actions={
                             <Link
                                 href="/invoices"

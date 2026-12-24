@@ -54,7 +54,7 @@ export default function ProductsIndex({ products, filters, units, categories, ca
                         <LinkButton href="/settings/units" icon={Ruler} variant="secondary">
                             {t('units.title')}
                         </LinkButton>
-                        <Button icon={Plus} onClick={() => setEditing('new')}>
+                        <Button icon={Plus} onClick={() => setEditing('new')} data-tour="product.add">
                             {t('products.new')}
                         </Button>
                     </>

@@ -66,7 +66,7 @@ export default function RegistersIndex({ registers, filters, cashiers }: Props) 
                 </div>
             </Card>
 
-            <Card flush>
+            <Card flush tour="register.history">
                 {registers.data.length === 0 ? (
                     <EmptyState icon={Landmark}>{t('registers.empty')}</EmptyState>
                 ) : (

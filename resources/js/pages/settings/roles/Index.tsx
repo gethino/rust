@@ -16,12 +16,12 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
             title={t('roles.title')}
             subtitle={t('roles.subtitle')}
             actions={
-                <LinkButton href="/settings/roles/create" icon={Plus}>
+                <LinkButton href="/settings/roles/create" icon={Plus} data-tour="role.add">
                     {t('roles.new')}
                 </LinkButton>
             }
         >
-            <Card>
+            <Card tour="role.list">
                 <ul className="divide-y divide-line">
                     {roles.map((role) => (
                         <li key={role.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">

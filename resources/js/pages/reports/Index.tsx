@@ -26,6 +26,7 @@ export default function ReportsIndex() {
                         <li key={kind}>
                             <Link
                                 href={`/reports/${kind}`}
+                                data-tour={`report.${kind}`}
                                 className="flex h-full items-center gap-4 rounded-2xl border border-line bg-surface p-4 transition-shadow hover:shadow-md sm:p-5"
                             >
                                 <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">

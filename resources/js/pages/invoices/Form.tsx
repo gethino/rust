@@ -306,7 +306,7 @@ export default function InvoiceForm({
         ([key, message]) => message && !formFields.includes(key) && !/^items\.\d+\.\w+$/.test(key),
     );
     const saveButton = (
-        <Button icon={Check} disabled={processing} data-tour="invoice-save">
+        <Button icon={Check} disabled={processing} data-tour="invoice.save">
             {t('app.save')}
         </Button>
     );
@@ -354,7 +354,7 @@ export default function InvoiceForm({
 
                 <Card>
                     <div
-                        data-tour="invoice-customer"
+                        data-tour="invoice.customer"
                         className="grid gap-4 md:items-start md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]"
                     >
                         <div className="grid gap-1.5">
@@ -441,7 +441,7 @@ export default function InvoiceForm({
                 </Card>
 
                 <Card title={t('invoices.items')} icon={PackagePlus}>
-                    <div data-tour="invoice-items" className="grid gap-4">
+                    <div data-tour="invoice.items" className="grid gap-4">
                         <Combobox
                             items={products}
                             matches={(product, term) =>
@@ -686,7 +686,7 @@ export default function InvoiceForm({
                     </Card>
 
                     <Card>
-                        <dl data-tour="invoice-totals" className="grid gap-3 text-sm">
+                        <dl data-tour="invoice.totals" className="grid gap-3 text-sm">
                             <Row label={t('invoices.subtotal')}>
                                 <Ltr>{formatMoney(subtotal)}</Ltr>
                             </Row>

@@ -10,11 +10,22 @@ import { formatPhone, isPlaceholderPhone, normalizePhone } from '@/lib/phone';
 const control =
     'block min-h-11 w-full rounded-[10px] border border-line bg-surface px-3.5 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white/5';
 
-export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+export function Field({
+    label,
+    error,
+    tour,
+    children,
+}: {
+    label: string;
+    error?: string;
+    /** Marks the field for a guided tour. */
+    tour?: string;
+    children: ReactNode;
+}) {
     const { tMessage } = useLocale();
 
     return (
-        <label className="grid gap-1.5">
+        <label data-tour={tour} className="grid gap-1.5">
             <span className="text-[13px] font-medium">{label}</span>
             {children}
             {error && <span className="text-sm text-danger-text">{tMessage(error)}</span>}
@@ -333,6 +344,7 @@ export function Card({
     icon: Icon,
     actions,
     flush = false,
+    tour,
     children,
 }: {
     title?: string;
@@ -340,10 +352,12 @@ export function Card({
     actions?: ReactNode;
     /** Drop the body padding for edge-to-edge content such as tables. */
     flush?: boolean;
+    /** Marks the card for a guided tour. */
+    tour?: string;
     children: ReactNode;
 }) {
     return (
-        <section className="overflow-clip rounded-2xl border border-line bg-surface">
+        <section data-tour={tour} className="overflow-clip rounded-2xl border border-line bg-surface">
             {(title || actions) && (
                 <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
                     {title && (

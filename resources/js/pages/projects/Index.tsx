@@ -38,7 +38,7 @@ export default function ProjectsIndex({ projects, filters, customers, can_manage
     const [adding, setAdding] = useState(false);
     const search: Record<string, string> = filters.q ? { q: filters.q } : {};
     const newButton = can_manage && (
-        <Button icon={Plus} onClick={() => setAdding(true)}>
+        <Button icon={Plus} onClick={() => setAdding(true)} data-tour="project.add">
             {t('projects.new')}
         </Button>
     );

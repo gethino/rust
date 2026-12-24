@@ -46,11 +46,11 @@ export function ProductDialog({
                 >
                     {({ errors, processing }) => (
                         <div className="grid gap-4">
-                            <Field label={t('products.name')} error={errors.name}>
+                            <Field label={t('products.name')} error={errors.name} tour="product.name">
                                 <Input name="name" defaultValue={existing?.name ?? name} required autoFocus />
                             </Field>
 
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div data-tour="product.category" className="grid gap-4 sm:grid-cols-2">
                                 <Field label={t('products.category')} error={errors.category}>
                                     <SuggestInput
                                         name="category"
@@ -73,7 +73,7 @@ export function ProductDialog({
                                 </Field>
                             </div>
 
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div data-tour="product.price" className="grid gap-4 sm:grid-cols-2">
                                 <Field
                                     label={`${t('products.price')} (${t('app.currency')})`}
                                     error={errors.default_price}
@@ -105,15 +105,17 @@ export function ProductDialog({
                                 </Field>
                             </div>
 
-                            <Toggle
-                                name="is_active"
-                                value="1"
-                                label={t('products.active')}
-                                defaultChecked={existing?.is_active ?? true}
-                            />
+                            <div data-tour="product.active">
+                                <Toggle
+                                    name="is_active"
+                                    value="1"
+                                    label={t('products.active')}
+                                    defaultChecked={existing?.is_active ?? true}
+                                />
+                            </div>
 
                             <div className="flex items-center gap-3">
-                                <Button icon={Check} disabled={processing}>
+                                <Button icon={Check} disabled={processing} data-tour="product.save">
                                     {t('app.save')}
                                 </Button>
                                 <Button type="button" variant="ghost" onClick={close}>

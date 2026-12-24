@@ -89,7 +89,7 @@ function CustomerFields({
 
                 return (
                     <div className="grid gap-4">
-                        <fieldset className="grid gap-1.5">
+                        <fieldset data-tour="customer.kind" className="grid gap-1.5">
                             <legend className="mb-1.5 text-sm font-medium">{t('customers.kind')}</legend>
                             <div className="grid grid-cols-3 gap-1 rounded-[10px] border border-line bg-canvas p-0.5 dark:bg-white/5">
                                 {kinds.map((option) => (
@@ -134,6 +134,7 @@ function CustomerFields({
                                       : t('customers.name')
                             }
                             error={errors.name}
+                            tour="customer.name"
                         >
                             <NameInput
                                 name="name"
@@ -150,7 +151,7 @@ function CustomerFields({
                             />
                         </Field>
 
-                        <Field label={t('customers.phone')} error={errors.phone}>
+                        <Field label={t('customers.phone')} error={errors.phone} tour="customer.phone">
                             <PhoneInput
                                 name="phone"
                                 defaultValue={customer?.phone}
@@ -162,6 +163,7 @@ function CustomerFields({
                         <button
                             type="button"
                             onClick={toggleOptional}
+                            data-tour="customer.optional"
                             aria-expanded={showOptional}
                             className="min-h-11 justify-self-start text-sm font-medium text-brand-text"
                         >
@@ -194,7 +196,7 @@ function CustomerFields({
                         </div>
 
                         <div className="flex items-center gap-3">
-                            <Button icon={Check} disabled={processing}>
+                            <Button icon={Check} disabled={processing} data-tour="customer.save">
                                 {t('app.save')}
                             </Button>
                             <Button type="button" variant="ghost" onClick={close}>

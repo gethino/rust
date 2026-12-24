@@ -23,7 +23,7 @@ export default function Profile({ profile }: { profile: { name: string; username
             }
         >
             <div className="max-w-lg">
-                <Card>
+                <Card tour="account.profile">
                     <Form
                         action="/account/profile"
                         method="put"

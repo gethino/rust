@@ -20,14 +20,14 @@ export default function Modules({ modules, payment_methods, pos_payment_methods,
     return (
         <SettingsLayout title={t('modules.title')} subtitle={t('modules.subtitle')}>
             {modules.length === 0 ? (
-                <Card>
+                <Card tour="module.toggle">
                     <EmptyState icon={Puzzle}>{t('modules.empty')}</EmptyState>
                 </Card>
             ) : (
                 <Form action="/settings/modules" method="put" options={{ preserveScroll: true }}>
                     {({ processing }) => (
                         <div className="grid gap-4">
-                            <Card title={t('modules.title')} icon={Puzzle}>
+                            <Card title={t('modules.title')} icon={Puzzle} tour="module.toggle">
                                 <div className="grid gap-4">
                                     {modules.map(({ module, enabled }) => (
                                         <div key={module}>
@@ -46,7 +46,7 @@ export default function Modules({ modules, payment_methods, pos_payment_methods,
                             </Card>
 
                             {modules.some(({ module }) => module === 'pos') && (
-                                <Card title={t('modules.payment_methods')} icon={Banknote}>
+                                <Card title={t('modules.payment_methods')} icon={Banknote} tour="module.methods">
                                     <p className="text-sm text-muted">{t('modules.payment_methods_hint')}</p>
                                     {payment_methods.map((method) => (
                                         <Toggle
@@ -62,7 +62,7 @@ export default function Modules({ modules, payment_methods, pos_payment_methods,
                             )}
 
                             {modules.some(({ module }) => module === 'pos') && (
-                                <Card title={t('modules.register_count')} icon={Landmark}>
+                                <Card title={t('modules.register_count')} icon={Landmark} tour="module.count">
                                     <div className="grid gap-3">
                                         <p className="text-sm text-muted">{t('modules.register_count_hint')}</p>
                                         <Segmented
@@ -79,7 +79,7 @@ export default function Modules({ modules, payment_methods, pos_payment_methods,
                             )}
 
                             <div>
-                                <Button icon={Check} disabled={processing}>
+                                <Button icon={Check} disabled={processing} data-tour="module.save">
                                     {t('account.save')}
                                 </Button>
                             </div>

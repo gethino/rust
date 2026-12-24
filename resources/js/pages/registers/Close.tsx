@@ -52,7 +52,7 @@ export default function CloseRegister({ register, totals, expected_cash, count_m
         <AppLayout title={t('registers.close_title')} subtitle={t('registers.close_subtitle')}>
             <PosTabs />
             <div className="grid items-start gap-4 lg:grid-cols-2">
-                <Card title={t('registers.expected')} icon={Banknote}>
+                <Card title={t('registers.expected')} icon={Banknote} tour="register.expected">
                     <dl className="grid gap-2 text-sm">
                         <div className="flex justify-between gap-3">
                             <dt className="text-muted">{t('registers.float')}</dt>
@@ -90,7 +90,7 @@ export default function CloseRegister({ register, totals, expected_cash, count_m
                     </p>
                 </Card>
 
-                <Card title={t('registers.count_label')} icon={Check}>
+                <Card title={t('registers.count_label')} icon={Check} tour="register.count">
                     <form
                         className="grid gap-4"
                         onSubmit={(event) => {
@@ -157,7 +157,11 @@ export default function CloseRegister({ register, totals, expected_cash, count_m
                         </Field>
 
                         <div>
-                            <Button icon={Check} disabled={form.processing || counted === null}>
+                            <Button
+                                icon={Check}
+                                disabled={form.processing || counted === null}
+                                data-tour="register.submit"
+                            >
                                 {t('registers.close_submit')}
                             </Button>
                         </div>

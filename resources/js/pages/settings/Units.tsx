@@ -21,7 +21,7 @@ export default function Units({ units }: { units: UnitRow[] }) {
 
     return (
         <SettingsLayout title={t('units.title')} subtitle={t('units.subtitle')}>
-            <Card flush>
+            <Card flush tour="unit.list">
                 <div className="overflow-x-auto lg:overflow-x-clip">
                     <table className="w-full text-sm sm:min-w-[32rem] max-sm:block">
                         <thead className="max-sm:hidden">
@@ -102,7 +102,7 @@ function NewUnitRow() {
         });
 
     return (
-        <tr className={`bg-canvas/60 dark:bg-white/5 ${phoneCard}`}>
+        <tr data-tour="unit.add" className={`bg-canvas/60 dark:bg-white/5 ${phoneCard}`}>
             <NameCells form={form} onSubmit={add} placeholder />
             <td className={`${td} hidden sm:table-cell`} />
             <td
