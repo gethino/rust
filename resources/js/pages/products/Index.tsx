@@ -1,5 +1,5 @@
 import { BriefcaseBusiness, Package, Pencil, Plus, Ruler } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
     ItemCard,
@@ -40,6 +40,12 @@ export default function ProductsIndex({ products, filters, units, categories, ca
     const order = { sort: filters.sort ?? 'name', dir: filters.dir ?? 'asc' } as const;
     const search = filters.q ? `&q=${encodeURIComponent(filters.q)}` : '';
     const [editing, setEditing] = useState<Product | 'new' | null>(null);
+    // The dashboard's "New product" shortcut arrives as `?new`.
+    useEffect(() => {
+        if (can_manage && new URLSearchParams(window.location.search).has('new')) {
+            setEditing('new');
+        }
+    }, [can_manage]);
     const edit = (product: Product) =>
         can_manage && <IconButton icon={Pencil} label={t('app.edit')} onClick={() => setEditing(product)} />;
     const open = (product: Product) => (can_manage ? () => setEditing(product) : undefined);
