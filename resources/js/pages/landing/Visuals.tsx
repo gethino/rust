@@ -10,6 +10,7 @@ import {
     Plus,
     ReceiptText,
     ShoppingCart,
+    UserRound,
     Wallet,
 } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ const reducedMotion = () =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Runs `tick` every `ms` while the element is on screen; does nothing for people who prefer reduced motion. */
-function useVisibleInterval(tick: () => void, ms: number) {
+export function useVisibleInterval(tick: () => void, ms: number) {
     const ref = useRef<HTMLDivElement>(null);
     const latest = useRef(tick);
     latest.current = tick;
@@ -56,7 +57,7 @@ function useVisibleInterval(tick: () => void, ms: number) {
 }
 
 /** An amount that rolls to its new value instead of jumping. */
-function RollingMoney({ value, currencyClassName }: { value: number; currencyClassName?: string }) {
+export function RollingMoney({ value, currencyClassName }: { value: number; currencyClassName?: string }) {
     const [shown, setShown] = useState(value);
     const from = useRef(value);
 
@@ -382,7 +383,11 @@ export function PosVisual({ text }: { text: Copy['live'] }) {
 
     return (
         <Demo ref={ref}>
-            <Card title={t('pos.title')} icon={ShoppingCart}>
+            <Card
+                title={t('pos.title')}
+                icon={ShoppingCart}
+                actions={<Badge icon={UserRound}>{text.pos.walkIn}</Badge>}
+            >
                 <div className="grid gap-4">
                     <ul className="grid grid-cols-2 gap-3">
                         {products.map((product, index) => (
@@ -479,6 +484,80 @@ export function PosVisual({ text }: { text: Copy['live'] }) {
                 </div>
             </Card>
         </Demo>
+    );
+}
+
+const phoneSales = [
+    { id: 12, customer: 0, amount: 790_000 },
+    { id: 10, customer: 4, amount: 2_037_500 },
+    { id: 8, customer: 1, amount: 510_000 },
+];
+
+/** A phone collecting what is owed, one tap at a time. */
+export function PhoneVisual({ text }: { text: Copy['live'] }) {
+    const { t } = useLocale();
+    const [collected, setCollected] = useState<number[]>([]);
+    const hold = useRef(0);
+    const due = phoneSales.filter((sale) => !collected.includes(sale.id));
+
+    const ref = useVisibleInterval(() => {
+        if (due.length > 0) {
+            setCollected([...collected, due[0].id]);
+        } else if (++hold.current >= 2) {
+            hold.current = 0;
+            setCollected([]);
+        }
+    }, 2200);
+
+    return (
+        <div
+            ref={ref}
+            className="mx-auto w-full max-w-80 rounded-[2.5rem] border-[10px] border-ink bg-canvas p-3 text-ink shadow-2xl shadow-ink/30"
+        >
+            <span aria-hidden className="mx-auto mb-3 block h-1.5 w-20 rounded-full bg-ink/80" />
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-warning-soft px-4 py-3 text-warning-text">
+                <span className="font-semibold">{t('invoices.balance')}</span>
+                <span className="text-xl font-extrabold">
+                    <RollingMoney value={due.reduce((sum, sale) => sum + sale.amount, 0)} currencyClassName="text-sm" />
+                </span>
+            </div>
+            <ul className="mt-3 grid gap-3">
+                {phoneSales.map((sale) => {
+                    const paid = collected.includes(sale.id);
+
+                    return (
+                        <li key={sale.id} className="grid gap-2 rounded-2xl border border-line bg-surface p-3">
+                            <div className="flex items-start justify-between gap-2">
+                                <span className="min-w-0 truncate font-semibold">
+                                    {text.board.customers[sale.customer]}
+                                </span>
+                                <span className="font-bold whitespace-nowrap">
+                                    <Money value={sale.amount} compact />
+                                </span>
+                            </div>
+                            <div className="flex h-11 items-center justify-between gap-2">
+                                <span className="text-sm text-muted">
+                                    <Ltr>INV-{String(sale.id).padStart(4, '0')}</Ltr>
+                                </span>
+                                {paid ? (
+                                    <span className="lp-pop">
+                                        <StatusBadge status="paid" />
+                                    </span>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        icon={Banknote}
+                                        onClick={() => setCollected([...collected, sale.id])}
+                                    >
+                                        {t('board.pay')}
+                                    </Button>
+                                )}
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
     );
 }
 
@@ -583,7 +662,7 @@ export function ProjectVisual({ text }: { text: Copy['projects'] }) {
     );
 }
 
-function Demo({ ref, children }: { ref: Ref<HTMLDivElement>; children: ReactNode }) {
+export function Demo({ ref, children }: { ref: Ref<HTMLDivElement>; children: ReactNode }) {
     return (
         <div ref={ref} className="rounded-2xl shadow-lg">
             {children}

@@ -17,13 +17,14 @@ import {
     Users,
     UsersRound,
 } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useDocumentDirection } from '@/layouts/AppLayout';
 import BrandMark from '@/components/BrandMark';
 import { Button, Field, Input, NameInput, PhoneInput } from '@/components/ui';
 import { useLocale } from '@/lib/i18n';
-import { CountUp, HeroBoard, PayVisual, PosVisual, ProjectVisual } from '@/pages/landing/Visuals';
+import { CountUp, HeroBoard, PhoneVisual, ProjectVisual } from '@/pages/landing/Visuals';
+import { scenes } from '@/pages/landing/Scenes';
 import { brand, type Copy, copy, type FeatureIcon } from '@/pages/landing/copy';
 import type { Locale } from '@/types';
 
@@ -61,11 +62,10 @@ export default function Landing() {
                 <Hero text={text} locale={locale} />
                 <Stats text={text} />
                 <Pains text={text} />
-                <Showcase text={text} locale={locale} />
+                <Showcase text={text} />
                 <Features text={text} />
-                <LiveDemos text={text} />
                 <Projects text={text} />
-                <MobileBand text={text} locale={locale} />
+                <MobileBand text={text} />
                 <Steps text={text} />
                 <Pricing text={text} />
                 <Stories text={text} />
@@ -77,7 +77,7 @@ export default function Landing() {
     );
 }
 
-/** The public site is always light, so its light screenshots match, whatever the app's theme is set to. */
+/** The public site is always light, whatever the app's theme is set to. */
 function useLightPage() {
     useEffect(() => {
         const root = document.documentElement;
@@ -205,51 +205,6 @@ function Hero({ text, locale }: { text: Copy; locale: Locale }) {
     );
 }
 
-function BrowserShot({
-    locale,
-    name,
-    alt,
-    priority = false,
-}: {
-    locale: Locale;
-    name: string;
-    alt: string;
-    priority?: boolean;
-}) {
-    return (
-        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-ink/10 ring-1 ring-ink/5">
-            <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-4 py-3">
-                <span className="size-2.5 rounded-full bg-line" />
-                <span className="size-2.5 rounded-full bg-line" />
-                <span className="size-2.5 rounded-full bg-line" />
-            </div>
-            <img
-                src={`/landing/${locale}/${name}.webp`}
-                alt={alt}
-                width={1360}
-                height={860}
-                loading={priority ? 'eager' : 'lazy'}
-                className="block h-auto w-full"
-            />
-        </div>
-    );
-}
-
-function PhoneShot({ locale, name, alt }: { locale: Locale; name: string; alt: string }) {
-    return (
-        <div className="overflow-hidden rounded-[1.75rem] border-[5px] border-ink bg-ink shadow-2xl shadow-ink/25">
-            <img
-                src={`/landing/${locale}/${name}.webp`}
-                alt={alt}
-                width={390}
-                height={800}
-                loading="lazy"
-                className="block h-auto w-full rounded-[1.25rem]"
-            />
-        </div>
-    );
-}
-
 function Stats({ text }: { text: Copy }) {
     return (
         <section className={`${section} py-10`}>
@@ -263,37 +218,6 @@ function Stats({ text }: { text: Copy }) {
                     </div>
                 ))}
             </dl>
-        </section>
-    );
-}
-
-function LiveDemos({ text }: { text: Copy }) {
-    const { live } = text;
-
-    return (
-        <section className="bg-canvas py-16 sm:py-20">
-            <div className={`${section} grid gap-10 lg:grid-cols-2`}>
-                {[
-                    {
-                        title: live.pay.title,
-                        body: live.pay.text,
-                        visual: <PayVisual text={live} />,
-                    },
-                    {
-                        title: live.pos.title,
-                        body: live.pos.text,
-                        visual: <PosVisual text={live} />,
-                    },
-                ].map((demo) => (
-                    <div key={demo.title} className="grid content-start gap-5">
-                        <div>
-                            <h3 className="text-2xl font-extrabold sm:text-3xl">{demo.title}</h3>
-                            <p className="mt-2 text-lg leading-relaxed text-muted">{demo.body}</p>
-                        </div>
-                        {demo.visual}
-                    </div>
-                ))}
-            </div>
         </section>
     );
 }
@@ -317,26 +241,100 @@ function Pains({ text }: { text: Copy }) {
     );
 }
 
-function Showcase({ text, locale }: { text: Copy; locale: Locale }) {
+function Showcase({ text }: { text: Copy }) {
     return (
         <section className="bg-surface py-16 sm:py-24">
             <div className={`${section} grid gap-20 sm:gap-28`}>
                 {text.showcase.map((item, index) => (
-                    <div
-                        key={item.image}
-                        className={`grid items-center gap-8 lg:grid-cols-2 lg:gap-14 ${index % 2 === 1 ? 'lg:[&>*:first-child]:order-2' : ''}`}
-                    >
-                        <Pitch item={item} />
-                        <BrowserShot locale={locale} name={item.image} alt={item.title} />
-                    </div>
+                    <ShowcaseRow key={item.demo} item={item} live={text.live} flipped={index % 2 === 1} />
                 ))}
             </div>
         </section>
     );
 }
 
+/** The ticked points are tabs, each with its own demo; they take turns until the visitor is using one. */
+function ShowcaseRow({
+    item,
+    live,
+    flipped,
+}: {
+    item: Copy['showcase'][number];
+    live: Copy['live'];
+    flipped: boolean;
+}) {
+    const [active, setActive] = useState(0);
+    const [visible, setVisible] = useState(false);
+    const [held, setHeld] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+    const Scene = scenes[item.demo][active];
+
+    useEffect(() => {
+        const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.2 });
+
+        observer.observe(ref.current!);
+
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <div
+            ref={ref}
+            className={`grid items-center gap-8 lg:grid-cols-2 lg:gap-14 ${flipped ? 'lg:[&>*:first-child]:order-2' : ''}`}
+        >
+            <Pitch item={item}>
+                <ul className="grid gap-2">
+                    {item.points.map((point, index) => (
+                        <li key={point}>
+                            <button
+                                type="button"
+                                aria-pressed={index === active}
+                                onClick={() => setActive(index)}
+                                className={`relative flex min-h-13 w-full items-center gap-3 overflow-hidden rounded-2xl border px-4 py-2.5 text-start text-[17px] font-medium transition-colors ${index === active ? 'border-brand bg-brand-soft/60' : 'border-line hover:bg-canvas'}`}
+                            >
+                                <span
+                                    className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full ${index === active ? 'bg-brand text-white' : 'bg-brand-soft text-brand-text'}`}
+                                >
+                                    <Check aria-hidden className="size-4" />
+                                </span>
+                                {point}
+                                {index === active && (
+                                    <span
+                                        aria-hidden
+                                        onAnimationEnd={() => setActive((active + 1) % item.points.length)}
+                                        className="lp-progress absolute start-0 bottom-0 h-1 bg-brand"
+                                        style={{ animationPlayState: visible && !held ? 'running' : 'paused' }}
+                                    />
+                                )}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            </Pitch>
+            <div
+                className="grid min-h-[37rem] min-w-0 content-center"
+                onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)}
+                onPointerLeave={() => setHeld(false)}
+                onFocus={() => setHeld(true)}
+                onBlur={() => setHeld(false)}
+            >
+                <div key={active} className="lp-pop">
+                    <Scene text={live} />
+                </div>
+            </div>
+        </div>
+    );
+}
+
 /** A feature's label, title, text and ticked points, beside its picture. */
-function Pitch({ item }: { item: { label: string; title: string; text: string; points: string[] } }) {
+function Pitch({
+    item,
+    children,
+}: {
+    item: { label: string; title: string; text: string; points: string[] };
+    /** Replaces the plain list of points. */
+    children?: ReactNode;
+}) {
     return (
         <div className="grid gap-5">
             <span className="w-fit rounded-full bg-brand-soft px-3.5 py-1 text-sm font-bold text-brand-text">
@@ -344,16 +342,18 @@ function Pitch({ item }: { item: { label: string; title: string; text: string; p
             </span>
             <h2 className="text-3xl leading-tight font-extrabold sm:text-4xl">{item.title}</h2>
             <p className="text-lg leading-relaxed text-muted">{item.text}</p>
-            <ul className="grid gap-3">
-                {item.points.map((point) => (
-                    <li key={point} className="flex items-start gap-3 text-[17px] font-medium">
-                        <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
-                            <Check aria-hidden className="size-4" />
-                        </span>
-                        {point}
-                    </li>
-                ))}
-            </ul>
+            {children ?? (
+                <ul className="grid gap-3">
+                    {item.points.map((point) => (
+                        <li key={point} className="flex items-start gap-3 text-[17px] font-medium">
+                            <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+                                <Check aria-hidden className="size-4" />
+                            </span>
+                            {point}
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }
@@ -398,7 +398,7 @@ function Features({ text }: { text: Copy }) {
     );
 }
 
-function MobileBand({ text, locale }: { text: Copy; locale: Locale }) {
+function MobileBand({ text }: { text: Copy }) {
     return (
         <section className="overflow-hidden bg-linear-to-br from-brand to-brand-strong text-white">
             <div className={`${section} grid items-center gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr]`}>
@@ -417,14 +417,7 @@ function MobileBand({ text, locale }: { text: Copy; locale: Locale }) {
                         ))}
                     </ul>
                 </div>
-                <div className="mx-auto flex max-w-sm items-end justify-center gap-4 pt-4">
-                    <div className="w-1/2">
-                        <PhoneShot locale={locale} name="phone-pos" alt="" />
-                    </div>
-                    <div className="w-1/2 translate-y-6">
-                        <PhoneShot locale={locale} name="phone-invoices" alt="" />
-                    </div>
-                </div>
+                <PhoneVisual text={text.live} />
             </div>
         </section>
     );
